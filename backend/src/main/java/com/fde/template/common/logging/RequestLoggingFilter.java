@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -27,6 +28,7 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
  * </pre>
  * - body 는 JSON 만, 최대 maxBodyLength 까지, 마스킹 후 기록
  * - 파일 업로드/다운로드(multipart, octet-stream)는 body 를 캐싱하지 않는다
+ * - SSE 스트림(Accept: text/event-stream)은 body 를 캐싱하지 않는다 (캐싱하면 스트림이 끝날 때 한 번에 나감)
  * - 1초 이상 걸린 요청은 WARN (slow request)
  */
 @Slf4j
@@ -58,7 +60,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         boolean captureBody = props.includeBody() && log.isDebugEnabled()
-                && isJson(request.getContentType()) && !isBinaryEndpoint(request.getRequestURI());
+                && isJson(request.getContentType()) && !isBinaryEndpoint(request.getRequestURI())
+                && !isEventStream(request);
         HttpServletRequest req = captureBody
                 ? new ContentCachingRequestWrapper(request, props.maxBodyLength()) : request;
         ContentCachingResponseWrapper res = captureBody ? new ContentCachingResponseWrapper(response) : null;
@@ -98,6 +101,12 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     /** 파일/엑셀 다운로드는 응답 전체가 메모리에 버퍼링되지 않도록 body 캡처 제외 */
     private static boolean isBinaryEndpoint(String uri) {
         return BINARY_ENDPOINT_HINTS.stream().anyMatch(uri::contains);
+    }
+
+    /** SSE 는 응답을 모으면 실시간 전송이 깨진다 */
+    private static boolean isEventStream(HttpServletRequest request) {
+        String accept = request.getHeader(HttpHeaders.ACCEPT);
+        return accept != null && accept.contains(MediaType.TEXT_EVENT_STREAM_VALUE);
     }
 
     private static boolean isJson(String contentType) {
