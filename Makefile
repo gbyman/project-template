@@ -14,8 +14,16 @@ secrets: ## JWT_SECRET / AES_KEY 생성
 db: ## PostgreSQL 만 기동 (로컬 개발)
 	docker compose up -d postgres
 
-up: ## 전체 스택 기동 (postgres + backend + frontend)
-	docker compose --profile app up -d --build
+up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backend + frontend, 최대 5분)
+	@docker compose --profile app up -d --build --wait --wait-timeout 300 || { \
+		echo "✖ 기동 실패 또는 시간 초과. 컨테이너 상태:" >&2; \
+		docker compose --profile app ps -a >&2; \
+		echo "로그 확인: docker compose --profile app logs backend" >&2; \
+		exit 1; }
+	@echo "✔ 준비 완료. 동작 확인: make smoke"
+
+smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 공지 목록)
+	./scripts/smoke-test.sh
 
 down: ## 전체 중지
 	docker compose --profile app down
@@ -38,4 +46,4 @@ fe-check: ## 프론트 타입체크 + 린트 + 테스트
 gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
 	cd frontend && npm run gen:api
 
-.PHONY: help init secrets db up down be be-test be-test-unit fe fe-check gen-api
+.PHONY: help init secrets db up smoke down be be-test be-test-unit fe fe-check gen-api

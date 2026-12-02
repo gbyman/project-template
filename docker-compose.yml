@@ -1,8 +1,10 @@
 # =========================================================
 # 로컬 개발 / 데모 환경
 #   DB 만:        docker compose up -d postgres         (BE/FE 는 IDE 에서 실행)
-#   전체 스택:    docker compose --profile app up -d --build
+#   전체 스택:    make up    (= docker compose --profile app up -d --build --wait, 모두 healthy 가 될 때까지 대기)
+#   동작 확인:    make smoke (nginx 를 거쳐 화면 · 로그인 · 공지 목록 조회)
 #   접속:         http://localhost:3000  (FE, /api → BE 프록시)
+#   헬스체크:     backend/healthcheck.sh(/actuator/health/readiness), frontend /healthz - 각 Dockerfile 의 HEALTHCHECK
 # =========================================================
 name: fde-template
 
@@ -63,7 +65,8 @@ services:
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:

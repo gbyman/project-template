@@ -80,6 +80,8 @@ check() { # name expected actual
 
 echo "▶ 요청 제한 (프록시 미지정)"
 start_proxy
+check "/healthz 는 200 ok (컨테이너 헬스체크용, SPA 로 넘어가지 않음)" \
+  "ok 200" "$(curl -s -w ' %{http_code}' "http://127.0.0.1:$PORT/healthz")"
 check "로그인: burst(2)+1 까지 허용, 이후 429" \
   "200 200 200 429 429" "$(hit POST /api/auth/login 5)"
 check "429 응답은 ApiResponse JSON (code C429)" \

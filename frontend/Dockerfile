@@ -34,3 +34,5 @@ ENV BACKEND_URL=http://backend:8080 \
     TRUSTED_PROXIES=""
 
 EXPOSE 80
+# 컨테이너 헬스체크: nginx 가 응답하는지 (/healthz, nginx/default.conf.template). alpine 기본 busybox wget 사용
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1/healthz || exit 1
