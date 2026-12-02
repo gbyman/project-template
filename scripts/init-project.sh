@@ -22,19 +22,33 @@
 # =========================================================
 set -euo pipefail
 
-DRY_RUN=0
-if [[ "${1:-}" == "--dry-run" ]]; then
-  DRY_RUN=1
-  shift
-fi
-
-GROUP="${1:-}"
-PROJECT="${2:-}"
-TITLE="${3:-}"
-
-if [[ -z "$GROUP" || -z "$PROJECT" ]]; then
+usage() {
   echo "usage: $0 [--dry-run] <group: com.acme> <project: portal> [title]" >&2
   exit 1
+}
+
+# --dry-run 은 위치와 상관없이 인식한다 (뒤에 붙였다고 실제 초기화가 돌면 안 된다). 그 밖의 옵션·남는 인자는 거부
+DRY_RUN=0
+GROUP=""
+PROJECT=""
+TITLE=""
+ARG_COUNT=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1; continue ;;
+    -*) echo "알 수 없는 옵션: $arg" >&2; usage ;;
+  esac
+  ARG_COUNT=$((ARG_COUNT + 1))
+  case $ARG_COUNT in
+    1) GROUP="$arg" ;;
+    2) PROJECT="$arg" ;;
+    3) TITLE="$arg" ;;
+    *) echo "인자가 너무 많습니다: $arg" >&2; usage ;;
+  esac
+done
+
+if [[ -z "$GROUP" || -z "$PROJECT" ]]; then
+  usage
 fi
 if [[ ! "$GROUP" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$ ]]; then
   echo "group 은 소문자 Java 패키지 형식이어야 합니다 (예: com.acme)" >&2
@@ -92,9 +106,10 @@ for base in $JAVA_BASES; do
 done
 
 # 미리보기는 아무것도 바꾸지 않으므로 작업 중인 트리에서도 허용
-if [[ $DRY_RUN -eq 0 && -n "$(git status --porcelain)" ]]; then
+# --untracked-files=normal: status.showUntrackedFiles=no 설정이어도 새 파일을 잡는다 (되돌리기의 git clean 이 지우지 않도록)
+if [[ $DRY_RUN -eq 0 && -n "$(git status --porcelain --untracked-files=normal)" ]]; then
   die "커밋하지 않은 변경이 있습니다. 결과를 git diff 로 확인하고 되돌릴 수 있도록 먼저 커밋하거나 정리하세요." \
-      "$(git status --short | head -10)"
+      "$(git status --short --untracked-files=normal | head -10)"
 fi
 
 # 옛 이름 (치환 대상이자 실행 후 검사 대상)
@@ -134,6 +149,20 @@ if [[ $DRY_RUN -eq 1 ]]; then
   exit 0
 fi
 
+# 여기부터 파일을 바꾼다. 어디서 실패하든(디스크, 권한, 남은 옛 이름) 되돌리는 명령을 출력한다.
+# 저장소 경로를 넣어 어느 디렉터리에서 실행해도 이 저장소만 되돌린다
+REPORTED=0
+on_exit() {
+  local status=$?
+  if [[ $status -ne 0 ]]; then
+    {
+      [[ $REPORTED -eq 1 ]] || echo "✖ 초기화가 중간에 실패했습니다. 일부 파일만 바뀌었을 수 있습니다."
+      printf '되돌리기: git -C %q checkout -- . && git -C %q clean -fd\n' "$ROOT" "$ROOT"
+    } >&2
+  fi
+}
+trap on_exit EXIT
+
 # 1) Java 소스 디렉터리 이동 (main / test)
 for base in $JAVA_BASES; do
   if [[ -d "$base/$OLD_DIR" ]]; then
@@ -156,7 +185,7 @@ while IFS= read -r -d '' f; do
     s/FdeTemplateApplication/$ENV{PASCAL}Application/g;
     s/FDE Template/$ENV{TITLE}/g;
     s/fde-template/$ENV{PROJECT}/g;
-  ' "$f"
+  ' -- "$f"
 done
 
 # 3) 메인 클래스 파일명 변경
@@ -182,8 +211,8 @@ if [[ -n "$LEFT" || ! -f "$MAIN_NEW" ]]; then
     if [[ ! -f "$MAIN_NEW" ]]; then
       echo "메인 클래스가 없습니다: $MAIN_NEW"
     fi
-    echo "되돌리기: git checkout -- . && git clean -fd"
   } >&2
+  REPORTED=1
   exit 1
 fi
 

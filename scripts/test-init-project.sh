@@ -9,6 +9,12 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
+
+# 초기화된 고객 프로젝트에서는 원본 이름이 없어 의미가 없다 (CI 가 실패하지 않도록 건너뛴다)
+if [[ ! -f "$REPO/backend/src/main/java/com/fde/template/FdeTemplateApplication.java" ]]; then
+  echo "건너뜀: 이미 초기화된 프로젝트입니다 (make init 테스트는 템플릿에서만 실행)"
+  exit 0
+fi
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
@@ -95,6 +101,20 @@ expect_success() {
 
 MAIN=backend/src/main/java
 
+# 실패 출력의 '되돌리기:' 명령을 저장소 밖에서 실행한 뒤 커밋 상태로 돌아왔는지 (실패 이유를 출력, 성공 시 빈 문자열)
+revert_problem() {
+  local cmd
+  cmd="$(printf '%s\n' "$OUT" | sed -n 's/^되돌리기: //p' | tail -1)"
+  if [[ -z "$cmd" ]]; then
+    echo "no revert command in output"
+    return
+  fi
+  (cd "$TMP_ROOT" && eval "$cmd") >/dev/null 2>&1 || { echo "revert command failed: $cmd"; return; }
+  if [[ -n "$(cd "$SANDBOX" && git status --porcelain --untracked-files=all)" ]]; then
+    echo "tree not restored by: $cmd"
+  fi
+}
+
 # ---------- 사전 검사 ----------
 
 new_sandbox
@@ -119,6 +139,17 @@ expect_fail_unchanged "dirty tree is rejected" "커밋하지 않은 변경이 �
 new_sandbox
 rm -rf "$SANDBOX/.git"
 expect_fail_unchanged "non-git copy is rejected" "git 저장소가 아닙니다" com.acme portal
+
+new_sandbox
+expect_fail_unchanged "unknown option is rejected" "usage:" com.acme portal "ACME" --bogus
+
+new_sandbox
+expect_fail_unchanged "too many arguments are rejected" "usage:" com.acme portal "ACME" extra
+
+new_sandbox
+(cd "$SANDBOX" && git config status.showUntrackedFiles no)
+echo "my notes about fde-template" > "$SANDBOX/docs/my-notes.md"
+expect_fail_unchanged "untracked file is rejected even when hidden by git config" "커밋하지 않은 변경이 있습니다" com.acme portal
 
 new_sandbox
 if expect_success "prefix-only package is allowed" com.fde templatex; then
@@ -160,6 +191,18 @@ if expect_success "dry-run works on a dirty tree" --dry-run com.acme portal; the
     fail "dry-run works on a dirty tree" "dry-run should not check for uncommitted changes"
   else
     pass "dry-run works on a dirty tree"
+  fi
+fi
+
+new_sandbox
+before="$(snapshot)"
+if expect_success "dry-run flag after the arguments is still a dry-run" com.acme portal "ACME" --dry-run; then
+  if [[ "$OUT" != *"[dry-run]"* ]]; then
+    fail "dry-run flag after the arguments is still a dry-run" "no [dry-run] in output: $OUT"
+  elif [[ "$(snapshot)" != "$before" ]]; then
+    fail "dry-run flag after the arguments is still a dry-run" "files changed"
+  else
+    pass "dry-run flag after the arguments is still a dry-run"
   fi
 fi
 
@@ -215,7 +258,7 @@ printf 'x\0fde-template' > "$SANDBOX/docs/blob.bin"
 commit_sandbox "binary with old name"
 run_init com.acme portal
 missing=""
-for want in "옛 이름이 남아 있습니다" "docs/blob.bin" "git checkout -- . && git clean -fd"; do
+for want in "옛 이름이 남아 있습니다" "docs/blob.bin" "되돌리기: git -C"; do
   [[ "$OUT" == *"$want"* ]] || missing="$missing '$want'"
 done
 if [[ $STATUS -eq 0 ]]; then
@@ -224,6 +267,56 @@ elif [[ -n "$missing" ]]; then
   fail "leftover old name fails the run" "missing in output:$missing. output: $OUT"
 else
   pass "leftover old name fails the run"
+  problem="$(revert_problem)"
+  if [[ -n "$problem" ]]; then
+    fail "revert command works from outside the repo" "$problem"
+  else
+    pass "revert command works from outside the repo"
+  fi
+fi
+
+new_sandbox
+printf 'notes for fde-template\n' > "$SANDBOX/-notes.md"
+commit_sandbox "file name starting with a dash"
+if expect_success "file name starting with a dash is replaced" com.acme portal; then
+  if [[ "$(cat "$SANDBOX/-notes.md")" == "notes for portal" ]]; then
+    pass "file name starting with a dash is replaced"
+  else
+    fail "file name starting with a dash is replaced" "content: $(cat "$SANDBOX/-notes.md")"
+  fi
+fi
+
+# 권한으로 중간 실패를 만든다 (root 는 권한 검사를 건너뛰므로 제외)
+if [[ "$(id -u)" -ne 0 ]]; then
+  new_sandbox
+  chmod a-w "$SANDBOX/$MAIN/com/fde/template/sample"
+  run_init com.acme portal
+  chmod -R u+w "$SANDBOX/backend"
+  if [[ $STATUS -eq 0 ]]; then
+    fail "failure midway prints the revert command" "expected a non-zero exit, got 0"
+  elif [[ "$OUT" != *"✖"* || "$OUT" != *"되돌리기: git -C"* ]]; then
+    fail "failure midway prints the revert command" "output: $OUT"
+  else
+    problem="$(revert_problem)"
+    if [[ -n "$problem" ]]; then
+      fail "failure midway prints the revert command" "$problem"
+    else
+      pass "failure midway prints the revert command"
+    fi
+  fi
+fi
+
+# 초기화된 프로젝트에서는 이 테스트가 의미 없다 (CI 가 고객 프로젝트에서 실패하지 않도록 건너뛴다)
+new_sandbox
+if expect_success "test suite skips in an initialized project (init)" com.acme portal; then
+  commit_sandbox "initialized"
+  OUT="$("$SANDBOX/scripts/test-init-project.sh" 2>&1)"
+  STATUS=$?
+  if [[ $STATUS -ne 0 || "$OUT" != *"건너뜀"* ]]; then
+    fail "test suite skips in an initialized project" "exit $STATUS. output: $(printf '%s' "$OUT" | tail -3)"
+  else
+    pass "test suite skips in an initialized project"
+  fi
 fi
 
 echo
