@@ -1,5 +1,7 @@
 package com.fde.template.auth;
 
+import static com.fde.template.common.api.ApiResponse.ok;
+
 import java.time.Duration;
 
 import com.fde.template.auth.dto.AuthDtos.LoginRequest;
@@ -45,7 +47,7 @@ public class AuthController {
     public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         TokenResult result = authService.login(request.loginId(), request.password());
         setRefreshCookie(response, result.refreshToken(), jwtProps.refreshTokenTtl());
-        return ApiResponse.ok(result.toResponse());
+        return ok(result.toResponse());
     }
 
     @Operation(summary = "access token 재발급 (refresh token cookie 사용, rotation)")
@@ -56,7 +58,7 @@ public class AuthController {
         try {
             TokenResult result = authService.refresh(refreshToken);
             setRefreshCookie(response, result.refreshToken(), jwtProps.refreshTokenTtl());
-            return ApiResponse.ok(result.toResponse());
+            return ok(result.toResponse());
         } catch (BusinessException e) {
             setRefreshCookie(response, "", Duration.ZERO);   // 무효 cookie 제거
             throw e;
@@ -69,7 +71,7 @@ public class AuthController {
                                     HttpServletResponse response) {
         authService.logout(refreshToken);
         setRefreshCookie(response, "", Duration.ZERO);
-        return ApiResponse.ok();
+        return ok();
     }
 
     @Operation(summary = "내 정보")
@@ -77,7 +79,7 @@ public class AuthController {
     public ApiResponse<UserInfo> me() {
         Long userId = SecurityUtils.currentUserId()
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-        return ApiResponse.ok(authService.me(userId));
+        return ok(authService.me(userId));
     }
 
     private void setRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {

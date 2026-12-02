@@ -1,5 +1,7 @@
 package com.fde.template.batch;
 
+import static com.fde.template.common.api.ApiResponse.ok;
+
 import com.fde.template.batch.BatchJobRunner.BatchResult;
 import com.fde.template.common.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,7 +44,7 @@ public class BatchAdminController {
     @PostMapping("/notice-archive")
     public ApiResponse<BatchResult> runNoticeArchive(
             @RequestParam(defaultValue = "365") @Min(1) @Max(3650) long retentionDays) {
-        return ApiResponse.ok(runner.run(noticeArchiveJob,
+        return ok(runner.run(noticeArchiveJob,
                 new JobParametersBuilder().addLong("retentionDays", retentionDays)));
     }
 
@@ -54,6 +56,6 @@ public class BatchAdminController {
         // applicationTaskExecutor 는 MdcTaskDecorator 가 적용되어 traceId 가 배치 로그까지 이어진다
         taskExecutor.execute(() -> runner.run(noticeArchiveJob,
                 new JobParametersBuilder().addLong("retentionDays", retentionDays)));
-        return ApiResponse.ok();
+        return ok();
     }
 }

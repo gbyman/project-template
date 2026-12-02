@@ -6,7 +6,10 @@
 |---|---|
 | URL | `/api/{복수형 리소스}` (`/api/notices`, `/api/notices/{id}`), 관리자 전용은 `/api/admin/**` |
 | 메서드 | 조회 GET, 등록 POST(201), 수정 PUT/PATCH, 삭제 DELETE |
-| 응답 | 항상 `ApiResponse<T>` — `{ success, data, error{code,message,fieldErrors}, traceId, timestamp }` |
+| 응답 | 항상 `ApiResponse<T>` — `{ success, data, error{code,message,fieldErrors}, traceId, timestamp }`. 값이 없는 필드는 생략 |
+| 응답 작성 | `import static ...common.api.ApiResponse.ok;` 후 `return ok(data);` / `return ok();`. 실패는 `throw new BusinessException(...)` (응답 객체 직접 생성 금지) |
+| 응답 예외 | 파일/엑셀 다운로드만: `ResponseEntity<Resource>` 또는 `void` + `HttpServletResponse` 스트리밍 |
+| 응답 검증 | `ControllerResponseConventionTest`(반환 타입 강제), `ApiResponseContractIntegrationTest`(JSON 형태 = 프론트 계약) |
 | 목록 | query string: `page`(0부터), `size`(기본 20, 최대 1000), `sort`, `direction`(ASC/DESC) → `PageResponse<T>` |
 | 에러 코드 | 공통 `C/A/F/B` + 도메인 prefix (`N001` = Notice). 한 번 정한 코드는 변경 금지 (프론트 분기 키) |
 | 날짜 | 요청/응답 모두 ISO-8601 문자열 (`2026-12-01`, `2026-12-01T09:30:00`), KST 기준 |

@@ -1,5 +1,7 @@
 package com.fde.template.user;
 
+import static com.fde.template.common.api.ApiResponse.ok;
+
 import com.fde.template.common.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +23,6 @@ public class UserAdminController {
     @PostMapping("/{loginId}/unlock")
     public ApiResponse<Void> unlock(@PathVariable String loginId) {
         userAdminService.unlock(loginId);
-        return ApiResponse.ok();
+        return ok();
     }
 }

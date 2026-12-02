@@ -1,5 +1,7 @@
 package com.fde.template.common.file;
 
+import static com.fde.template.common.api.ApiResponse.ok;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -56,7 +58,7 @@ public class FileController {
             String key = fileStorage.store(in, originalName);
             Attachment saved = attachmentRepository.save(
                     new Attachment(originalName, key, file.getContentType(), file.getSize()));
-            return ApiResponse.ok(new UploadResponse(saved.getId(), originalName, saved.getSizeBytes()));
+            return ok(new UploadResponse(saved.getId(), originalName, saved.getSizeBytes()));
         } catch (IOException e) {
             throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
         }

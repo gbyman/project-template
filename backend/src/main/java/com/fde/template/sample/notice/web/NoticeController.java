@@ -1,5 +1,7 @@
 package com.fde.template.sample.notice.web;
 
+import static com.fde.template.common.api.ApiResponse.ok;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -55,13 +57,13 @@ public class NoticeController {
     @GetMapping
     public ApiResponse<PageResponse<NoticeRow>> search(@Valid @ModelAttribute NoticeSearchCondition cond,
                                                         @ModelAttribute PageQuery page) {
-        return ApiResponse.ok(noticeService.search(cond, page));
+        return ok(noticeService.search(cond, page));
     }
 
     @Operation(summary = "분류별 통계 (MyBatis)")
     @GetMapping("/stats")
     public ApiResponse<List<NoticeCategoryStat>> stats() {
-        return ApiResponse.ok(noticeService.statsByCategory());
+        return ok(noticeService.statsByCategory());
     }
 
     @Operation(summary = "엑셀 다운로드 (검색조건 기준 전체, 스트리밍)")
@@ -78,21 +80,21 @@ public class NoticeController {
     @Operation(summary = "상세 (JPA, 조회수 증가)")
     @GetMapping("/{id}")
     public ApiResponse<NoticeDetail> get(@PathVariable Long id) {
-        return ApiResponse.ok(noticeService.getAndIncreaseView(id));
+        return ok(noticeService.getAndIncreaseView(id));
     }
 
     @Operation(summary = "등록 (JPA)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Long> create(@Valid @RequestBody NoticeCreateRequest request) {
-        return ApiResponse.ok(noticeService.create(request));
+        return ok(noticeService.create(request));
     }
 
     @Operation(summary = "수정 (JPA dirty checking)")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody NoticeUpdateRequest request) {
         noticeService.update(id, request);
-        return ApiResponse.ok();
+        return ok();
     }
 
     @Operation(summary = "삭제 (ADMIN 전용 - @PreAuthorize 예시)")
@@ -100,6 +102,6 @@ public class NoticeController {
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         noticeService.delete(id);
-        return ApiResponse.ok();
+        return ok();
     }
 }

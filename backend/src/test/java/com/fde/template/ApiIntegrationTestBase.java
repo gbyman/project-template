@@ -1,19 +1,15 @@
 package com.fde.template;
 
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-
 import java.util.UUID;
 
 import com.fde.template.security.JwtTokenProvider;
 import com.fde.template.user.User;
 import com.fde.template.user.UserRepository;
 import com.fde.template.user.UserRole;
-import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 
 /**
  * API 통합 테스트 베이스 - 실제 Security 필터 체인 + 실제 DB 로 HTTP 요청을 검증한다.
@@ -22,13 +18,14 @@ import org.springframework.web.context.WebApplicationContext;
  * mvc.perform(get("/api/notices").header(AUTHORIZATION, bearer(user))).andExpect(status().isOk());
  * </pre>
  * 테스트 간 데이터가 공유되므로 사용자는 매번 고유한 loginId 로 만든다.
+ *
+ * <p>{@code @AutoConfigureMockMvc}: 실제 서버와 같은 서블릿 필터 체인(TraceIdFilter, Security, 요청 로그)을 적용한다.
+ * MockMvcBuilders 로 직접 만들면 애플리케이션 필터가 빠져 traceId 등이 실제와 달라진다.
  */
+@AutoConfigureMockMvc
 public abstract class ApiIntegrationTestBase extends IntegrationTestBase {
 
     protected static final String DEFAULT_PASSWORD = "Test1234!";
-
-    @Autowired
-    private WebApplicationContext context;
 
     @Autowired
     protected UserRepository userRepository;
@@ -39,12 +36,8 @@ public abstract class ApiIntegrationTestBase extends IntegrationTestBase {
     @Autowired
     protected JwtTokenProvider jwtTokenProvider;
 
+    @Autowired
     protected MockMvc mvc;
-
-    @BeforeEach
-    void setUpMockMvc() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    }
 
     protected User createUser(UserRole role) {
         String loginId = role.name().toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8);
