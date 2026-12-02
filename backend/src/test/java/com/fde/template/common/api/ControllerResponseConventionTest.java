@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
@@ -28,6 +29,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * <ul>
  *   <li>{@code ResponseEntity<Resource | StreamingResponseBody | byte[]>}</li>
  *   <li>{@code void} + {@code HttpServletResponse} 파라미터 (OutputStream 에 직접 쓰는 스트리밍)</li>
+ *   <li>{@code SseEmitter} — 스트림 응답 (SseStream.stream(...))</li>
  * </ul>
  * 헤더/상태를 직접 지정해야 하면 {@code ResponseEntity<ApiResponse<T>>} 도 허용.
  */
@@ -67,7 +69,7 @@ class ControllerResponseConventionTest {
 
     private static boolean isAllowed(Method method) {
         Class<?> returnType = method.getReturnType();
-        if (returnType == ApiResponse.class) {
+        if (returnType == ApiResponse.class || returnType == SseEmitter.class) {
             return true;
         }
         if (returnType == void.class) {

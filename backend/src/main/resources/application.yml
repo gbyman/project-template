@@ -98,6 +98,11 @@ app:
   login:
     max-failures: ${LOGIN_MAX_FAILURES:5}
     lock-duration: ${LOGIN_LOCK_DURATION:15m}
+  stream:
+    timeout: ${STREAM_TIMEOUT:5m}
+    heartbeat: ${STREAM_HEARTBEAT:15s}
+  assistant:
+    fake-delay: ${ASSISTANT_FAKE_DELAY:50ms}
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:fde-template}

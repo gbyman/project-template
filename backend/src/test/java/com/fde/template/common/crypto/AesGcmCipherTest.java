@@ -11,7 +11,7 @@ class AesGcmCipherTest {
     private static final String KEY = "178V/zsG2YMJ3QG6gfohbD4e4k6PoDBbdjluVzs+oEs=";
 
     private static AesGcmCipher cipher(String key) {
-        return new AesGcmCipher(new AppProperties(null, null, new AppProperties.Crypto(key), null, null, null, null));
+        return new AesGcmCipher(new AppProperties(null, null, new AppProperties.Crypto(key), null, null, null, null, null, null));
     }
 
     @Test

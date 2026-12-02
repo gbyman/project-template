@@ -1,0 +1,215 @@
+package com.fde.template.sample.assistant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+import com.fde.template.ApiIntegrationTestBase;
+import com.fde.template.common.exception.BusinessException;
+import com.fde.template.common.exception.CommonErrorCode;
+import com.fde.template.common.logging.MdcKeys;
+import com.fde.template.sample.assistant.generator.AssistantTextGenerator;
+import com.fde.template.security.SecurityUtils;
+import com.fde.template.user.User;
+import com.fde.template.user.UserRole;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * 스트림 응답 통합 테스트 - 실제 필터 체인(traceId, Security, async dispatch) + SseStream + 컨트롤러.
+ * 생성기는 테스트마다 동작을 바꿀 수 있는 ScriptedGenerator 로 교체한다.
+ */
+class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
+
+    @TestConfiguration
+    static class Config {
+        @Bean
+        @Primary
+        ScriptedGenerator scriptedGenerator() {
+            return new ScriptedGenerator();
+        }
+    }
+
+    /** 테스트가 정한 대로 조각을 보내고, 작업 스레드에서 본 traceId / 로그인 사용자를 기록 */
+    static class ScriptedGenerator implements AssistantTextGenerator {
+        volatile BiConsumer<String, Consumer<String>> behavior = (prompt, out) -> { };
+        volatile boolean called;
+        volatile String seenTraceId;
+        volatile String seenLoginId;
+
+        @Override
+        public void generate(String prompt, Consumer<String> onToken) {
+            called = true;
+            seenTraceId = MDC.get(MdcKeys.TRACE_ID);
+            seenLoginId = SecurityUtils.currentLoginId().orElse(null);
+            behavior.accept(prompt, onToken);
+        }
+    }
+
+    record Event(String name, String data) {
+    }
+
+    @Autowired
+    ScriptedGenerator generator;
+
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        user = createUser(UserRole.USER);
+        generator.behavior = (prompt, out) -> { };
+        generator.called = false;
+        generator.seenTraceId = null;
+        generator.seenLoginId = null;
+    }
+
+    private MockHttpServletRequestBuilder chat(String json, String traceId) {
+        return post("/api/assistant/chat")
+                .header(AUTHORIZATION, bearer(user))
+                .header(MdcKeys.TRACE_ID_HEADER, traceId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON)   // 프론트 stream.ts 와 같은 Accept
+                .content(json);
+    }
+
+    /** 스트림을 끝까지 받는다. async dispatch 도 실제 필터 체인(Security 포함)을 거친다 */
+    private MvcResult stream(String json, String traceId) throws Exception {
+        MvcResult started = mvc.perform(chat(json, traceId)).andExpect(request().asyncStarted()).andReturn();
+        return mvc.perform(asyncDispatch(started)).andExpect(status().isOk()).andReturn();
+    }
+
+    private static List<Event> events(MvcResult result) throws Exception {
+        List<Event> events = new ArrayList<>();
+        for (String block : result.getResponse().getContentAsString(StandardCharsets.UTF_8).split("\n\n")) {
+            String name = null;
+            StringBuilder data = new StringBuilder();
+            for (String line : block.split("\n")) {
+                if (line.startsWith("event:")) {
+                    name = line.substring("event:".length()).strip();
+                } else if (line.startsWith("data:")) {
+                    data.append(line.substring("data:".length()).strip());
+                }
+            }
+            if (name != null) {
+                events.add(new Event(name, data.toString()));
+            }
+        }
+        return events;
+    }
+
+    @Test
+    void streamsDeltasThenDone_withStreamingHeaders() throws Exception {
+        generator.behavior = (prompt, out) -> {
+            out.accept("안녕");
+            out.accept("하세요");
+        };
+
+        MvcResult result = stream("{\"prompt\":\"인사\"}", "trace-stream-ok1");
+
+        List<Event> events = events(result);
+        assertThat(events).extracting(Event::name).containsExactly("delta", "delta", "done");
+        assertThat(JsonPath.<String>read(events.get(0).data(), "$.text")).isEqualTo("안녕");
+        assertThat(JsonPath.<String>read(events.get(1).data(), "$.text")).isEqualTo("하세요");
+        assertThat(JsonPath.<String>read(events.get(2).data(), "$.traceId")).isEqualTo("trace-stream-ok1");
+        assertThat(result.getResponse().getContentType()).startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
+        assertThat(result.getResponse().getHeader("X-Accel-Buffering")).isEqualTo("no");
+        assertThat(result.getResponse().getHeader("Cache-Control")).contains("no-cache");
+    }
+
+    @Test
+    void asyncDispatchIsNotBlockedBySecurity() throws Exception {
+        // 최초 요청에서 인증/인가를 통과한 스트림이 async 재디스패치에서 403 으로 바뀌지 않아야 한다
+        MvcResult result = stream("{\"prompt\":\"q\"}", "trace-async-sec1");
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(events(result)).extracting(Event::name).containsExactly("done");
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).doesNotContain("\"A100\"");
+    }
+
+    @Test
+    void generatorSeesTraceIdAndLoggedInUser() throws Exception {
+        stream("{\"prompt\":\"q\"}", "trace-ctx-00001");
+
+        assertThat(generator.seenTraceId).isEqualTo("trace-ctx-00001");
+        assertThat(generator.seenLoginId).isEqualTo(user.getLoginId());
+    }
+
+    @Test
+    void businessErrorMidStream_endsWithErrorEventOfThatCode() throws Exception {
+        generator.behavior = (prompt, out) -> {
+            out.accept("부분");
+            throw new BusinessException(CommonErrorCode.CONFLICT);
+        };
+
+        List<Event> events = events(stream("{\"prompt\":\"q\"}", "trace-biz-err01"));
+
+        assertThat(events).extracting(Event::name).containsExactly("delta", "error");
+        String error = events.get(1).data();
+        assertThat(JsonPath.<String>read(error, "$.code")).isEqualTo("C409");
+        assertThat(JsonPath.<String>read(error, "$.message")).isEqualTo(CommonErrorCode.CONFLICT.message());
+        assertThat(JsonPath.<String>read(error, "$.traceId")).isEqualTo("trace-biz-err01");
+    }
+
+    @Test
+    void unexpectedErrorMidStream_isC999WithoutInternalMessage() throws Exception {
+        generator.behavior = (prompt, out) -> {
+            throw new IllegalStateException("db password=secret123");
+        };
+
+        MvcResult result = stream("{\"prompt\":\"q\"}", "trace-unexpected1");
+
+        List<Event> events = events(result);
+        assertThat(events).extracting(Event::name).containsExactly("error");
+        assertThat(JsonPath.<String>read(events.get(0).data(), "$.code")).isEqualTo("C999");
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).doesNotContain("secret123");
+    }
+
+    @Test
+    void blankPrompt_returns400ApiResponseWithoutStreaming() throws Exception {
+        mvc.perform(chat("{\"prompt\":\"   \"}", "trace-blank-0001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(request().asyncNotStarted())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("C001"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("prompt"));
+        assertThat(generator.called).isFalse();
+    }
+
+    @Test
+    void tooLongPrompt_returns400ApiResponseWithoutStreaming() throws Exception {
+        mvc.perform(chat("{\"prompt\":\"" + "a".repeat(4001) + "\"}", "trace-long-00001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("prompt"));
+        assertThat(generator.called).isFalse();
+    }
+
+    @Test
+    void withoutToken_returns401ApiResponse() throws Exception {
+        mvc.perform(post("/api/assistant/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON)
+                        .content("{\"prompt\":\"q\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("A001"));
+        assertThat(generator.called).isFalse();
+    }
+}
