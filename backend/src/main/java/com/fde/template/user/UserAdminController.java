@@ -1,0 +1,26 @@
+package com.fde.template.user;
+
+import com.fde.template.common.api.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "User Admin", description = "관리자 - 사용자 관리")
+@RestController
+@RequestMapping("/api/admin/users")
+@RequiredArgsConstructor
+public class UserAdminController {
+
+    private final UserAdminService userAdminService;
+
+    @Operation(summary = "로그인 잠금 해제", description = "연속 로그인 실패로 잠긴 계정을 즉시 해제하고 실패 횟수를 초기화")
+    @PostMapping("/{loginId}/unlock")
+    public ApiResponse<Void> unlock(@PathVariable String loginId) {
+        userAdminService.unlock(loginId);
+        return ApiResponse.ok();
+    }
+}

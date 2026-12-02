@@ -78,6 +78,7 @@
 - 파일 업로드: 확장자 whitelist, 저장명 UUID. 다운로드는 업로더 본인 · ADMIN 만 기본 허용
   - 업무 첨부(예: 공지 첨부는 공지를 볼 수 있으면 다운로드)는 `AttachmentAccessPolicy` bean 으로 허용 규칙 추가
 - 로그인 잠금: 연속 `LOGIN_MAX_FAILURES`(5)회 실패 시 `LOGIN_LOCK_DURATION`(15m) 동안 잠금(429, A102). 성공 시 초기화
+  - 즉시 해제: 관리자가 `POST /api/admin/users/{loginId}/unlock` (잠금 + 실패 횟수 초기화)
 - 보안 회귀 테스트: `SecurityIntegrationTest`(401/403 · 위조/만료 토큰 · refresh 회전), `FileAccessIntegrationTest`, `LoginLockIntegrationTest`.
   SecurityConfig 를 고치면 반드시 이 테스트가 통과하는지 확인. 새 API 의 권한 테스트는 `ApiIntegrationTestBase`(`createUser`, `bearer`) 로 작성
 
