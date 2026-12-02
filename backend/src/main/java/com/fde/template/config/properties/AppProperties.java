@@ -17,7 +17,8 @@ public record AppProperties(
         Crypto crypto,
         Async async,
         RequestLog requestLog,
-        File file) {
+        File file,
+        @DefaultValue Login login) {
 
     public record Jwt(
             /* Base64 인코딩된 256bit 이상 HMAC 키 */
@@ -46,6 +47,12 @@ public record AppProperties(
             @DefaultValue("true") boolean enabled,
             @DefaultValue("false") boolean includeBody,
             @DefaultValue("2048") int maxBodyLength) {
+    }
+
+    /** 로그인 무차별 대입 방지: maxFailures 회 연속 실패 시 lockDuration 동안 잠금 */
+    public record Login(
+            @DefaultValue("5") int maxFailures,
+            @DefaultValue("15m") Duration lockDuration) {
     }
 
     public record File(

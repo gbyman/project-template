@@ -95,6 +95,9 @@ logging:
       customizer: com.fde.template.common.logging.MaskingJsonMembersCustomizer
 
 app:
+  login:
+    max-failures: ${LOGIN_MAX_FAILURES:5}
+    lock-duration: ${LOGIN_LOCK_DURATION:15m}
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:fde-template}

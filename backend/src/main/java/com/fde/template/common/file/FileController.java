@@ -7,9 +7,12 @@ import java.nio.charset.StandardCharsets;
 import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
+import com.fde.template.security.SecurityUtils;
+import com.fde.template.user.UserRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -24,7 +27,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 공통 파일 업로드/다운로드. 업무 테이블은 attachment.id 를 FK 로 참조한다. */
+/**
+ * 공통 파일 업로드/다운로드. 업무 테이블은 attachment.id 를 FK 로 참조한다.
+ * 다운로드는 업로더 본인 · ADMIN 만 기본 허용. 업무별 공개 규칙은 {@link AttachmentAccessPolicy} bean 으로 추가.
+ */
 @Tag(name = "File", description = "공통 파일 업로드/다운로드")
 @RestController
 @RequestMapping("/api/files")
@@ -33,6 +39,7 @@ public class FileController {
 
     private final FileStorage fileStorage;
     private final AttachmentRepository attachmentRepository;
+    private final ObjectProvider<AttachmentAccessPolicy> accessPolicies;
 
     public record UploadResponse(Long id, String originalName, long sizeBytes) {
     }
@@ -60,6 +67,8 @@ public class FileController {
     @Transactional(readOnly = true)
     public ResponseEntity<Resource> download(@PathVariable Long id) {
         Attachment attachment = attachmentRepository.findById(id)
+                .filter(this::canRead)
+                // 권한이 없으면 403 대신 404 → 다른 사람 파일의 존재 여부도 노출하지 않는다
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         Resource resource = fileStorage.load(attachment.getStorageKey());
         return ResponseEntity.ok()
@@ -69,5 +78,14 @@ public class FileController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(attachment.getOriginalName(), StandardCharsets.UTF_8).build().toString())
                 .body(resource);
+    }
+
+    /** 업로더 본인 · ADMIN · 업무 규칙({@link AttachmentAccessPolicy}) 중 하나라도 허용하면 다운로드 가능 */
+    private boolean canRead(Attachment attachment) {
+        if (SecurityUtils.hasRole(UserRole.ADMIN.name())) {
+            return true;
+        }
+        boolean isOwner = SecurityUtils.currentLoginId().map(attachment.getCreatedBy()::equals).orElse(false);
+        return isOwner || accessPolicies.orderedStream().anyMatch(policy -> policy.canRead(attachment));
     }
 }

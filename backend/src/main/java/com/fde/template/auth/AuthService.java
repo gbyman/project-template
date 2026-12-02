@@ -26,6 +26,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AppProperties.Jwt jwtProps;
+    private final AppProperties.Login loginProps;
 
     public AuthService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
@@ -35,20 +36,33 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.jwtProps = properties.jwt();
+        this.loginProps = properties.login();
     }
 
-    @Transactional
+    /**
+     * 로그인. 연속 실패 시 계정을 일시 잠근다 (app.login.max-failures / lock-duration).
+     * 실패 횟수 기록은 예외를 던져도 커밋되어야 하므로 BusinessException 은 롤백하지 않는다.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
     public TokenResult login(String loginId, String rawPassword) {
         User user = userRepository.findByLoginId(loginId)
                 // 계정 존재 여부를 노출하지 않도록 동일한 메시지
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_CREDENTIALS));
+        LocalDateTime now = LocalDateTime.now();
+        if (user.isLocked(now)) {
+            log.warn("[Login] locked loginId={} until={}", loginId, user.getLockedUntil());
+            throw new BusinessException(CommonErrorCode.LOGIN_LOCKED);
+        }
         if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
             log.warn("[Login] password mismatch loginId={}", loginId);
+            userRepository.recordLoginFailure(user.getId(), loginProps.maxFailures(),
+                    now.plus(loginProps.lockDuration()));
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         if (!user.isEnabled()) {
             throw new BusinessException(CommonErrorCode.DISABLED_USER);
         }
+        user.clearLoginFailures();
         log.info("[Login] success loginId={}", loginId);
         return issueTokens(user);
     }

@@ -1,0 +1,222 @@
+package com.fde.template.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.HttpHeaders.SET_COOKIE;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import com.fde.template.ApiIntegrationTestBase;
+import com.fde.template.user.User;
+import com.fde.template.user.UserRole;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * 인증/인가가 백엔드에서 강제되는지 검증한다 (프론트 라우팅 가드와 무관하게).
+ * SecurityConfig · @PreAuthorize · JWT 검증 · refresh token 회전 설정이 바뀌면 여기서 실패해야 한다.
+ */
+class SecurityIntegrationTest extends ApiIntegrationTestBase {
+
+    @Autowired
+    SecretKey jwtSecretKey;
+
+    /** 테스트용 JWT 직접 생성 (서명 키 / 만료 / issuer 를 조작) */
+    private String token(SecretKey key, User user, String issuer, Instant issuedAt, Instant expiresAt) {
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(issuer)
+                .issuedAt(issuedAt)
+                .expiresAt(expiresAt)
+                .subject(user.getLoginId())
+                .claim(JwtTokenProvider.CLAIM_USER_ID, user.getId())
+                .claim(JwtTokenProvider.CLAIM_ROLES, List.of(user.getRole().name()))
+                .build();
+        String jwt = NimbusJwtEncoder.withSecretKey(key).algorithm(MacAlgorithm.HS256).build()
+                .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+        return "Bearer " + jwt;
+    }
+
+    private static SecretKey randomKey() {
+        return new SecretKeySpec(UUID.randomUUID().toString().repeat(2).getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
+
+    @Nested
+    class Authentication {
+
+        @Test
+        void apiWithoutToken_is401() throws Exception {
+            mvc.perform(get("/api/notices"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("A001"));
+        }
+
+        @Test
+        void validToken_isAccepted() throws Exception {
+            mvc.perform(get("/api/notices").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        void tokenSignedWithAnotherKey_is401() throws Exception {
+            User user = createUser(UserRole.ADMIN);
+            Instant now = Instant.now();
+            mvc.perform(get("/api/notices")
+                            .header(AUTHORIZATION, token(randomKey(), user, "fde-template", now, now.plusSeconds(600))))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void expiredToken_is401WithExpiredCode() throws Exception {
+            User user = createUser(UserRole.USER);
+            Instant past = Instant.now().minusSeconds(3600);
+            mvc.perform(get("/api/notices")
+                            .header(AUTHORIZATION, token(jwtSecretKey, user, "fde-template", past, past.plusSeconds(600))))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("A002"));
+        }
+
+        @Test
+        void tokenFromAnotherIssuer_is401() throws Exception {
+            User user = createUser(UserRole.USER);
+            Instant now = Instant.now();
+            mvc.perform(get("/api/notices")
+                            .header(AUTHORIZATION, token(jwtSecretKey, user, "other-system", now, now.plusSeconds(600))))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void unsignedAlgNoneToken_is401() throws Exception {
+            Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+            String header = b64.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
+            String payload = b64.encodeToString(("{\"sub\":\"admin\",\"iss\":\"fde-template\",\"roles\":[\"ADMIN\"],\"exp\":"
+                    + Instant.now().plusSeconds(600).getEpochSecond() + "}").getBytes(StandardCharsets.UTF_8));
+            mvc.perform(get("/api/notices").header(AUTHORIZATION, "Bearer " + header + "." + payload + "."))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void healthCheckIsPublic() throws Exception {
+            mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    class Authorization {
+
+        @Test
+        void userCannotCallAdminApi() throws Exception {
+            mvc.perform(post("/api/admin/batch/notice-archive").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("A100"));
+        }
+
+        @Test
+        void userCannotDeleteNotice_methodSecurity() throws Exception {
+            mvc.perform(delete("/api/notices/{id}", 1).header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void actuatorIsAdminOnly() throws Exception {
+            mvc.perform(get("/actuator/metrics").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/actuator/metrics").header(AUTHORIZATION, bearer(createUser(UserRole.ADMIN))))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    class RefreshToken {
+
+        private MvcResult login(String loginId, String password) throws Exception {
+            return mvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(loginId, password)))
+                    .andReturn();
+        }
+
+        private static Cookie refreshCookie(MvcResult result) {
+            return new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
+        }
+
+        @Test
+        void loginIssuesHttpOnlyStrictCookie_andNoRefreshTokenInBody() throws Exception {
+            User user = createUser(UserRole.USER);
+            MvcResult result = login(user.getLoginId(), DEFAULT_PASSWORD);
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            String setCookie = result.getResponse().getHeader(SET_COOKIE);
+            assertThat(setCookie).contains("refresh_token=", "HttpOnly", "SameSite=Strict", "Path=/api/auth");
+            assertThat(result.getResponse().getContentAsString()).doesNotContain("refreshToken");
+        }
+
+        @Test
+        void wrongPasswordAndUnknownUser_lookIdentical() throws Exception {
+            User user = createUser(UserRole.USER);
+            String wrongPassword = login(user.getLoginId(), "wrong-password").getResponse().getContentAsString();
+            String unknownUser = login("no-such-user-" + UUID.randomUUID(), "wrong-password").getResponse().getContentAsString();
+
+            assertThat(wrongPassword).contains("\"code\":\"A003\"");
+            assertThat(unknownUser).contains("\"code\":\"A003\"");
+        }
+
+        @Test
+        void refreshTokenRotates_andOldTokenCannotBeReused() throws Exception {
+            User user = createUser(UserRole.USER);
+            Cookie first = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+
+            MvcResult rotated = mvc.perform(post("/api/auth/refresh").cookie(first))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                    .andReturn();
+            assertThat(refreshCookie(rotated).getValue()).isNotEqualTo(first.getValue());
+
+            // 탈취된 이전 토큰 재사용 → 거부
+            mvc.perform(post("/api/auth/refresh").cookie(first))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("A004"));
+        }
+
+        @Test
+        void logoutRevokesRefreshToken() throws Exception {
+            User user = createUser(UserRole.USER);
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+
+            mvc.perform(post("/api/auth/logout").cookie(cookie)).andExpect(status().isOk());
+            mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void disabledUserCannotRefresh() throws Exception {
+            User user = createUser(UserRole.USER);
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+
+            user.disable();
+            userRepository.save(user);
+
+            mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+        }
+    }
+}

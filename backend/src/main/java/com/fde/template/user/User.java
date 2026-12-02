@@ -1,5 +1,7 @@
 package com.fde.template.user;
 
+import java.time.LocalDateTime;
+
 import com.fde.template.common.crypto.EncryptedStringConverter;
 import com.fde.template.common.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
@@ -50,6 +52,13 @@ public class User extends BaseTimeEntity {
     @Column(nullable = false)
     private boolean enabled;
 
+    /** 연속 로그인 실패 횟수. 증가는 동시성 때문에 {@link UserRepository#recordLoginFailure} (원자적 UPDATE) 로 한다 */
+    @Column(name = "failed_login_count", nullable = false)
+    private int failedLoginCount;
+
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
     public User(String loginId, String encodedPassword, String name, String email, String phone, UserRole role) {
         this.loginId = loginId;
         this.password = encodedPassword;
@@ -62,6 +71,18 @@ public class User extends BaseTimeEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+
+    public boolean isLocked(LocalDateTime now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
+    }
+
+    /** 로그인 성공 시 실패 이력 초기화 (변경이 있을 때만 UPDATE 가 나가도록) */
+    public void clearLoginFailures() {
+        if (failedLoginCount != 0 || lockedUntil != null) {
+            this.failedLoginCount = 0;
+            this.lockedUntil = null;
+        }
     }
 
     public void disable() {
