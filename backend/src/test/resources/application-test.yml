@@ -1,0 +1,10 @@
+app:
+  scheduling:
+    enabled: false
+  jwt:
+    secret: Yz/eMZgLMWkuK2hegoabqQ7K6C9QdPNUEa8PNJaHRHE=
+    cookie-secure: false
+  crypto:
+    aes-key: 178V/zsG2YMJ3QG6gfohbD4e4k6PoDBbdjluVzs+oEs=
+  file:
+    base-path: ./build/test-files

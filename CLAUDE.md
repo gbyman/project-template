@@ -1,0 +1,45 @@
+# CLAUDE.md — 프로젝트 규칙 (AI 코딩 도구용)
+
+이 파일은 Claude Code 등 AI 도구가 코드를 생성할 때 따라야 할 규칙이다. 사람도 동일하게 따른다.
+상세 근거는 `docs/CONVENTIONS.md`.
+
+## 스택
+- Backend: Java 25, Spring Boot 4.2, Gradle(Kotlin DSL), JPA(Hibernate 7) + MyBatis, PostgreSQL, Flyway, Spring Batch 6
+- Frontend: React 19 + TypeScript, Vite, Tailwind v4, shadcn 방식 컴포넌트(Radix), TanStack Query/Table, react-hook-form + zod
+
+## 새 도메인 추가 절차 (반드시 샘플을 따른다)
+1. `backend/.../sample/notice` 구조를 복사: `domain/`(Entity, Repository, ErrorCode) · `mapper/` · `dto/` · `service/` · `web/`
+2. 테이블은 `db/migration/V{n}__설명.sql` **새 파일**로 추가 (기존 V 파일 수정 금지)
+3. 프론트는 `frontend/src/features/notice` 구조 복사: `types.ts` · `api.ts`(query key factory) · `*Page.tsx` · `*Dialog.tsx`
+4. 라우트는 `src/app/router.tsx`, 메뉴는 `src/layouts/AppLayout.tsx` 의 `MENUS`
+
+## Backend 규칙
+- 응답은 항상 `ApiResponse<T>`. 목록은 `PageResponse<T>`. 엔티티를 응답으로 직접 반환 금지 → DTO(record)
+- 예외는 `throw new BusinessException(XxxErrorCode.YYY)`. try-catch 로 삼키지 않는다. 직접 `ResponseEntity` 에러 생성 금지
+- **JPA vs MyBatis**: 단건 조회/등록/수정/삭제 = JPA, 목록 검색·통계·엑셀·복잡한 조인 = MyBatis
+- 같은 트랜잭션에서 JPA 변경 후 MyBatis 조회 시 `saveAndFlush()` 또는 `em.flush()` 먼저
+- MyBatis: 값은 `#{}` 만. `${}` 는 정렬 컬럼 whitelist(`PageQuery.safeSort`) 통과 값에만. record 파라미터의 `<if test>` 는 `cond.field()` 형태
+- 서비스 클래스는 `@Transactional(readOnly = true)` 기본, 쓰기 메서드만 `@Transactional`
+- 엔티티 변경은 setter 대신 의미 있는 메서드(`update()`, `archive()`)
+- 비동기는 `@Async` 또는 `ParallelUtils` (MDC 전파됨). `new Thread()` / `Executors` 직접 생성 금지
+- 정기 작업은 `@Scheduled` + `@SchedulerLock` 필수. 대량 처리는 Spring Batch Job + `BatchJobRunner`
+- 로그: `@Slf4j`, 파라미터는 `{}` placeholder. 개인정보는 로그에 남기지 않는다(마스킹은 최후 방어선)
+- 개인정보 컬럼은 `@Convert(converter = EncryptedStringConverter.class)`, 응답 노출 시 `MaskingSerializers`
+- 시간은 `LocalDateTime`(KST). 기간 검색은 `[from, toExclusive)`
+- 설정값은 `AppProperties`(`app.*`) 에 추가하고 환경변수로 주입. 코드에 하드코딩 금지
+- Spring Security 7.1+: `@AuthenticationPrincipal Jwt` 동작 안 함 → `SecurityUtils.currentUserId()`
+
+## Frontend 규칙
+- API 호출은 `@/shared/api/client` 의 `api.get/post/...` 만 사용 (axios 직접 생성 금지)
+- 서버 상태는 TanStack Query, 클라이언트 전역 상태만 zustand. `useEffect` 로 fetch 금지
+- query key 는 feature 의 `xxxKeys` factory 로. mutation 성공 시 해당 key invalidate
+- 에러: mutation 에러 토스트는 전역 처리됨. 폼은 `ApiError.fieldErrors` 를 `setError` 로 매핑
+- UI 는 `@/shared/ui` 컴포넌트 사용. 색상은 token class(`bg-primary`, `text-muted-foreground`)만, hex/임의 색 금지
+- 목록 화면은 `DataTable`(서버 페이징). 전체 데이터 스크롤만 `VirtualTable`
+- 폼은 react-hook-form + zod. 검증 규칙은 백엔드 Bean Validation 과 맞춘다
+- 엑셀은 서버 다운로드(`downloadFile`). 프론트에서 엑셀 생성 금지
+- 타입: 가능하면 `npm run gen:api` 생성 타입(`schema.d.ts`) 사용. `any` 금지
+
+## 검증 명령
+- Backend: `cd backend && ./gradlew build` (Docker 없으면 `-PexcludeIntegration`)
+- Frontend: `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`

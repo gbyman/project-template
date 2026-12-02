@@ -1,0 +1,97 @@
+# FDE Template
+
+Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) 투입용 프로젝트 템플릿**.
+고객사 투입 첫날 `make init` → `make up` 으로 로그인·CRUD·엑셀·배치가 동작하는 상태에서 시작하는 것이 목표.
+
+## 기술 스택
+
+| 영역 | 스택 |
+|---|---|
+| Backend | Java 25 (LTS), Spring Boot 4.2, Gradle 9 (Kotlin DSL) |
+| 동시성 | Virtual Thread (Tomcat / `@Async` / 배치 병렬 처리), `ParallelUtils` |
+| Persistence | **JPA(Hibernate 7) + MyBatis 동시 사용** (트랜잭션 공유), Flyway |
+| Batch | Spring Batch 6 + `@Scheduled` + ShedLock (멀티 Pod 중복 실행 방지) |
+| Security | Spring Security 7, JWT(HS256, OAuth2 Resource Server) + Refresh Token Rotation (HttpOnly cookie) |
+| Frontend | React 19, Vite 8, TypeScript, React Router 8 |
+| UI | Tailwind CSS v4 + shadcn 방식 컴포넌트(Radix UI) — UI 라이브러리 의존 없음 |
+| Data | TanStack Query, TanStack Table(+Virtual), react-hook-form + zod, zustand |
+| Infra | Docker (multi-stage), docker compose, nginx(reverse proxy), GitHub Actions |
+
+## 빠른 시작
+
+```bash
+# 0) 고객사 프로젝트로 초기화 (패키지/이름 일괄 변경)
+make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"
+
+# 1) DB
+make db                     # postgres:17 (localhost:5432, fde/fde)
+
+# 2) Backend  → http://localhost:8080/swagger-ui.html
+make be                     # local profile: 샘플 계정/데이터 자동 seed
+
+# 3) Frontend → http://localhost:5173
+cd frontend && npm install && npm run dev
+```
+
+로컬 계정: `admin / Admin1234!` (ADMIN), `user / User1234!` (USER)
+
+전체 스택을 컨테이너로: `make up` → http://localhost:3000
+
+## 디렉터리
+
+```
+├── backend/                 Spring Boot
+│   └── src/main/java/com/fde/template
+│       ├── common/          공통 (api 응답, 예외, logging, masking, crypto, excel, file, util)
+│       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI
+│       ├── security/        JWT, 401/403 처리, SecurityUtils
+│       ├── auth/ user/      로그인 · 토큰 재발급 · 사용자
+│       ├── batch/           Spring Batch 공통 실행기 + 샘플 Job
+│       └── sample/notice/   ★ 샘플 도메인 (새 도메인은 이 구조를 복사)
+├── frontend/                React + Vite
+│   └── src
+│       ├── app/             App, router, queryClient
+│       ├── shared/          api client, ui(shadcn 방식), DataTable, lib, hooks
+│       ├── features/        auth / notice(샘플) / dashboard / examples
+│       └── layouts/
+├── docs/                    아키텍처 · 컨벤션 · 폐쇄망 · FDE 체크리스트
+├── scripts/                 init-project.sh, gen-secrets.sh
+├── docker-compose.yml
+├── Makefile
+└── CLAUDE.md                AI 코딩 도구용 프로젝트 규칙
+```
+
+## 포함된 공통 기능
+
+**Backend**
+- `ApiResponse<T>` 공통 응답 + `GlobalExceptionHandler` (Security 401/403 포함 동일 포맷)
+- `ErrorCode` 인터페이스 + 도메인별 enum
+- 로그: traceId(FE→BE→로그→응답) · userId MDC, 요청/응답 access 로그, slow request 경고, **개인정보 자동 마스킹**(텍스트/JSON 로그 모두), prod JSON 로그
+- Virtual Thread executor + MDC 전파(`MdcTaskDecorator`), `ParallelUtils.mapConcurrently` (동시성 제한 + 실패 전파)
+- JPA Auditing(`BaseEntity`: created/updated at/by), MyBatis 동적 SQL · 정렬 whitelist · Cursor 스트리밍
+- 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건)
+- 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, path traversal 차단)
+- 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`
+- 배치: `BatchJobRunner`, 스케줄러 + ShedLock, 관리자 수동 실행 API
+- Flyway (local 전용 seed 분리), Actuator health probes(K8s), Swagger(prod 기본 off)
+
+**Frontend**
+- axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화
+- 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
+- `DataTable` (서버 페이징/정렬, 번호형 페이지네이션), `VirtualTable` (5만 행 가상 스크롤)
+- shadcn 방식 UI: Button, Input, Select, Dialog, ConfirmDialog, Checkbox, Badge, Card, Table, Skeleton
+- 폼: react-hook-form + zod, 서버 fieldErrors → 폼 필드 매핑
+- 전역 에러 토스트(문의코드=traceId), ErrorBoundary, 인증 라우트 가드, lazy route
+- 엑셀 다운로드(blob + `Content-Disposition` 한글 파일명)
+
+## 검증 상태
+
+- Frontend: `tsc` / `eslint` / `vitest` / `vite build` 통과, mock API 로 로그인→목록→상세→등록(서버 검증 오류 표시)→대시보드→가상 그리드 E2E 확인
+- Backend: 작성 환경에서 Maven Central 접근이 막혀 **컴파일을 직접 돌리지 못함**. Spring Boot 4.2 / Batch 6.1 / Security 7.2 / Jackson 3 소스와 API 를 대조해 작성했으므로, 받은 후 첫 단계로 `cd backend && ./gradlew build` 실행 권장.
+
+## 문서
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 구조, 요청 흐름, 인증 흐름
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 코딩/DB/API/로그 규칙 (JPA vs MyBatis 기준 포함)
+- [docs/AIRGAP.md](docs/AIRGAP.md) — 폐쇄망 반입 가이드
+- [docs/FDE-CHECKLIST.md](docs/FDE-CHECKLIST.md) — 투입 첫 주 체크리스트

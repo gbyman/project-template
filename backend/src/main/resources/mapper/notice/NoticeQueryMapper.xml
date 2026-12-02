@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  MyBatis 작성 규칙 (docs/CONVENTIONS.md)
+  - 값 바인딩은 항상 #{} (PreparedStatement). ${} 는 whitelist 검증된 정렬 컬럼에만 사용.
+  - 기간 검색은 [from, toExclusive) 반열린 구간
+  - record DTO 는 constructor 매핑 → select 컬럼 순서 = record 컴포넌트 순서
+  - 파라미터가 record 이면 <if test> 의 OGNL 에서는 accessor 호출 형태 cond.keyword() 로 쓴다
+    (#{cond.keyword} 바인딩은 MyBatis Reflector 가 record 를 지원하므로 그대로 사용)
+-->
+<mapper namespace="com.fde.template.sample.notice.mapper.NoticeQueryMapper">
+
+    <resultMap id="noticeRowMap" type="com.fde.template.sample.notice.dto.NoticeDtos$NoticeRow">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="category" javaType="java.lang.String"/>
+            <arg column="pinned" javaType="_boolean"/>
+            <arg column="view_count" javaType="_long"/>
+            <arg column="created_by" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="categoryStatMap" type="com.fde.template.sample.notice.dto.NoticeDtos$NoticeCategoryStat">
+        <constructor>
+            <arg column="category" javaType="java.lang.String"/>
+            <arg column="total" javaType="_long"/>
+            <arg column="pinned_count" javaType="_long"/>
+            <arg column="total_views" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="searchWhere">
+        <where>
+            n.archived = false
+            <if test="cond.keyword() != null and cond.keyword() != ''">
+                AND (n.title ILIKE '%' || #{cond.keyword} || '%' OR n.content ILIKE '%' || #{cond.keyword} || '%')
+            </if>
+            <if test="cond.category() != null">
+                AND n.category = #{cond.category}
+            </if>
+            <if test="cond.fromDate() != null">
+                AND n.created_at &gt;= #{cond.fromDateTime}
+            </if>
+            <if test="cond.toDate() != null">
+                AND n.created_at &lt; #{cond.toDateTimeExclusive}
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultMap="noticeRowMap">
+        SELECT n.id, n.title, n.category, n.pinned, n.view_count, n.created_by, n.created_at
+          FROM notice n
+        <include refid="searchWhere"/>
+         ORDER BY n.pinned DESC,
+                  ${sortColumn} <choose><when test="asc">ASC</when><otherwise>DESC</otherwise></choose>,
+                  n.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM notice n
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="statsByCategory" resultMap="categoryStatMap">
+        SELECT n.category,
+               COUNT(*)                                   AS total,
+               COUNT(*) FILTER (WHERE n.pinned)           AS pinned_count,
+               COALESCE(SUM(n.view_count), 0)             AS total_views
+          FROM notice n
+         WHERE n.archived = false
+         GROUP BY n.category
+         ORDER BY total DESC
+    </select>
+
+    <!-- fetchSize 지정 + 트랜잭션 안(autocommit off)이어야 PostgreSQL 이 실제로 스트리밍한다 -->
+    <select id="streamForExcel" resultMap="noticeRowMap" fetchSize="1000" resultOrdered="true">
+        SELECT n.id, n.title, n.category, n.pinned, n.view_count, n.created_by, n.created_at
+          FROM notice n
+        <include refid="searchWhere"/>
+         ORDER BY n.id DESC
+    </select>
+</mapper>

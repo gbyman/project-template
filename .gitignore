@@ -1,0 +1,26 @@
+# env / secrets
+.env
+*.local
+
+# backend
+backend/build/
+backend/.gradle/
+backend/logs/
+backend/data/
+logs/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# AI tools (personal settings)
+.claude/settings.local.json

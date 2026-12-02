@@ -1,0 +1,34 @@
+package com.fde.template.common.api;
+
+import java.util.List;
+import java.util.function.Function;
+
+import org.springframework.data.domain.Page;
+
+/**
+ * 페이지 응답. JPA {@link Page} 와 MyBatis(목록 + count) 양쪽에서 같은 형태로 반환한다.
+ * page 는 0-based.
+ */
+public record PageResponse<T>(
+        List<T> content,
+        int page,
+        int size,
+        long totalElements,
+        int totalPages) {
+
+    public static <T> PageResponse<T> from(Page<T> page) {
+        return new PageResponse<>(page.getContent(), page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages());
+    }
+
+    public static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
+        return new PageResponse<>(page.getContent().stream().map(mapper).toList(), page.getNumber(),
+                page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /** MyBatis 처럼 목록과 전체 건수를 따로 조회한 경우 */
+    public static <T> PageResponse<T> of(List<T> content, PageQuery query, long totalElements) {
+        int totalPages = query.size() == 0 ? 0 : (int) Math.ceil((double) totalElements / query.size());
+        return new PageResponse<>(content, query.page(), query.size(), totalElements, totalPages);
+    }
+}

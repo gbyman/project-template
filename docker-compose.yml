@@ -1,0 +1,64 @@
+# =========================================================
+# 로컬 개발 / 데모 환경
+#   DB 만:        docker compose up -d postgres         (BE/FE 는 IDE 에서 실행)
+#   전체 스택:    docker compose --profile app up -d --build
+#   접속:         http://localhost:3000  (FE, /api → BE 프록시)
+# =========================================================
+name: fde-template
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-fde}
+      POSTGRES_USER: ${DB_USERNAME:-fde}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-fde}
+      TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-fde} -d ${DB_NAME:-fde}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    profiles: ["app"]
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-fde}
+      DB_USERNAME: ${DB_USERNAME:-fde}
+      DB_PASSWORD: ${DB_PASSWORD:-fde}
+      JWT_SECRET: ${JWT_SECRET:-}
+      AES_KEY: ${AES_KEY:-}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
+      SWAGGER_ENABLED: "true"
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend-files:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8080
+      APP_TITLE: ${APP_TITLE:-FDE Template}
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  backend-files:

@@ -1,0 +1,123 @@
+# =========================================================
+# 공통 설정 (모든 profile)
+#  - 고객사/환경마다 바뀌는 값은 ${ENV_VAR:default} 로 노출
+#  - profile: local(기본) / prod
+# =========================================================
+spring:
+  application:
+    name: fde-template
+  profiles:
+    default: local
+
+  threads:
+    virtual:
+      enabled: true   # Tomcat 요청 처리 + @Scheduled 를 virtual thread 로 (Java 21+)
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fde}
+    username: ${DB_USERNAME:fde}
+    password: ${DB_PASSWORD:fde}
+    hikari:
+      # virtual thread 사용 시 병목은 스레드가 아니라 커넥션 풀이다.
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 3000      # 풀 고갈 시 빠르게 실패 (ms)
+      max-lifetime: 1800000
+      pool-name: fde-hikari
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate            # 스키마는 Flyway 가 관리
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
+          batch_size: 100
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 100
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  batch:
+    job:
+      enabled: false                # 기동 시 Job 자동 실행 금지 (스케줄러/API 로만 실행)
+    jdbc:
+      initialize-schema: never      # Batch 메타 테이블은 Flyway(V2) 로 생성
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 500
+    default-statement-timeout: 30
+    jdbc-type-for-null: NULL
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework   # nginx/ingress 뒤에서 X-Forwarded-* 반영
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true               # /actuator/health/liveness, /readiness (K8s)
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  structured:
+    json:
+      # JSON 로그(prod)의 모든 문자열 값에 개인정보 마스킹 적용
+      customizer: com.fde.template.common.logging.MaskingJsonMembersCustomizer
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:fde-template}
+    access-token-ttl: ${JWT_ACCESS_TTL:30m}
+    refresh-token-ttl: ${JWT_REFRESH_TTL:14d}
+    cookie-secure: ${JWT_COOKIE_SECURE:true}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  crypto:
+    aes-key: ${AES_KEY:}
+  async:
+    concurrency-limit: ${ASYNC_CONCURRENCY_LIMIT:-1}
+  request-log:
+    enabled: true
+    include-body: ${REQUEST_LOG_INCLUDE_BODY:false}
+    max-body-length: 2048
+  file:
+    base-path: ${FILE_BASE_PATH:./data/files}
+  batch:
+    notice-archive:
+      cron: ${BATCH_NOTICE_ARCHIVE_CRON:0 0 3 * * *}   # 매일 03:00 KST
+      retention-days: 365
+      chunk-size: 100
+      concurrency: 4
+    refresh-token-cleanup:
+      cron: ${BATCH_TOKEN_CLEANUP_CRON:0 30 4 * * *}

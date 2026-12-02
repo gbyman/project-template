@@ -1,0 +1,41 @@
+# 자주 쓰는 명령 모음. `make help`
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+
+help: ## 명령 목록
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+init: ## 고객사 프로젝트로 초기화 (예: make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털")
+	./scripts/init-project.sh "$(GROUP)" "$(PROJECT)" "$(TITLE)"
+
+secrets: ## JWT_SECRET / AES_KEY 생성
+	./scripts/gen-secrets.sh
+
+db: ## PostgreSQL 만 기동 (로컬 개발)
+	docker compose up -d postgres
+
+up: ## 전체 스택 기동 (postgres + backend + frontend)
+	docker compose --profile app up -d --build
+
+down: ## 전체 중지
+	docker compose --profile app down
+
+be: ## 백엔드 실행 (local profile)
+	cd backend && ./gradlew bootRun
+
+be-test: ## 백엔드 테스트 (Docker 필요 - Testcontainers)
+	cd backend && ./gradlew test
+
+be-test-unit: ## 백엔드 단위 테스트만 (Docker 불필요)
+	cd backend && ./gradlew test -PexcludeIntegration
+
+fe: ## 프론트 개발 서버 (http://localhost:5173)
+	cd frontend && npm run dev
+
+fe-check: ## 프론트 타입체크 + 린트 + 테스트
+	cd frontend && npm run typecheck && npm run lint && npm test
+
+gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
+	cd frontend && npm run gen:api
+
+.PHONY: help init secrets db up down be be-test be-test-unit fe fe-check gen-api

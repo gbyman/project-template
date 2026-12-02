@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+
+/*
+ * =========================================================
+ * Design Tokens
+ *  고객사 브랜드에 맞출 때는 이 파일의 :root 값만 바꾼다.
+ *  (컴포넌트는 bg-primary, text-muted-foreground 처럼 token 이름만 사용)
+ * =========================================================
+ */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.02 265);
+
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+
+  /* 브랜드 컬러 - 고객사 CI 로 교체 */
+  --primary: oklch(0.55 0.2 260);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.96 0.005 265);
+  --secondary-foreground: oklch(0.25 0.02 265);
+  --muted: oklch(0.965 0.004 265);
+  --muted-foreground: oklch(0.52 0.02 265);
+  --accent: oklch(0.95 0.01 260);
+  --accent-foreground: oklch(0.25 0.02 265);
+
+  --destructive: oklch(0.58 0.22 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.6 0.15 155);
+
+  --border: oklch(0.91 0.006 265);
+  --input: oklch(0.89 0.008 265);
+  --ring: oklch(0.55 0.2 260);
+
+  --sidebar: oklch(0.21 0.03 265);
+  --sidebar-foreground: oklch(0.93 0.01 265);
+  --sidebar-accent: oklch(0.3 0.04 265);
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+    'Malgun Gothic', system-ui, sans-serif;
+}
+
+.dark {
+  --background: oklch(0.17 0.02 265);
+  --foreground: oklch(0.95 0.005 265);
+  --card: oklch(0.21 0.02 265);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.21 0.02 265);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.65 0.18 260);
+  --primary-foreground: oklch(0.15 0.02 265);
+  --secondary: oklch(0.27 0.02 265);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.27 0.02 265);
+  --muted-foreground: oklch(0.7 0.02 265);
+  --accent: oklch(0.3 0.03 265);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.32 0.02 265);
+  --input: oklch(0.34 0.02 265);
+}
+
+/* token → Tailwind 유틸리티 매핑 (bg-primary, text-muted-foreground, border-border ...) */
+@theme inline {
+  --font-sans: var(--font-sans);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+  }
+}

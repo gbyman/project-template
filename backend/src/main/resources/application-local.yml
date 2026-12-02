@@ -1,0 +1,29 @@
+# =========================================================
+# local profile - 개발 PC (docker compose 의 postgres 사용)
+#  ※ 아래 키들은 로컬 전용 샘플 값. 운영에서는 절대 사용 금지.
+# =========================================================
+spring:
+  flyway:
+    # 로컬에서만 샘플 계정/데이터 seed 적용
+    locations: classpath:db/migration,classpath:db/seed
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:Yz/eMZgLMWkuK2hegoabqQ7K6C9QdPNUEa8PNJaHRHE=}
+    cookie-secure: false            # http://localhost 에서도 cookie 전송
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  crypto:
+    aes-key: ${AES_KEY:178V/zsG2YMJ3QG6gfohbD4e4k6PoDBbdjluVzs+oEs=}
+  request-log:
+    include-body: true
+
+logging:
+  level:
+    com.fde.template: DEBUG
+    org.hibernate.SQL: DEBUG
+    com.fde.template.sample.notice.mapper: DEBUG   # MyBatis SQL 로그

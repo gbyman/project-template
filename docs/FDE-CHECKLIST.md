@@ -1,0 +1,27 @@
+# FDE 투입 체크리스트
+
+## D-7 ~ D-1 (투입 전)
+- [ ] 고객사 환경 확인: 인터넷 가능 여부(폐쇄망?), 개발 PC OS, 배포 대상(K8s / VM / WAS), 클라우드(Azure / AWS / On-prem)
+- [ ] 허용 기술 확인: **Java 버전 제한**, DB 종류/버전, 컨테이너 사용 가능 여부, 오픈소스 라이선스 정책
+- [ ] 인증 방식: 자체 로그인 / 사내 SSO(OIDC·SAML) / AD(LDAP)
+- [ ] 보안 요구: 개인정보 항목, 암호화 모듈 지정 여부, 로그 보관 기간, 접근 로그(개인정보 조회 이력) 필요 여부
+- [ ] 폐쇄망이면 `docs/AIRGAP.md` 대로 의존성/이미지 준비
+- [ ] `make init GROUP=... PROJECT=...` 으로 프로젝트 생성, 고객사 Git 저장소 생성
+
+## Day 1
+- [ ] `make db && make be && make fe` 로 로컬 기동 확인
+- [ ] `./scripts/gen-secrets.sh` 로 dev/stg/prod 비밀키 생성 → 고객사 Secret 저장소에 등록
+- [ ] 브랜드 적용: `frontend/src/styles/index.css` 의 `--primary` 등 token, `APP_TITLE`, favicon
+- [ ] 고객 DB 연결 정보로 `DB_URL` 설정, Flyway 적용 확인 (`flyway_schema_history`)
+
+## Week 1
+- [ ] 고객사 인증 연동 (SSO 면 `SecurityConfig.jwtDecoder` 교체, ARCHITECTURE.md 참고)
+- [ ] 첫 도메인: `sample/notice` 복사 → 고객 업무로 변경, 샘플 도메인 삭제 여부 결정
+- [ ] 로그 수집 경로 확인 (stdout JSON → 고객 수집기), traceId 로 검색 가능한지 확인
+- [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
+- [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
+
+## 샘플 도메인 삭제 시 함께 지울 것
+- backend: `sample/`, `batch/notice/`, `BatchAdminController` 의 notice 엔드포인트, `mapper/notice/`
+- DB: 새 migration 으로 `DROP TABLE notice` (기존 V1 수정 금지), `db/seed/R__seed_local_data.sql` 의 notice insert
+- frontend: `features/notice/`, `features/dashboard/` 의 stats 사용부, `router.tsx`/`AppLayout.tsx` 메뉴
