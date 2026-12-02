@@ -75,7 +75,7 @@ public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
 - 스트림 종료 후(연결 끊김 또는 타임아웃) `out.delta()` 는 `StreamCancelledException` 을 던져 생성 루프를 중단한다 (AI 호출 비용 절감). 이 예외는 추가 이벤트를 보내지 않고 INFO 로그만 남긴다.
   - 연결 끊김(클라이언트 중지/창 닫기): 보낼 대상이 없으므로 이벤트 없이 종료
   - 타임아웃: `app.stream.timeout`(기본 5m) 초과 시 먼저 `error` 이벤트(코드 `C408`, "응답 시간이 초과되었습니다.")를 보내고 종료한다. 이후 생성기의 다음 `out.delta()` 가 위 예외로 중단된다.
-- heartbeat: `app.stream.heartbeat`(기본 15s) 마다 `: ping` 주석 전송 (LB/프록시 유휴 연결 끊김 방지). 스케줄은 Spring `TaskScheduler` 로 돌리고 스트림 종료 시 취소한다.
+- heartbeat: `app.stream.heartbeat`(기본 15s) 마다 `: ping` 주석 전송 (LB/프록시 유휴 연결 끊김 방지). 같은 executor 에서 스트림마다 가상 스레드 하나가 "종료될 때까지 heartbeat 간격만큼 대기 → ping" 을 반복하고, 스트림이 끝나면 즉시 빠져나온다. (`TaskScheduler` 는 테스트 profile 에서 스케줄링이 꺼져 있어 쓰지 않는다)
 - 이벤트 전송(delta, ping, done, error)은 한 곳의 lock 으로 직렬화해, 작업 스레드와 heartbeat 스레드가 동시에 써도 이벤트가 섞이지 않고 종료 이벤트가 두 번 나가지 않게 한다.
 - 응답 헤더 `X-Accel-Buffering: no` 를 설정한다.
 - 설정은 `AppProperties.Stream(timeout, heartbeat)` 에 추가하고 `application.yml` 에서 환경변수로 받는다.
@@ -92,6 +92,7 @@ public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
 
 - `ControllerResponseConventionTest`: `SseEmitter` 반환을 허용 목록에 추가
 - `CommonErrorCode`: `STREAM_TIMEOUT(408, "C408", "응답 시간이 초과되었습니다.")` 추가
+- `RequestLoggingFilter`: `Accept: text/event-stream` 요청은 body 캡처(ContentCachingResponseWrapper)에서 제외. 캡처하면 응답 전체가 끝날 때까지 버퍼링되어 스트림이 한 번에 나간다 (`REQUEST_LOG_INCLUDE_BODY=true` + DEBUG 일 때)
 - `SecurityConfig`: async dispatch 시 권한 재검사로 스트림 끝에 403 이 섞이는지 통합 테스트로 확인하고, 발생하면 `DispatcherType.ASYNC` 를 허용한다 (최초 요청에서 이미 인증/인가됨).
 
 ## 5. 프론트엔드
@@ -105,12 +106,15 @@ await streamSse('/api/assistant/chat', { prompt }, {
 })
 ```
 
-- 요청 헤더: `Authorization: Bearer {token}`, `X-Trace-Id`, `Content-Type: application/json`, `Accept: text/event-stream`
+- 요청 헤더: `Authorization: Bearer {token}`, `X-Trace-Id`, `Content-Type: application/json`, `Accept: text/event-stream, application/json`
+  - `application/json` 을 함께 보내야 스트림 시작 전 에러(400/401)를 서버가 JSON `ApiResponse` 로 쓸 수 있다 (Accept 가 `text/event-stream` 뿐이면 JSON 에러 본문을 쓰지 못할 수 있음)
+- URL: `new URL(env.apiBaseUrl + path, window.location.href)` (fetch 는 axios baseURL 을 쓰지 않으므로 직접 조합)
 - 스트림 시작 전 401: `refreshAccessToken()`(기존 단일 재발급 로직 재사용) 후 1회 재시도. 재발급 실패 시 기존처럼 세션 정리.
 - 스트림 시작 전 그 외 실패: 응답 JSON 을 `ApiError` 로 변환 (`toApiError` 와 같은 규칙)
 - `error` 이벤트 → `ApiError(code, message, traceId)` 로 reject
 - `done`/`error` 없이 본문이 끝남 → `ApiError(STREAM_INTERRUPTED, "응답이 중간에 끊겼습니다.")`
-- 네트워크 실패 → `ApiError(NETWORK)`
+- 연결 자체 실패(응답 전) → `ApiError(NETWORK)`. 응답을 받던 중 연결이 끊기거나 데이터가 깨지면 → `STREAM_INTERRUPTED`
+- 응답이 JSON 이 아닌 실패(프록시 502 HTML 등) → `ApiError(HTTP_{status})`
 - `signal` 로 중지 → `AbortError` 를 그대로 던진다 (훅에서 '중지됨' 상태로 처리)
 - 파싱: `TextDecoder(stream: true)` 로 바이트 중간 한글 잘림 처리, 줄 단위 버퍼로 이벤트 경계(빈 줄)가 조각 사이에 걸쳐도 처리, `:` 주석 줄 무시, `data:` 여러 줄은 `\n` 으로 연결
 
