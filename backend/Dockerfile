@@ -31,6 +31,7 @@ COPY --from=extract /extract/extracted/spring-boot-loader/ ./
 COPY --from=extract /extract/extracted/snapshot-dependencies/ ./
 COPY --from=extract /extract/extracted/application/ ./
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY --chmod=755 healthcheck.sh /usr/local/bin/healthcheck.sh
 USER app
 
 ENV TZ=Asia/Seoul \
@@ -40,6 +41,8 @@ ENV TZ=Asia/Seoul \
     JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8"
 
 EXPOSE 8080
-# 헬스체크는 K8s probe 로 (/actuator/health/liveness, /actuator/health/readiness) - JRE 이미지에 curl/wget 이 없을 수 있음
+# 준비 상태(/actuator/health/readiness) 점검: docker compose · docker run 배포용. JRE 이미지에 curl/wget 이 없어 bash 스크립트 사용
+# K8s 는 이 HEALTHCHECK 를 무시하고 liveness/readiness probe 를 쓴다
+HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=3 CMD ["healthcheck.sh"]
 # 빈 값 환경변수를 미설정으로 정리한 뒤 java 실행 (docker-entrypoint.sh 참고)
 ENTRYPOINT ["docker-entrypoint.sh"]

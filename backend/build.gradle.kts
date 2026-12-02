@@ -85,6 +85,8 @@ tasks.withType<Test> {
     useJUnitPlatform {
         if (excludeIntegration) excludeTags("integration")
     }
+    // 셸 스크립트 테스트(DockerEntrypointTest, HealthcheckScriptTest) 대상: 스크립트만 바뀌어도 테스트를 다시 실행
+    inputs.files("docker-entrypoint.sh", "healthcheck.sh")
 }
 
 tasks.bootJar {
