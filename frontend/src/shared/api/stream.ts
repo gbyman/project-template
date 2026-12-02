@@ -62,7 +62,7 @@ export async function streamSse(path: string, body: unknown, { onDelta, signal }
 async function send(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   const token = useAuthStore.getState().accessToken
   try {
-    return await fetch(new URL(env.apiBaseUrl + path, window.location.href), {
+    return await fetch(apiUrl(path), {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -79,6 +79,16 @@ async function send(path: string, body: unknown, signal?: AbortSignal): Promise<
     if (isAbortError(e)) throw e
     throw new ApiError({ status: 0, code: 'NETWORK', message: '서버에 연결할 수 없습니다.' })
   }
+}
+
+/**
+ * API_BASE_URL + path. axios 의 baseURL 결합처럼 사이의 슬래시를 하나로 맞춘다.
+ * 그냥 붙이면 "https://api.example.com/" → "//api/..." (방화벽 차단),
+ * "/" → "//api/..." 가 호스트 "api" 를 가리키는 프로토콜 상대 URL 이 되어 토큰이 다른 곳으로 간다.
+ */
+function apiUrl(path: string): URL {
+  const base = env.apiBaseUrl.replace(/\/+$/, '')
+  return new URL(`${base}/${path.replace(/^\/+/, '')}`, window.location.href)
 }
 
 async function errorFromResponse(res: Response): Promise<ApiError> {

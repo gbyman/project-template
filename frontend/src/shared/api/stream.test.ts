@@ -1,7 +1,8 @@
 import { http as mock, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { waitFor } from '@testing-library/react'
 import { useAuthStore } from '@/features/auth/authStore'
+import { env } from '@/shared/config/env'
 import { testUser } from '@/test/render'
 import { fail, ok, server } from '@/test/server'
 import { controlledSse, sseEvent, sseResponse } from '@/test/sse'
@@ -216,5 +217,36 @@ describe('streamSse', () => {
 
     expect(await errorOf(promise)).toMatchObject({ name: 'AbortError' })
     await waitFor(() => expect(serverSawAbort).toBe(true))
+  })
+
+  describe('joins API_BASE_URL and path like the axios client', () => {
+    const original = env.apiBaseUrl
+    afterEach(() => Object.assign(env, { apiBaseUrl: original }))
+
+    /** 실제로 요청이 간 URL */
+    async function requestedUrl(apiBaseUrl: string) {
+      Object.assign(env, { apiBaseUrl })
+      let url = ''
+      server.use(
+        mock.post('*', ({ request }) => {
+          url = request.url
+          return sseResponse([sseEvent('done', { traceId: 't' })])
+        }),
+      )
+      await streamSse(PATH, {}, { onDelta: () => {} })
+      return url
+    }
+
+    it('does not double the slash when the base URL ends with "/"', async () => {
+      expect(await requestedUrl('http://api.test/')).toBe('http://api.test/api/assistant/chat')
+    })
+
+    it('keeps a base path prefix', async () => {
+      expect(await requestedUrl('http://api.test/backend/')).toBe('http://api.test/backend/api/assistant/chat')
+    })
+
+    it('stays same-origin for a "/" base instead of becoming a protocol-relative URL to another host', async () => {
+      expect(await requestedUrl('/')).toBe(`${window.location.origin}/api/assistant/chat`)
+    })
   })
 })

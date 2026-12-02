@@ -139,6 +139,17 @@ class SseStreamSessionTest {
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
     }
 
+    /** 타임아웃 직전 1ms 미만 남은 대기가 0 으로 잘리면 watch() 가 쉬지 않고 돌며 ping 을 연달아 보낸다 */
+    @Test
+    void awaitClosed_waitsForSubMillisecondDurations() throws Exception {
+        long start = System.nanoTime();
+        for (int i = 0; i < 20; i++) {
+            assertThat(session.awaitClosed(Duration.ofNanos(900_000))).isFalse();
+        }
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofMillis(18));
+    }
+
     @Test
     void sendsFromTwoThreadsNeverOverlap() throws Exception {
         AtomicBoolean inFlight = new AtomicBoolean();

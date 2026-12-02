@@ -98,9 +98,9 @@ final class SseStreamSession implements SseStream.StreamWriter {
         return closed.getCount() == 0;
     }
 
-    /** heartbeat 대기. 닫히면 즉시 true, 시간이 지나면 false */
+    /** heartbeat 대기. 닫히면 즉시 true, 시간이 지나면 false (나노초 단위: 1ms 미만 대기도 0 으로 잘리지 않게) */
     boolean awaitClosed(Duration timeout) throws InterruptedException {
-        return closed.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        return closed.await(timeout.toNanos(), TimeUnit.NANOSECONDS);
     }
 
     private void terminate(String event, Object data) {
