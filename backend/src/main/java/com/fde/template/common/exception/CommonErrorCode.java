@@ -23,6 +23,7 @@ public enum CommonErrorCode implements ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "C404", "요청한 리소스를 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "C405", "지원하지 않는 요청 방식입니다."),
     CONFLICT(HttpStatus.CONFLICT, "C409", "이미 처리되었거나 충돌이 발생했습니다."),
+    STREAM_TIMEOUT(HttpStatus.REQUEST_TIMEOUT, "C408", "응답 시간이 초과되었습니다."),
     PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "C413", "업로드 가능한 크기를 초과했습니다."),
 
     // File
