@@ -62,12 +62,13 @@ done
 
 # 2) 텍스트 치환 (macOS 기본 bash 3.2 호환을 위해 mapfile 대신 while-read)
 grep -rIl --exclude-dir={node_modules,dist,build,.gradle,.git} \
-  -e "$OLD_PKG" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template" . 2>/dev/null |
+  -e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template" . 2>/dev/null |
 while IFS= read -r f; do
   [[ "$f" == "./scripts/init-project.sh" ]] && continue
-  OLD_PKG="$OLD_PKG" NEW_PKG="$NEW_PKG" PASCAL="$PASCAL" PROJECT="$PROJECT" TITLE="$TITLE" GROUP="$GROUP" \
+  OLD_PKG="$OLD_PKG" NEW_PKG="$NEW_PKG" OLD_DIR="$OLD_DIR" NEW_DIR="$NEW_DIR" PASCAL="$PASCAL" PROJECT="$PROJECT" TITLE="$TITLE" GROUP="$GROUP" \
   perl -pi -e '
     s/\Q$ENV{OLD_PKG}\E/$ENV{NEW_PKG}/g;
+    s/\Q$ENV{OLD_DIR}\E/$ENV{NEW_DIR}/g;
     s/FdeTemplateApplication/$ENV{PASCAL}Application/g;
     s/FDE Template/$ENV{TITLE}/g;
     s/fde-template/$ENV{PROJECT}/g;
