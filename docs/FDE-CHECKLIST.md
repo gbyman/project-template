@@ -20,6 +20,8 @@
 - [ ] 로그 수집 경로 확인 (stdout JSON → 고객 수집기), traceId 로 검색 가능한지 확인
 - [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
 - [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
+- [ ] 네트워크 경로 확인: 사용자 → (LB/사내 프록시/ingress?) → frontend nginx. 앞단이 있으면 그 대역을 `TRUSTED_PROXIES` 에 지정
+      (안 하면 IP 요청 제한이 전 직원을 한 IP 로 묶음). nginx 를 안 거치면 앞단에서 동일한 요청 제한 설정
 
 ## 샘플 도메인 삭제 시 함께 지울 것
 - backend: `sample/`, `batch/notice/`, `BatchAdminController` 의 notice 엔드포인트, `mapper/notice/`

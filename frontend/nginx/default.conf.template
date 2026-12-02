@@ -1,4 +1,13 @@
-# ${BACKEND_URL} 는 컨테이너 기동 시 환경변수로 치환된다 (nginx 공식 이미지 templates 기능)
+# ${BACKEND_URL}, ${RATE_LIMIT_*} 는 컨테이너 기동 시 환경변수로 치환된다 (nginx 공식 이미지 templates 기능)
+
+# ---- IP 기준 요청 제한 (무차별 대입 · 과도한 호출 차단) ----
+# 기준 IP 는 $binary_remote_addr. nginx 앞에 LB/사내 프록시가 있으면 TRUSTED_PROXIES 를 지정해야
+# X-Forwarded-For 의 실제 사용자 IP 로 센다 (25-real-ip.sh). 지정하지 않으면 모든 사용자가 프록시 IP 하나로 묶인다.
+limit_req_zone $binary_remote_addr zone=login:10m rate=${RATE_LIMIT_LOGIN};
+limit_req_zone $binary_remote_addr zone=api:10m rate=${RATE_LIMIT_API};
+limit_req_status 429;
+limit_req_log_level warn;
+
 server {
     listen 80;
     server_name _;
@@ -16,15 +25,32 @@ server {
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 
     # API → backend (same-origin 이므로 CORS 불필요, refresh cookie 정상 동작)
-    location /api/ {
+    # 아래 proxy 설정은 /api 의 모든 location 이 상속한다
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 300s;        # 엑셀 다운로드 등 긴 요청
+    proxy_buffering off;            # 스트리밍 다운로드
+
+    # 로그인은 더 엄격하게 (계정 잠금과 함께 무차별 대입 방지)
+    location = /api/auth/login {
+        limit_req zone=login burst=${RATE_LIMIT_LOGIN_BURST} nodelay;
         proxy_pass ${BACKEND_URL};
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300s;        # 엑셀 다운로드 등 긴 요청
-        proxy_buffering off;            # 스트리밍 다운로드
+    }
+
+    location /api/ {
+        limit_req zone=api burst=${RATE_LIMIT_API_BURST} nodelay;
+        proxy_pass ${BACKEND_URL};
+    }
+
+    # 제한 초과 응답도 backend 와 같은 ApiResponse 형식 → 프론트가 그대로 메시지 표시
+    # (backend 가 직접 보낸 429 - 로그인 잠금 A102 - 는 proxy_intercept_errors off 라 그대로 전달됨)
+    error_page 429 = @rate_limited;
+    location @rate_limited {
+        default_type "application/json; charset=utf-8";
+        return 429 '{"success":false,"error":{"code":"C429","message":"요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."},"timestamp":"$time_iso8601"}';
     }
 
     # 해시가 붙은 빌드 산출물은 장기 캐시

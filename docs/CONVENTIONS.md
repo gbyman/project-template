@@ -79,6 +79,11 @@
   - 업무 첨부(예: 공지 첨부는 공지를 볼 수 있으면 다운로드)는 `AttachmentAccessPolicy` bean 으로 허용 규칙 추가
 - 로그인 잠금: 연속 `LOGIN_MAX_FAILURES`(5)회 실패 시 `LOGIN_LOCK_DURATION`(15m) 동안 잠금(429, A102). 성공 시 초기화
   - 즉시 해제: 관리자가 `POST /api/admin/users/{loginId}/unlock` (잠금 + 실패 횟수 초기화)
+- IP 기준 요청 제한 (frontend nginx `limit_req`): 로그인 `RATE_LIMIT_LOGIN`(10r/m), 그 외 API `RATE_LIMIT_API`(30r/s). 초과 시 429(C429)
+  - **nginx 앞에 LB/사내 프록시/ingress 가 있으면 `TRUSTED_PROXIES` 에 그 대역을 반드시 지정**. 안 하면 전 직원이 프록시 IP 하나로 묶여 함께 차단된다
+  - 비워두면 `X-Forwarded-For` 를 무시한다 (헤더 위조로 우회 불가)
+  - 이 nginx 를 거치지 않는 배포(K8s ingress 직결 등)는 ingress 에서 같은 제한 설정 (예: `nginx.ingress.kubernetes.io/limit-rps`)
+  - 설정 변경 후 `cd frontend && ./nginx/test-nginx.sh` 로 확인 (Docker 필요, CI 에서도 실행)
 - 보안 회귀 테스트: `SecurityIntegrationTest`(401/403 · 위조/만료 토큰 · refresh 회전), `FileAccessIntegrationTest`, `LoginLockIntegrationTest`.
   SecurityConfig 를 고치면 반드시 이 테스트가 통과하는지 확인. 새 API 의 권한 테스트는 `ApiIntegrationTestBase`(`createUser`, `bearer`) 로 작성
 

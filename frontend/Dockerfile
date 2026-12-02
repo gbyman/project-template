@@ -16,13 +16,21 @@ RUN npm run build
 
 FROM ${NGINX_IMAGE} AS runtime
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx/25-real-ip.sh /docker-entrypoint.d/25-real-ip.sh
 COPY nginx/40-generate-env-js.sh /docker-entrypoint.d/40-generate-env-js.sh
 COPY --from=build /app/dist /usr/share/nginx/html
-RUN chmod +x /docker-entrypoint.d/40-generate-env-js.sh
+RUN chmod +x /docker-entrypoint.d/25-real-ip.sh /docker-entrypoint.d/40-generate-env-js.sh
 
-# nginx 공식 이미지의 envsubst 템플릿 기능으로 BACKEND_URL 치환
+# nginx 공식 이미지의 envsubst 템플릿 기능으로 치환 (정의된 환경변수만 치환되므로 기본값 필수)
+#  RATE_LIMIT_*  : IP 당 요청 제한 (nginx limit_req 형식 - 10r/m = 분당 10회, 30r/s = 초당 30회)
+#  TRUSTED_PROXIES: nginx 앞 LB/프록시 대역 (쉼표 구분 CIDR). 지정 시 X-Forwarded-For 의 실제 사용자 IP 기준
 ENV BACKEND_URL=http://backend:8080 \
     APP_TITLE="FDE Template" \
-    API_BASE_URL=""
+    API_BASE_URL="" \
+    RATE_LIMIT_LOGIN=10r/m \
+    RATE_LIMIT_LOGIN_BURST=10 \
+    RATE_LIMIT_API=30r/s \
+    RATE_LIMIT_API_BURST=60 \
+    TRUSTED_PROXIES=""
 
 EXPOSE 80

@@ -38,3 +38,5 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # nginx 요청 제한 / 실제 IP 처리 (runner 의 Docker 사용)
+      - run: ./nginx/test-nginx.sh
