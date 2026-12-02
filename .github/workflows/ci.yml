@@ -28,6 +28,27 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./scripts/test-init-project.sh
 
+  stack-smoke:
+    # 새 체크아웃에서 make init → make up(모두 healthy 까지 대기) → nginx 경유 로그인 · 공지 조회
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: make init (템플릿일 때만 - 초기화된 프로젝트는 건너뜀)
+        run: |
+          if [ -f backend/src/main/java/com/fde/template/FdeTemplateApplication.java ]; then
+            make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"
+          else
+            echo "이미 초기화된 프로젝트 - make init 건너뜀"
+          fi
+      - run: make up
+      - run: make smoke
+      - name: 실패 시 컨테이너 로그
+        if: failure()
+        run: docker compose --profile app logs --no-color --tail=200
+      - name: 정리
+        if: always()
+        run: docker compose --profile app down -v
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

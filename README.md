@@ -37,6 +37,8 @@ cd frontend && npm install && npm run dev
 로컬 계정: `admin / Admin1234!` (ADMIN), `user / User1234!` (USER)
 
 전체 스택을 컨테이너로: `make up` → http://localhost:3000
+- `make up` 은 백엔드 준비(`/actuator/health/readiness`)와 프론트 응답까지 기다린 뒤 끝난다 (최대 5분, 실패 시 로그 보는 법 안내)
+- `make smoke` 로 nginx 를 거친 화면 · 로그인 · 공지 목록 조회를 확인한다 (CI 도 `make init` → `make up` → `make smoke` 실행)
 
 ## 디렉터리
 
