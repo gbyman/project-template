@@ -21,6 +21,8 @@ import com.fde.template.sample.notice.dto.NoticeDtos.NoticeRow;
 import com.fde.template.sample.notice.dto.NoticeDtos.NoticeSearchCondition;
 import com.fde.template.sample.notice.dto.NoticeDtos.NoticeUpdateRequest;
 import com.fde.template.sample.notice.mapper.NoticeQueryMapper;
+import com.fde.template.security.SecurityUtils;
+import com.fde.template.user.UserRole;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.cursor.Cursor;
@@ -94,9 +96,14 @@ public class NoticeService {
         return saved.getId();
     }
 
+    /** 작성자 본인 또는 ADMIN 만 수정. 공지는 누구나 조회 가능하므로 존재를 숨기지 않고 403 */
     @Transactional
     public void update(Long id, NoticeUpdateRequest req) {
         Notice notice = findOrThrow(id);
+        boolean isAuthor = SecurityUtils.currentLoginId().map(notice::isWrittenBy).orElse(false);
+        if (!isAuthor && !SecurityUtils.hasRole(UserRole.ADMIN.name())) {
+            throw new BusinessException(NoticeErrorCode.NOTICE_FORBIDDEN);
+        }
         if (notice.isArchived()) {
             throw new BusinessException(NoticeErrorCode.NOTICE_ARCHIVED);
         }

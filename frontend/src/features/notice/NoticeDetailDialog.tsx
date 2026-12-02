@@ -21,7 +21,10 @@ interface Props {
 export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
   const { data, isLoading } = useNoticeDetail(noticeId)
   const deleteMutation = useDeleteNotice()
-  const admin = isAdmin(useAuthStore((s) => s.user))
+  const user = useAuthStore((s) => s.user)
+  const admin = isAdmin(user)
+  // 버튼 노출은 UX 용 (실제 권한은 백엔드 NoticeService 가 강제): 수정 = 작성자 또는 ADMIN, 삭제 = ADMIN
+  const canEdit = admin || (data != null && data.createdBy === user?.loginId)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const handleDelete = async () => {
@@ -66,9 +69,11 @@ export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
                     삭제
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => onEdit(data)}>
-                  수정
-                </Button>
+                {canEdit && (
+                  <Button variant="outline" onClick={() => onEdit(data)}>
+                    수정
+                  </Button>
+                )}
                 <Button onClick={onClose}>닫기</Button>
               </DialogFooter>
             </>

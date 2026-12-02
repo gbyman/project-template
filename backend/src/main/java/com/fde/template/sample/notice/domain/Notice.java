@@ -59,6 +59,10 @@ public class Notice extends BaseEntity {
     }
 
     /** 변경 메서드는 setter 대신 의미 있는 이름으로 (dirty checking 으로 UPDATE) */
+    public boolean isWrittenBy(String loginId) {
+        return getCreatedBy().equals(loginId);
+    }
+
     public void update(String title, String content, NoticeCategory category, boolean pinned) {
         this.title = title;
         this.content = content;

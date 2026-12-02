@@ -71,7 +71,10 @@
 - 비밀값(JWT_SECRET, AES_KEY, DB 비번)은 환경변수/K8s Secret/Key Vault. 코드·yml 커밋 금지 (local 샘플 키 제외)
 - 인증/인가는 **백엔드에서 강제**한다. 프론트 `ProtectedRoute` 는 화면 이동용일 뿐 보안 장치가 아니다
   - 모든 API 는 기본 로그인 필수(`anyRequest().authenticated()`), 관리자 API 는 `/api/admin/**` 또는 `@PreAuthorize("hasRole('ADMIN')")`
-  - 남의 데이터 접근(id 변경)은 서비스에서 소유자/권한을 확인한다. 권한 없으면 403 대신 404 로 존재 여부도 숨긴다
+  - 남의 데이터 접근(id 변경)은 서비스에서 소유자/권한을 확인한다
+    - 비공개 데이터(본인 파일 등): 권한 없으면 404 로 존재 여부도 숨긴다 (`FileController`)
+    - 공개 데이터의 수정/삭제(공지 등): 403 + 도메인 에러코드 (`NoticeService#update` → `N003`, 작성자 또는 ADMIN)
+  - 프론트의 버튼 숨김은 UX 용. 같은 규칙을 백엔드에서 반드시 강제하고 테스트한다 (`NoticeAccessIntegrationTest`)
 - 파일 업로드: 확장자 whitelist, 저장명 UUID. 다운로드는 업로더 본인 · ADMIN 만 기본 허용
   - 업무 첨부(예: 공지 첨부는 공지를 볼 수 있으면 다운로드)는 `AttachmentAccessPolicy` bean 으로 허용 규칙 추가
 - 로그인 잠금: 연속 `LOGIN_MAX_FAILURES`(5)회 실패 시 `LOGIN_LOCK_DURATION`(15m) 동안 잠금(429, A102). 성공 시 초기화
