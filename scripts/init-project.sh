@@ -2,8 +2,9 @@
 # =========================================================
 # 템플릿 → 고객사 프로젝트 초기화
 #
-#   ./scripts/init-project.sh <group> <project> [title]
-#   예) ./scripts/init-project.sh com.acme portal "ACME 고객 포털"
+#   ./scripts/init-project.sh [--dry-run] <group> <project> [title]
+#   예) ./scripts/init-project.sh --dry-run com.acme portal "ACME 고객 포털"   # 바뀔 내용만 보기
+#       ./scripts/init-project.sh com.acme portal "ACME 고객 포털"
 #
 # 변경 내용
 #   - Java 패키지  com.fde.template → <group>.<project>   (디렉터리 이동 포함)
@@ -11,17 +12,28 @@
 #   - Gradle group / rootProject.name, spring.application.name, JWT issuer
 #   - 프론트 package.json name, 화면 타이틀
 #   - docker compose project name
-# 실행 후 git diff 로 확인하고, 샘플 도메인(sample/notice)은 필요 없으면 삭제.
-# macOS / Linux 모두 동작 (sed -i 차이를 피하려고 perl 사용)
+# 안전장치 (파일을 바꾸기 전에 확인, 실패 시 아무것도 바꾸지 않음)
+#   - git 저장소 + 커밋하지 않은 변경 없음 (결과를 git diff 로 확인하고 되돌릴 수 있게)
+#   - 한 번만 실행 (이미 초기화됐으면 거부), 원본과 같거나 겹치는 패키지 거부
+#   - 바꾸는 파일은 git 이 관리하는 파일만 (.env·빌드 결과·로그·node_modules 는 건드리지 않음)
+#   - 실행 후 옛 이름이 남아 있으면 실패로 종료
+# 테스트: scripts/test-init-project.sh
+# macOS / Linux 모두 동작 (sed -i 차이를 피하려고 perl 사용, macOS 기본 bash 3.2 호환)
 # =========================================================
 set -euo pipefail
+
+DRY_RUN=0
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+  shift
+fi
 
 GROUP="${1:-}"
 PROJECT="${2:-}"
 TITLE="${3:-}"
 
 if [[ -z "$GROUP" || -z "$PROJECT" ]]; then
-  echo "usage: $0 <group: com.acme> <project: portal> [title]" >&2
+  echo "usage: $0 [--dry-run] <group: com.acme> <project: portal> [title]" >&2
   exit 1
 fi
 if [[ ! "$GROUP" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$ ]]; then
@@ -79,17 +91,51 @@ for base in $JAVA_BASES; do
   fi
 done
 
-if [[ -n "$(git status --porcelain)" ]]; then
+# 미리보기는 아무것도 바꾸지 않으므로 작업 중인 트리에서도 허용
+if [[ $DRY_RUN -eq 0 && -n "$(git status --porcelain)" ]]; then
   die "커밋하지 않은 변경이 있습니다. 결과를 git diff 로 확인하고 되돌릴 수 있도록 먼저 커밋하거나 정리하세요." \
       "$(git status --short | head -10)"
 fi
 
+# 옛 이름 (치환 대상이자 실행 후 검사 대상)
+OLD_NAMES=(-e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template")
+# 옛 이름을 의도적으로 담고 있는 파일
+SKIP_FILES=(':!scripts/init-project.sh' ':!scripts/test-init-project.sh')
+
+# 옛 이름이 들어 있는 텍스트 파일 (NUL 구분). git 이 관리하는 파일 + 디렉터리 이동으로 생긴 아직 추적 전 파일
+files_with_old_names() {
+  git grep -z -l -I --untracked -F "${OLD_NAMES[@]}" -- . "${SKIP_FILES[@]}" || true
+}
+
+[[ $DRY_RUN -eq 1 ]] && echo "[dry-run] 바뀔 내용만 보여줍니다. 파일은 바꾸지 않습니다."
 echo "▶ package : $OLD_PKG → $NEW_PKG"
 echo "▶ app     : FdeTemplateApplication → ${PASCAL}Application"
 echo "▶ title   : $TITLE"
 
+if [[ $DRY_RUN -eq 1 ]]; then
+  echo "이동할 디렉터리:"
+  for base in $JAVA_BASES; do
+    if [[ -d "$base/$OLD_DIR" ]]; then
+      echo "  $base/$OLD_DIR → $base/$NEW_DIR"
+    fi
+  done
+  echo "이름이 바뀔 파일:"
+  echo "  backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java → backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
+  echo "Gradle group: com.fde → $GROUP (backend/build.gradle.kts)"
+  CHANGED=""
+  COUNT=0
+  while IFS= read -r -d '' f; do
+    CHANGED="$CHANGED  $f"$'\n'
+    COUNT=$((COUNT + 1))
+  done < <(files_with_old_names)
+  echo "변경할 파일 (${COUNT}개):"
+  printf '%s' "$CHANGED"
+  echo "아무것도 바꾸지 않았습니다. 실제로 초기화하려면 --dry-run 없이 다시 실행하세요."
+  exit 0
+fi
+
 # 1) Java 소스 디렉터리 이동 (main / test)
-for base in backend/src/main/java backend/src/test/java; do
+for base in $JAVA_BASES; do
   if [[ -d "$base/$OLD_DIR" ]]; then
     mkdir -p "$base/$NEW_DIR"
     # 하위 내용을 새 위치로 이동
@@ -100,11 +146,9 @@ for base in backend/src/main/java backend/src/test/java; do
   fi
 done
 
-# 2) 텍스트 치환 (macOS 기본 bash 3.2 호환을 위해 mapfile 대신 while-read)
-grep -rIl --exclude-dir={node_modules,dist,build,.gradle,.git} \
-  -e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template" . 2>/dev/null |
-while IFS= read -r f; do
-  [[ "$f" == "./scripts/init-project.sh" ]] && continue
+# 2) 텍스트 치환 - git 이 관리하는 파일만 (macOS 기본 bash 3.2 호환을 위해 mapfile 대신 while-read)
+files_with_old_names |
+while IFS= read -r -d '' f; do
   OLD_PKG="$OLD_PKG" NEW_PKG="$NEW_PKG" OLD_DIR="$OLD_DIR" NEW_DIR="$NEW_DIR" PASCAL="$PASCAL" PROJECT="$PROJECT" TITLE="$TITLE" GROUP="$GROUP" \
   perl -pi -e '
     s/\Q$ENV{OLD_PKG}\E/$ENV{NEW_PKG}/g;
@@ -123,8 +167,30 @@ MAIN_OLD="backend/src/main/java/$NEW_DIR/FdeTemplateApplication.java"
 GROUP="$GROUP" perl -pi -e 's/^group = "com\.fde"/group = "$ENV{GROUP}"/' backend/build.gradle.kts
 
 # 5) MyBatis XML 의 resultMap type / namespace 는 2) 에서 함께 치환됨
+
+# 6) 실행 후 검사: 옛 이름이 남았으면 성공으로 끝내지 않는다
+#    -w 단어 경계: com.fde.templatex 로 초기화한 결과를 옛 이름으로 오인하지 않도록. -I 없이: 바이너리도 검사
+LEFT="$(git grep -l --untracked -F -w "${OLD_NAMES[@]}" -- . "${SKIP_FILES[@]}" || true)"
+MAIN_NEW="backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
+if [[ -n "$LEFT" || ! -f "$MAIN_NEW" ]]; then
+  {
+    echo "✖ 초기화가 끝나지 않았습니다."
+    if [[ -n "$LEFT" ]]; then
+      echo "옛 이름이 남아 있습니다 (직접 수정 필요):"
+      printf '%s\n' "$LEFT" | sed 's/^/  /'
+    fi
+    if [[ ! -f "$MAIN_NEW" ]]; then
+      echo "메인 클래스가 없습니다: $MAIN_NEW"
+    fi
+    echo "되돌리기: git checkout -- . && git clean -fd"
+  } >&2
+  exit 1
+fi
+
 echo "✔ 완료. 다음 단계:"
 echo "  1) git diff 로 변경 확인"
 echo "  2) cd backend && ./gradlew build -PexcludeIntegration"
-echo "  3) 샘플 도메인 삭제 시: backend/.../sample, frontend/src/features/notice, db/migration 의 notice 테이블"
+echo "  3) 샘플 삭제 시: backend/.../sample/notice · sample/assistant · batch/notice,"
+echo "     frontend/src/features/notice · features/assistant, 라우트(router.tsx)·메뉴(AppLayout.tsx),"
+echo "     notice 테이블은 db/migration 에 새 V 파일로 삭제"
 echo "  4) docs/FDE-CHECKLIST.md 로 투입 첫 주 체크"
