@@ -28,14 +28,30 @@ public class TraceIdFilter extends OncePerRequestFilter {
     /** 로그 인젝션 방지: 헤더 값은 영숫자/하이픈 64자 이내만 허용 */
     private static final Pattern SAFE_TRACE_ID = Pattern.compile("^[A-Za-z0-9-]{8,64}$");
 
+    /** 비동기 응답(SSE)의 async dispatch 에서 같은 traceId 를 다시 쓰기 위해 요청에 보관 */
+    private static final String TRACE_ID_ATTRIBUTE = TraceIdFilter.class.getName() + ".traceId";
+
+    /** async dispatch(SSE 타임아웃·연결 끊김 처리)의 로그에도 traceId 를 남긴다 */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String incoming = request.getHeader(MdcKeys.TRACE_ID_HEADER);
-        String traceId = (incoming != null && SAFE_TRACE_ID.matcher(incoming).matches())
-                ? incoming : MdcUtils.newTraceId();
-        MDC.put(MdcKeys.TRACE_ID, traceId);
-        response.setHeader(MdcKeys.TRACE_ID_HEADER, traceId);
+        if (isAsyncDispatch(request)) {
+            if (request.getAttribute(TRACE_ID_ATTRIBUTE) instanceof String traceId) {
+                MDC.put(MdcKeys.TRACE_ID, traceId);
+            }
+        } else {
+            String incoming = request.getHeader(MdcKeys.TRACE_ID_HEADER);
+            String traceId = (incoming != null && SAFE_TRACE_ID.matcher(incoming).matches())
+                    ? incoming : MdcUtils.newTraceId();
+            MDC.put(MdcKeys.TRACE_ID, traceId);
+            request.setAttribute(TRACE_ID_ATTRIBUTE, traceId);
+            response.setHeader(MdcKeys.TRACE_ID_HEADER, traceId);
+        }
         try {
             chain.doFilter(request, response);
         } finally {

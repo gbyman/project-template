@@ -219,6 +219,90 @@ describe('streamSse', () => {
     await waitFor(() => expect(serverSawAbort).toBe(true))
   })
 
+  it('accepts CR-only line endings (SSE spec allows CR, LF and CRLF)', async () => {
+    expect(await collect(['event:delta\rdata:{"text":"가"}\r\r', 'event:done\rdata:{}\r\r'])).toEqual(['가'])
+  })
+
+  it('treats a CRLF split across chunks as one line break', async () => {
+    expect(
+      await collect(['event:delta\r', '\ndata:{"text":"나"}\r', '\n\r', '\n' + sseEvent('done', {})]),
+    ).toEqual(['나'])
+  })
+
+  it.each([
+    ['delta without text', sseEvent('delta', {})],
+    ['delta with non-string text', sseEvent('delta', { text: 1 })],
+    ['done that is not JSON', 'event:done\ndata:invalid\n\n'],
+    ['error without code', sseEvent('error', { message: 'x' })],
+  ])('rejects with STREAM_INTERRUPTED on a malformed payload: %s', async (_, chunk) => {
+    server.use(mock.post(PATH, () => sseResponse([chunk])))
+    const deltas: string[] = []
+
+    const error = await errorOf(streamSse(PATH, {}, { onDelta: (t) => deltas.push(t) }))
+
+    expect(error).toMatchObject({ code: STREAM_INTERRUPTED })
+    expect(deltas).toEqual([])
+  })
+
+  it('rejects with AbortError when stopped while reading an error response body', async () => {
+    let served = false
+    server.use(
+      mock.post(PATH, () => {
+        served = true
+        // 프록시가 502 헤더와 본문 일부만 보내고 멈춘 상황
+        const body = new ReadableStream<Uint8Array>({
+          start: (c) => c.enqueue(new TextEncoder().encode('{"success":false,')),
+        })
+        return new HttpResponse(body, { status: 502, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    const controller = new AbortController()
+    const promise = streamSse(PATH, {}, { onDelta: () => {}, signal: controller.signal })
+
+    await waitFor(() => expect(served).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 20)) // 응답 헤더 수신 → 본문 읽는 중
+    controller.abort()
+
+    expect(await errorOf(promise)).toMatchObject({ name: 'AbortError' })
+  })
+
+  it('rejects with the abort reason when stopped with a custom reason mid-stream', async () => {
+    const sse = controlledSse()
+    server.use(mock.post(PATH, () => sse.response()))
+    const controller = new AbortController()
+    const deltas: string[] = []
+    const promise = streamSse(PATH, {}, { onDelta: (t) => deltas.push(t), signal: controller.signal })
+    sse.push(sseEvent('delta', { text: '첫' }))
+    await waitFor(() => expect(deltas).toEqual(['첫']))
+
+    const reason = new Error('사용자 취소')
+    controller.abort(reason)
+
+    expect(await errorOf(promise)).toBe(reason)
+  })
+
+  it('rejects with the abort reason when aborted with a custom reason before connecting', async () => {
+    server.use(mock.post(PATH, () => sseResponse([sseEvent('done', {})])))
+    const reason = new Error('사용자 취소')
+
+    expect(await errorOf(streamSse(PATH, {}, { onDelta: () => {}, signal: AbortSignal.abort(reason) }))).toBe(reason)
+  })
+
+  it('rethrows an error thrown by onDelta instead of hiding it as STREAM_INTERRUPTED', async () => {
+    server.use(mock.post(PATH, () => sseResponse([sseEvent('delta', { text: 'x' }), sseEvent('done', {})])))
+    const bug = new TypeError('화면 코드 버그')
+
+    expect(
+      await errorOf(
+        streamSse(PATH, {}, {
+          onDelta: () => {
+            throw bug
+          },
+        }),
+      ),
+    ).toBe(bug)
+  })
+
   describe('joins API_BASE_URL and path like the axios client', () => {
     const original = env.apiBaseUrl
     afterEach(() => Object.assign(env, { apiBaseUrl: original }))

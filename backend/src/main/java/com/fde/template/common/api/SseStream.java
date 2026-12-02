@@ -2,11 +2,13 @@ package com.fde.template.common.api;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.common.exception.ErrorCode;
 import com.fde.template.common.logging.MdcKeys;
+import com.fde.template.common.logging.MdcUtils;
 import com.fde.template.config.properties.AppProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +16,7 @@ import org.slf4j.MDC;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -80,10 +83,12 @@ public final class SseStream {
         // Spring 7.1 SseEmitter 는 onTimeout 콜백 전에 이미 완료 처리되어 그 안에서 이벤트를 보낼 수 없다.
         SseEmitter emitter = new SseEmitter(s.timeout().plus(s.heartbeat()).plus(CONTAINER_TIMEOUT_MARGIN).toMillis());
         SseStreamSession session = new SseStreamSession(new EmitterSink(emitter), MDC.get(MdcKeys.TRACE_ID));
-        emitter.onTimeout(() -> {
+        // 컨테이너 콜백은 요청 필터 밖(컨테이너 스레드)에서 돈다 → 요청의 traceId/userId 를 다시 넣고 로그
+        Map<String, String> requestMdc = MDC.getCopyOfContextMap();
+        emitter.onTimeout(() -> MdcUtils.runWith(requestMdc, () -> {
             log.warn("[Stream] container timeout (backstop)");
             session.markClosed();
-        });
+        }));
         emitter.onError(e -> session.markClosed());
         emitter.onCompletion(session::markClosed);
         disableBuffering();
@@ -101,6 +106,10 @@ public final class SseStream {
             session.finish();
         } catch (StreamCancelledException e) {
             log.info("[Stream] stopped: {}", e.getMessage());
+        } catch (AccessDeniedException e) {
+            // 작업 안의 권한 검사(@PreAuthorize 등) 실패 - 일반 요청의 403 과 같은 코드, 4xx 이므로 WARN
+            log.warn("[Stream] access denied: {}", e.getMessage());
+            session.fail(CommonErrorCode.FORBIDDEN, CommonErrorCode.FORBIDDEN.message());
         } catch (BusinessException e) {
             ErrorCode code = e.getErrorCode();
             if (code.status().is5xxServerError()) {

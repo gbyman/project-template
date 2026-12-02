@@ -16,6 +16,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class UserMdcFilter extends OncePerRequestFilter {
 
+    /** async dispatch(SSE 타임아웃·연결 끊김 처리)의 로그에도 userId 를 남긴다 */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

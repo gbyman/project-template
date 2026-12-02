@@ -34,6 +34,16 @@ class FakeAssistantTextGeneratorTest {
         assertThat(answer).contains("가".repeat(30) + "…").doesNotContain("가".repeat(31));
     }
 
+    /** 30 '글자' 기준 (UTF-16 단위로 자르면 이모지 같은 서로게이트 쌍이 반으로 잘려 깨진다) */
+    @Test
+    void quoteCutsAtCharacterBoundary_neverSplittingAnEmoji() {
+        String answer = FakeAssistantTextGenerator.answerFor("가".repeat(29) + "😀😀");
+
+        assertThat(answer).contains("가".repeat(29) + "😀…");
+        assertThat(answer.codePoints()).as("짝 없는 서로게이트(깨진 문자)")
+                .noneMatch(cp -> cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
+    }
+
     @Test
     void stopsAsSoonAsTheStreamIsCancelled() {
         AtomicInteger received = new AtomicInteger();

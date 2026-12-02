@@ -12,8 +12,9 @@ import { ApiError, type ApiResponse } from './types'
  * 이벤트 계약: delta {text} … → done {traceId} | error {code, message, traceId}
  * - axios 는 브라우저에서 응답 본문을 스트림으로 읽을 수 없고, EventSource 는 Authorization 헤더·POST 를 못 쓴다 → fetch
  * - 시작 전 401 → refresh 후 1회 재시도 (axios 클라이언트와 같은 동작)
- * - 실패는 모두 ApiError: error 이벤트 / 시작 전 에러 응답 / NETWORK / STREAM_INTERRUPTED(중간에 끊김)
- * - signal 로 중지하면 AbortError 를 그대로 던진다
+ * - 실패는 모두 ApiError: error 이벤트 / 시작 전 에러 응답 / NETWORK / STREAM_INTERRUPTED(중간에 끊김, 계약과 다른 데이터)
+ * - signal 로 중지하면 중지 사유(기본 AbortError)를 그대로 던진다
+ * - onDelta 가 던진 예외는 숨기지 않고 그대로 던진다
  * 화면에서는 보통 `useSseStream` 훅을 쓴다.
  */
 export interface StreamOptions {
@@ -37,26 +38,64 @@ export async function streamSse(path: string, body: unknown, { onDelta, signal }
     res = await send(path, body, signal)
   }
   if (!res.ok || !res.body) {
-    throw await errorFromResponse(res)
+    const error = await errorFromResponse(res)
+    signal?.throwIfAborted() // 에러 본문을 읽다가 중지됐으면 HTTP 에러가 아니라 중지
+    throw error
   }
 
   const traceId = res.headers.get('x-trace-id') ?? undefined
   try {
     for await (const { event, data } of readEvents(res.body)) {
       if (event === 'delta') {
-        onDelta((JSON.parse(data) as { text: string }).text)
+        const text = deltaText(data)
+        try {
+          onDelta(text)
+        } catch (e) {
+          throw new CallbackError(e)
+        }
       } else if (event === 'done') {
+        record(data) // 형식만 확인
         return
       } else if (event === 'error') {
-        const e = JSON.parse(data) as { code: string; message: string; traceId?: string }
+        const e = errorPayload(data)
         throw new ApiError({ status: res.status, code: e.code, message: e.message, traceId: e.traceId ?? traceId })
       }
     }
   } catch (e) {
-    if (e instanceof ApiError || isAbortError(e)) throw e
-    // 그 외(받는 중 연결 끊김, 깨진 데이터)는 아래 '중간에 끊김' 으로
+    if (e instanceof CallbackError) throw e.cause
+    if (e instanceof ApiError) throw e
+    signal?.throwIfAborted() // 중지: 호출자가 준 사유(기본 AbortError) 그대로
+    if (isAbortError(e)) throw e
+    // 그 외(받는 중 연결 끊김, 계약과 다른 데이터)는 아래 '중간에 끊김' 으로
   }
   throw new ApiError({ status: res.status, code: STREAM_INTERRUPTED, message: '응답이 중간에 끊겼습니다.', traceId })
+}
+
+/** onDelta(화면 코드)가 던진 예외 표시 - 스트림 문제(STREAM_INTERRUPTED)로 숨기지 않고 그대로 다시 던진다 */
+class CallbackError {
+  readonly cause: unknown
+  constructor(cause: unknown) {
+    this.cause = cause
+  }
+}
+
+/** 이벤트 data(JSON 객체). 계약과 다르면 throw → STREAM_INTERRUPTED */
+function record(data: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(data)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('SSE data is not an object')
+  return value as Record<string, unknown>
+}
+
+function deltaText(data: string): string {
+  const { text } = record(data)
+  if (typeof text !== 'string') throw new Error('delta.text is not a string')
+  return text
+}
+
+function errorPayload(data: string): { code: string; message: string; traceId?: string } {
+  const { code, message, traceId } = record(data)
+  if (typeof code !== 'string' || typeof message !== 'string') throw new Error('error event without code/message')
+  return { code, message, traceId: typeof traceId === 'string' ? traceId : undefined }
 }
 
 async function send(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
@@ -76,6 +115,7 @@ async function send(path: string, body: unknown, signal?: AbortSignal): Promise<
       signal,
     })
   } catch (e) {
+    signal?.throwIfAborted()
     if (isAbortError(e)) throw e
     throw new ApiError({ status: 0, code: 'NETWORK', message: '서버에 연결할 수 없습니다.' })
   }
@@ -115,24 +155,32 @@ async function errorFromResponse(res: Response): Promise<ApiError> {
   })
 }
 
+const LINE_BREAK = /\r\n|\r|\n/
+
 /**
  * SSE 본문을 이벤트 단위로 읽는다. 바이트(한글)·줄·이벤트 경계가 조각 사이에 걸쳐도 된다.
- * 줄바꿈은 \n 과 \r\n 을 지원 (Spring 은 \n).
+ * 줄바꿈은 SSE 표준대로 \n, \r\n, \r 모두 지원 (Spring 은 \n).
  */
 async function* readEvents(stream: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
   const reader = stream.getReader()
   const decoder = new TextDecoder() // stream: true → 멀티바이트 문자가 잘려도 다음 조각과 합쳐 해석
   let buffer = ''
+  let skipLeadingLF = false // 직전 조각이 \r 로 끝났으면 다음 조각 맨 앞 \n 은 같은 줄바꿈(\r\n)의 일부
   let event = 'message'
   let data: string[] = []
   try {
     for (;;) {
       const { value, done } = await reader.read()
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
-      let newline: number
-      while ((newline = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, newline).replace(/\r$/, '')
-        buffer = buffer.slice(newline + 1)
+      if (skipLeadingLF && buffer !== '') {
+        if (buffer.startsWith('\n')) buffer = buffer.slice(1)
+        skipLeadingLF = false
+      }
+      let lineBreak: RegExpExecArray | null
+      while ((lineBreak = LINE_BREAK.exec(buffer)) !== null) {
+        const line = buffer.slice(0, lineBreak.index)
+        buffer = buffer.slice(lineBreak.index + lineBreak[0].length)
+        if (lineBreak[0] === '\r' && buffer === '') skipLeadingLF = true
         if (line === '') {
           if (data.length > 0) yield { event, data: data.join('\n') }
           event = 'message'

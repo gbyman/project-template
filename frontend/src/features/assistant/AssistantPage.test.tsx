@@ -120,4 +120,18 @@ describe('AssistantPage', () => {
     expect(screen.getByLabelText(/질문/)).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('shows the error message when field errors are for fields other than prompt', async () => {
+    server.use(
+      mock.post(PATH, () =>
+        fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'model', reason: '지원하지 않는 모델입니다.' }]),
+      ),
+    )
+    const { user } = renderWithProviders(<AssistantPage />)
+
+    await ask(user, '질문')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('입력값이 올바르지 않습니다. (문의코드: err-trace)')
+    expect(screen.getByLabelText(/질문/)).not.toHaveAttribute('aria-invalid', 'true')
+  })
 })

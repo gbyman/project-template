@@ -40,6 +40,17 @@ public final class MdcUtils {
         }
     }
 
+    /** 캡처해 둔 MDC 로 작업 실행 후 이전 MDC 복원 (컨테이너 콜백처럼 요청 필터 밖에서 도는 코드용) */
+    public static void runWith(Map<String, String> contextMap, Runnable task) {
+        Map<String, String> previous = MDC.getCopyOfContextMap();
+        try {
+            restore(contextMap);
+            task.run();
+        } finally {
+            restore(previous);
+        }
+    }
+
     /** 다른 스레드에서 호출: 캡처해 둔 MDC 를 적용 */
     public static void restore(Map<String, String> contextMap) {
         if (contextMap == null || contextMap.isEmpty()) {

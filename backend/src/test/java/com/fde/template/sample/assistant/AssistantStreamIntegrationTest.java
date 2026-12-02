@@ -42,6 +42,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockAsyncContext;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -195,6 +196,23 @@ class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).doesNotContain("secret123");
     }
 
+    /** 스트림 작업 안의 권한 오류(@PreAuthorize 등)는 C999/ERROR 가 아니라 A100 error 이벤트 + WARN */
+    @Test
+    void accessDeniedInsideStream_isForbiddenErrorEvent(CapturedOutput output) throws Exception {
+        generator.behavior = (prompt, out) -> {
+            throw new AccessDeniedException("Access Denied");
+        };
+
+        List<Event> events = events(stream("{\"prompt\":\"q\"}", "trace-denied-0001"));
+
+        assertThat(events).extracting(Event::name).containsExactly("error");
+        String error = events.get(0).data();
+        assertThat(JsonPath.<String>read(error, "$.code")).isEqualTo(CommonErrorCode.FORBIDDEN.code());
+        assertThat(JsonPath.<String>read(error, "$.message")).isEqualTo(CommonErrorCode.FORBIDDEN.message());
+        assertThat(JsonPath.<String>read(error, "$.traceId")).isEqualTo("trace-denied-0001");
+        assertThat(output.getAll()).doesNotContain("[Stream] unexpected error");
+    }
+
     @Test
     void blankPrompt_returns400ApiResponseWithoutStreaming() throws Exception {
         mvc.perform(chat("{\"prompt\":\"   \"}", "trace-blank-0001"))
@@ -284,5 +302,24 @@ class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
 
         assertThat(cancelled).isTrue();
         assertThat(output.getAll()).doesNotContain("[UnexpectedException]");
+    }
+
+    /** 컨테이너 콜백과 async dispatch 의 로그에도 요청의 traceId / userId 가 남아야 문의코드로 찾을 수 있다 */
+    @Test
+    void containerTimeoutLogs_carryTraceIdAndUserId(CapturedOutput output) throws Exception {
+        streamThenContainerEvent("trace-tolog-0001", (listener, ctx) -> listener.onTimeout(new AsyncEvent(ctx)));
+
+        String mdc = "[trace-tolog-0001] [" + user.getLoginId() + "]";
+        assertThat(logLine(output, "[Stream] container timeout (backstop)")).contains(mdc);
+        assertThat(logLine(output, "[AsyncTimeout]")).contains(mdc);
+    }
+
+    /** 마지막으로 marker 가 찍힌 로그 줄 (색상 코드 제거) */
+    private static String logLine(CapturedOutput output, String marker) {
+        return output.getAll().lines()
+                .map(line -> line.replaceAll("\u001B\\[[;\\d]*m", ""))
+                .filter(line -> line.contains(marker))
+                .reduce((first, second) -> second)
+                .orElseThrow(() -> new AssertionError("log line not found: " + marker));
     }
 }
