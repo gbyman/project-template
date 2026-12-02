@@ -8,13 +8,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import com.fde.template.ApiIntegrationTestBase;
+import com.fde.template.common.api.StreamCancelledException;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.common.logging.MdcKeys;
@@ -23,14 +28,20 @@ import com.fde.template.security.SecurityUtils;
 import com.fde.template.user.User;
 import com.fde.template.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -38,6 +49,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * 스트림 응답 통합 테스트 - 실제 필터 체인(traceId, Security, async dispatch) + SseStream + 컨트롤러.
  * 생성기는 테스트마다 동작을 바꿀 수 있는 ScriptedGenerator 로 교체한다.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
 
     @TestConfiguration
@@ -211,5 +223,66 @@ class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("A001"));
         assertThat(generator.called).isFalse();
+    }
+
+    /**
+     * 첫 조각을 보낸 뒤 멈춰 있는 생성기로 스트림을 시작하고, 컨테이너 이벤트(연결 끊김/타임아웃)를 일으킨 뒤
+     * 생성기가 다음 조각에서 멈추는지 확인한다. 반환값: 생성기가 StreamCancelledException 으로 멈췄는지
+     */
+    private boolean streamThenContainerEvent(String traceId, ContainerEvent event) throws Exception {
+        CountDownLatch firstSent = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        AtomicBoolean cancelled = new AtomicBoolean();
+        generator.behavior = (prompt, out) -> {
+            try {
+                out.accept("부분");
+                firstSent.countDown();
+                resume.await(5, TimeUnit.SECONDS);
+                out.accept("다음");
+            } catch (StreamCancelledException e) {
+                cancelled.set(true);
+                throw e;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                finished.countDown();
+            }
+        };
+        MvcResult started = mvc.perform(chat("{\"prompt\":\"q\"}", traceId))
+                .andExpect(request().asyncStarted()).andReturn();
+        assertThat(firstSent.await(5, TimeUnit.SECONDS)).isTrue();
+
+        MockAsyncContext ctx = (MockAsyncContext) started.getRequest().getAsyncContext();
+        for (AsyncListener listener : List.copyOf(ctx.getListeners())) {
+            event.fire(listener, ctx);
+        }
+        resume.countDown();
+        assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
+        mvc.perform(asyncDispatch(started));
+        return cancelled.get();
+    }
+
+    @FunctionalInterface
+    interface ContainerEvent {
+        void fire(AsyncListener listener, MockAsyncContext ctx) throws IOException;
+    }
+
+    @Test
+    void clientDisconnect_stopsGenerationWithoutErrorLog(CapturedOutput output) throws Exception {
+        boolean cancelled = streamThenContainerEvent("trace-disconnect1",
+                (listener, ctx) -> listener.onError(new AsyncEvent(ctx, new IOException("Broken pipe"))));
+
+        assertThat(cancelled).as("연결이 끊기면 생성기는 다음 조각에서 멈춘다").isTrue();
+        assertThat(output.getAll()).doesNotContain("[UnexpectedException]");
+    }
+
+    @Test
+    void containerTimeoutAfterStreamStarted_stopsGenerationWithoutErrorLog(CapturedOutput output) throws Exception {
+        boolean cancelled = streamThenContainerEvent("trace-ctimeout1",
+                (listener, ctx) -> listener.onTimeout(new AsyncEvent(ctx)));
+
+        assertThat(cancelled).isTrue();
+        assertThat(output.getAll()).doesNotContain("[UnexpectedException]");
     }
 }

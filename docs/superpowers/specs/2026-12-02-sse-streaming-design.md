@@ -65,7 +65,7 @@ public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
 }
 ```
 
-- `stream(StreamTask task)` 은 `SseEmitter` 를 만들어 반환하고, `task` 를 별도 스레드(가상 스레드 `applicationTaskExecutor`)에서 실행한다.
+- `stream(StreamTask task)` 은 `SseEmitter` 를 만들어 반환하고, `task` 를 스트림 전용 가상 스레드 executor 에서 실행한다. (공용 `applicationTaskExecutor` 는 `app.async.concurrency-limit` 로 제한될 수 있어, 수 분짜리 스트림이 permit 을 잡으면 `@Async` 작업과 다음 요청이 막힌다)
 - `task` 는 `StreamWriter out` 을 받는다. `out.delta(String text)` 로 조각을 보낸다.
 - 작업 스레드로 **MDC(traceId, userId)와 SecurityContext 를 전달**한다.
 - 종료 처리:
@@ -75,6 +75,8 @@ public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
 - 스트림 종료 후(연결 끊김 또는 타임아웃) `out.delta()` 는 `StreamCancelledException` 을 던져 생성 루프를 중단한다 (AI 호출 비용 절감). 이 예외는 추가 이벤트를 보내지 않고 INFO 로그만 남긴다.
   - 연결 끊김(클라이언트 중지/창 닫기): 보낼 대상이 없으므로 이벤트 없이 종료
   - 타임아웃: `app.stream.timeout`(기본 5m) 초과 시 먼저 `error` 이벤트(코드 `C408`, "응답 시간이 초과되었습니다.")를 보내고 종료한다. 이후 생성기의 다음 `out.delta()` 가 위 예외로 중단된다.
+    - C408 은 heartbeat 감시 루프가 기한(deadline)을 보고 보낸다. 컨테이너(SseEmitter) 타임아웃은 그보다 늦게(+heartbeat+30s) 두는 안전장치다: Spring 7.1 은 `onTimeout` 콜백 전에 emitter 를 완료 처리해 그 안에서 이벤트를 보낼 수 없다.
+    - 컨테이너가 알리는 연결 끊김(`AsyncRequestNotUsableException`)과 commit 이후 비동기 타임아웃(`AsyncRequestTimeoutException`)은 `GlobalExceptionHandler` 에서 ERROR 없이 처리한다 (사용자 중지는 정상 동작).
 - heartbeat: `app.stream.heartbeat`(기본 15s) 마다 `: ping` 주석 전송 (LB/프록시 유휴 연결 끊김 방지). 같은 executor 에서 스트림마다 가상 스레드 하나가 "종료될 때까지 heartbeat 간격만큼 대기 → ping" 을 반복하고, 스트림이 끝나면 즉시 빠져나온다. (`TaskScheduler` 는 테스트 profile 에서 스케줄링이 꺼져 있어 쓰지 않는다)
 - 이벤트 전송(delta, ping, done, error)은 한 곳의 lock 으로 직렬화해, 작업 스레드와 heartbeat 스레드가 동시에 써도 이벤트가 섞이지 않고 종료 이벤트가 두 번 나가지 않게 한다.
 - 응답 헤더 `X-Accel-Buffering: no` 를 설정한다.

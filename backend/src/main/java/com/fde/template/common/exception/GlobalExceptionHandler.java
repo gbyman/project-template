@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.api.ApiResponse.FieldErrorDetail;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -112,6 +115,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMaxUpload(MaxUploadSizeExceededException e) {
         log.warn("[UploadTooLarge] {}", e.getMessage());
         return respond(CommonErrorCode.PAYLOAD_TOO_LARGE, CommonErrorCode.PAYLOAD_TOO_LARGE.message(), null);
+    }
+
+    // ---------- 비동기 응답 (SSE 스트림) ----------
+
+    /** 스트림 중 클라이언트가 연결을 끊음 (사용자 중지 / 창 닫기) - 정상 동작이므로 응답·에러 로그 없음 */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientGone(AsyncRequestNotUsableException e) {
+        log.debug("[ClientGone] {}", e.getMessage());
+    }
+
+    /**
+     * 컨테이너 비동기 타임아웃. 스트림 타임아웃(C408 이벤트)은 SseStream 이 먼저 보내므로 여기는 안전장치다.
+     * 이미 스트림을 보내기 시작했으면(commit) JSON 에러 본문을 쓸 수 없으므로 응답하지 않는다.
+     */
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAsyncTimeout(AsyncRequestTimeoutException e,
+                                                                HttpServletResponse response) {
+        log.warn("[AsyncTimeout] committed={}", response.isCommitted());
+        return response.isCommitted() ? null
+                : respond(CommonErrorCode.STREAM_TIMEOUT, CommonErrorCode.STREAM_TIMEOUT.message(), null);
     }
 
     // ---------- Security ----------

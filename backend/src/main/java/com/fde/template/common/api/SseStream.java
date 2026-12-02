@@ -32,7 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * </pre>
  * 이벤트: {@code delta {text}} … → {@code done {traceId}} 또는 {@code error {code,message,traceId}} (정확히 하나).
  * <ul>
- *   <li>작업은 가상 스레드(applicationTaskExecutor)에서 실행. traceId/userId(MDC)와 로그인 사용자(SecurityContext) 전달</li>
+ *   <li>작업은 스트림 전용 가상 스레드에서 실행 (공용 executor 동시 실행 제한과 무관). traceId/userId(MDC)와 로그인 사용자(SecurityContext) 전달</li>
  *   <li>BusinessException → 해당 코드의 error 이벤트, 그 외 예외 → C999 (내부 메시지 미노출)</li>
  *   <li>사용자 중지/연결 끊김 → out.delta() 가 StreamCancelledException 을 던져 작업 중단</li>
  *   <li>app.stream.timeout 초과 → C408 error 이벤트, app.stream.heartbeat 마다 ": ping"</li>
@@ -58,6 +58,9 @@ public final class SseStream {
     private record Settings(TaskExecutor executor, Duration timeout, Duration heartbeat) {
     }
 
+    /** 컨테이너 타임아웃은 app.stream.timeout(+heartbeat) 보다 이만큼 늦게 → watch() 의 C408 이 먼저 나간다 */
+    private static final Duration CONTAINER_TIMEOUT_MARGIN = Duration.ofSeconds(30);
+
     private static volatile Settings settings;
 
     private SseStream() {
@@ -73,11 +76,13 @@ public final class SseStream {
         if (s == null) {
             throw new IllegalStateException("SseStream 이 초기화되지 않았습니다 (SseStreamInitializer bean 필요)");
         }
-        SseEmitter emitter = new SseEmitter(s.timeout().toMillis());
+        // 타임아웃(C408)은 watch() 가 보낸다. 컨테이너 타임아웃은 그보다 늦게 두는 안전장치일 뿐:
+        // Spring 7.1 SseEmitter 는 onTimeout 콜백 전에 이미 완료 처리되어 그 안에서 이벤트를 보낼 수 없다.
+        SseEmitter emitter = new SseEmitter(s.timeout().plus(s.heartbeat()).plus(CONTAINER_TIMEOUT_MARGIN).toMillis());
         SseStreamSession session = new SseStreamSession(new EmitterSink(emitter), MDC.get(MdcKeys.TRACE_ID));
         emitter.onTimeout(() -> {
-            log.warn("[Stream] timeout after {}", s.timeout());
-            session.timeout();
+            log.warn("[Stream] container timeout (backstop)");
+            session.markClosed();
         });
         emitter.onError(e -> session.markClosed());
         emitter.onCompletion(session::markClosed);
@@ -86,7 +91,7 @@ public final class SseStream {
         // executor 의 MdcTaskDecorator 가 MDC 를, DelegatingSecurityContextRunnable 이 로그인 사용자를 넘긴다
         s.executor().execute(new DelegatingSecurityContextRunnable(() -> run(task, session),
                 SecurityContextHolder.getContext()));
-        s.executor().execute(() -> heartbeat(session, s.heartbeat()));
+        s.executor().execute(() -> watch(session, s.heartbeat(), s.timeout()));
         return emitter;
     }
 
@@ -110,10 +115,26 @@ public final class SseStream {
         }
     }
 
-    private static void heartbeat(SseStreamSession session, Duration interval) {
+    /**
+     * 스트림 감시: heartbeat 마다 ": ping", timeout 이 지나면 C408 error 이벤트로 끝낸다.
+     * 스트림이 닫히면(done/error/연결 끊김) 즉시 빠져나온다.
+     */
+    static void watch(SseStreamSession session, Duration heartbeat, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
         try {
-            while (!session.awaitClosed(interval)) {
-                session.ping();
+            while (true) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    log.warn("[Stream] timeout after {}", timeout);
+                    session.timeout();
+                    return;
+                }
+                if (session.awaitClosed(Duration.ofNanos(Math.min(heartbeat.toNanos(), remaining)))) {
+                    return;
+                }
+                if (deadline - System.nanoTime() > 0) {
+                    session.ping();
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
