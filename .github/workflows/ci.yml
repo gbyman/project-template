@@ -21,6 +21,13 @@ jobs:
       # Testcontainers 는 GitHub runner 의 Docker 사용
       - run: ./gradlew build --no-daemon
 
+  init-script:
+    # make init (scripts/init-project.sh) 의 안전장치·결과를 임시 사본에서 검증
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./scripts/test-init-project.sh
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

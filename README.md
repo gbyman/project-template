@@ -21,7 +21,8 @@ Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) �
 
 ```bash
 # 0) 고객사 프로젝트로 초기화 (패키지/이름 일괄 변경)
-make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"
+make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털" DRY_RUN=1   # 바뀔 내용만 미리보기
+make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"             # 커밋된 깨끗한 git 작업 트리에서 한 번만 (재실행은 거부)
 
 # 1) DB
 make db                     # postgres:17 (localhost:5432, fde/fde)

@@ -6,7 +6,7 @@
 - [ ] 인증 방식: 자체 로그인 / 사내 SSO(OIDC·SAML) / AD(LDAP)
 - [ ] 보안 요구: 개인정보 항목, 암호화 모듈 지정 여부, 로그 보관 기간, 접근 로그(개인정보 조회 이력) 필요 여부
 - [ ] 폐쇄망이면 `docs/AIRGAP.md` 대로 의존성/이미지 준비
-- [ ] `make init GROUP=... PROJECT=...` 으로 프로젝트 생성, 고객사 Git 저장소 생성
+- [ ] `make init GROUP=... PROJECT=... DRY_RUN=1` 로 바뀔 내용 확인 후 `make init GROUP=... PROJECT=...` 으로 프로젝트 생성, 고객사 Git 저장소 생성
 
 ## Day 1
 - [ ] `make db && make be && make fe` 로 로컬 기동 확인
