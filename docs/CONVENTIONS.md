@@ -8,11 +8,34 @@
 | 메서드 | 조회 GET, 등록 POST(201), 수정 PUT/PATCH, 삭제 DELETE |
 | 응답 | 항상 `ApiResponse<T>` — `{ success, data, error{code,message,fieldErrors}, traceId, timestamp }`. 값이 없는 필드는 생략 |
 | 응답 작성 | `import static ...common.api.ApiResponse.ok;` 후 `return ok(data);` / `return ok();`. 실패는 `throw new BusinessException(...)` (응답 객체 직접 생성 금지) |
-| 응답 예외 | 파일/엑셀 다운로드만: `ResponseEntity<Resource>` 또는 `void` + `HttpServletResponse` 스트리밍 |
+| 응답 예외 | 파일/엑셀 다운로드: `ResponseEntity<Resource>` 또는 `void` + `HttpServletResponse`. 스트림(SSE): `SseEmitter` (아래 "스트림 응답") |
 | 응답 검증 | `ControllerResponseConventionTest`(반환 타입 강제), `ApiResponseContractIntegrationTest`(JSON 형태 = 프론트 계약) |
 | 목록 | query string: `page`(0부터), `size`(기본 20, 최대 1000), `sort`, `direction`(ASC/DESC) → `PageResponse<T>` |
 | 에러 코드 | 공통 `C/A/F/B` + 도메인 prefix (`N001` = Notice). 한 번 정한 코드는 변경 금지 (프론트 분기 키) |
 | 날짜 | 요청/응답 모두 ISO-8601 문자열 (`2026-12-01`, `2026-12-01T09:30:00`), KST 기준 |
+
+### 스트림 응답 (SSE) — AI 답변처럼 생성되는 대로 보낼 때
+
+```java
+import static com.fde.template.common.api.SseStream.stream;
+
+@PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
+    return stream(out -> assistantService.answer(request.prompt(), out::delta));
+}
+```
+
+| 항목 | 규칙 |
+|---|---|
+| 이벤트 | `delta {"text"}` 여러 개 → `done {"traceId"}` 또는 `error {"code","message","traceId"}` **정확히 하나**. 연결 유지용 `:ping` 주석 |
+| 시작 전 에러 | `@Valid`/권한 에러는 일반 `ApiResponse` JSON + HTTP 상태 (스트림 아님) |
+| 중간 에러 | `BusinessException` → 그 코드의 `error` 이벤트. 그 외 예외 → `C999` (내부 메시지 미노출). 타임아웃 → `C408` |
+| 중지 | 사용자 중지/연결 끊김 → `out.delta()` 가 `StreamCancelledException` → 잡지 말고 그대로 던져 생성(AI 호출) 중단 |
+| 스레드 | 작업은 가상 스레드에서 실행, traceId·로그인 사용자 전달됨. 작업 안에서 긴 DB 트랜잭션 금지 (커넥션 점유) |
+| 설정 | `STREAM_TIMEOUT`(5m), `STREAM_HEARTBEAT`(15s). nginx 는 `proxy_buffering off`, 응답에 `X-Accel-Buffering: no` |
+| AI 연동 | `sample/assistant` 의 `AssistantTextGenerator` 구현체를 추가(`@Primary`)하거나 `FakeAssistantTextGenerator` 삭제 |
+| 프론트 | `useSseStream()` (내부 `streamSse()`, fetch). 요청 `Accept: text/event-stream, application/json` |
+| 확인 | `curl -N -X POST localhost:3000/api/assistant/chat -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Accept: text/event-stream, application/json' -d '{"prompt":"안녕"}'` |
 
 ## 2. JPA vs MyBatis
 
@@ -94,6 +117,7 @@
 
 - 폴더: `features/{도메인}` 에 types · api · Page · Dialog 를 모은다. 공용은 `shared/`
 - 서버 상태 = TanStack Query, 전역 클라이언트 상태 = zustand, 폼 상태 = react-hook-form
+- 스트림 응답(SSE)은 `useSseStream()`(`shared/hooks`) 사용: `{ text, status, error, start, stop }`. 캐시할 서버 상태가 아니므로 TanStack Query 예외. 언마운트 시 자동 중지
 - 스타일: Tailwind token class 만 사용. 고객사 브랜드 변경은 `src/styles/index.css` 의 `:root` 값만 수정
 - 직접 구현하지 말 것: Modal/Dialog, Select/Combobox, DatePicker, Dropdown, Tooltip → Radix 기반 `shared/ui`
 - 타입 생성: 백엔드 실행 후 `npm run gen:api` → `src/shared/api/schema.d.ts`
@@ -103,6 +127,7 @@
 - 실행: `npm test` (Vitest + jsdom). 테스트 파일은 대상 옆에 `*.test.ts(x)` 로 둔다
 - API 는 axios 를 mock 하지 말고 MSW(`@/test/server`)로 가짜 응답을 준다. 인터셉터·에러 변환까지 실제 코드로 검증된다
   - 응답 헬퍼: `ok(data)` = 성공 `ApiResponse`, `fail(status, code, message, fieldErrors?)` = 실패 `ApiResponse`
+  - 스트림 응답: `@/test/sse` 의 `sseResponse([sseEvent('delta', { text }), sseEvent('done', {})])`, 진행 중 화면은 `controlledSse()` 로 조각을 직접 push
   - 등록하지 않은 API 호출은 테스트 실패로 처리된다 (`onUnhandledFrame: 'error'`)
 - 컴포넌트는 `renderWithProviders`(`@/test/render`) 로 렌더 → QueryClient(재시도 없음) + MemoryRouter + `user`(user-event) 제공
 - 조회는 접근성 기준(`getByRole`, `getByLabelText`)으로. class 나 test id 에 의존하지 않는다
