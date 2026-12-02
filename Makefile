@@ -20,7 +20,9 @@ up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backe
 		docker compose --profile app ps -a >&2; \
 		echo "로그 확인: docker compose --profile app logs backend" >&2; \
 		exit 1; }
-	@echo "✔ 준비 완료. 동작 확인: make smoke"
+	@port=$$(docker compose --profile app port frontend 80 2>/dev/null | head -1 | sed 's/.*://'); \
+		echo "✔ 준비 완료: http://localhost:$${port:-3000}  (local 프로필 계정 admin / Admin1234!, user / User1234!)"; \
+		echo "  동작 확인: make smoke"
 
 smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 공지 목록)
 	./scripts/smoke-test.sh

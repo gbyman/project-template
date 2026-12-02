@@ -14,7 +14,7 @@
 
 - 이미지에 도구를 설치하지 않는다 (apt/apk 금지, 폐쇄망 빌드 유지). 백엔드 런타임 이미지에는 bash 만 있다는 전제
 - Dockerfile 에 Docker 25+ 전용 옵션(`--start-interval`) 금지
-- 백엔드 HEALTHCHECK: `--interval=5s --timeout=3s --start-period=60s --retries=3`, `make up` 대기 한도 `--wait-timeout 300`
+- 백엔드 HEALTHCHECK: `--interval=5s --timeout=3s --start-period=240s --retries=3` (최종 리뷰에서 60s → 240s), `make up` 대기 한도 `--wait-timeout 300`
 - 백엔드 점검 경로 기본값 `/actuator/health/readiness`, 포트 `${SERVER_PORT:-8080}`, 상태줄 `HTTP/1.x 200` 만 성공
 - 스모크 기본 계정 `admin / Admin1234!` (local 시드), 로그인은 1회만 (nginx 로그인 제한 분당 10회)
 - 초기화된 고객 프로젝트에서 CI 가 실패하면 안 된다: `make init` 은 `backend/src/main/java/com/fde/template/FdeTemplateApplication.java` 가 있을 때만

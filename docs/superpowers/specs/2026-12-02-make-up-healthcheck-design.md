@@ -37,7 +37,7 @@
 
 ## 설계
 1. `backend/healthcheck.sh` — `127.0.0.1:${SERVER_PORT:-8080}` 에 `GET <path>`(기본 `/actuator/health/readiness`) 를 보내 상태줄이 `HTTP/1.x 200` 이면 0, 그 외(503, 연결 거부, 응답 없음)는 1. 읽기에 시간 제한
-2. 백엔드 Dockerfile: 스크립트 복사 + `HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=3 CMD ["healthcheck.sh"]`
+2. 백엔드 Dockerfile: 스크립트 복사 + `HEALTHCHECK --interval=5s --timeout=3s --start-period=240s --retries=3 CMD ["healthcheck.sh"]` (느린 호스트에서 기동 중 unhealthy 판정 방지, `make up` 대기 300s 보다 짧게)
    (이미지에 넣어 VM 에 `docker run` 으로 배포해도 동작, K8s 는 무시)
 3. nginx: `location = /healthz { access_log off; return 200; }`, 프론트 Dockerfile `HEALTHCHECK ... CMD wget -q -O /dev/null http://127.0.0.1/healthz`
 4. docker-compose: frontend `depends_on: backend: condition: service_healthy`

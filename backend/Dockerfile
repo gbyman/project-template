@@ -43,6 +43,8 @@ ENV TZ=Asia/Seoul \
 EXPOSE 8080
 # 준비 상태(/actuator/health/readiness) 점검: docker compose · docker run 배포용. JRE 이미지에 curl/wget 이 없어 bash 스크립트 사용
 # K8s 는 이 HEALTHCHECK 를 무시하고 liveness/readiness probe 를 쓴다
-HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=3 CMD ["healthcheck.sh"]
+# start-period 240s: 느린 VM·첫 Flyway 실행에서도 기동 중에 unhealthy 로 판정하지 않도록 (make up 대기 300s 보다 짧게).
+#   빠른 호스트에서는 첫 성공 즉시 healthy 가 되고, 기동 실패는 컨테이너 종료로 바로 드러나므로 대기가 늘지 않는다
+HEALTHCHECK --interval=5s --timeout=3s --start-period=240s --retries=3 CMD ["healthcheck.sh"]
 # 빈 값 환경변수를 미설정으로 정리한 뒤 java 실행 (docker-entrypoint.sh 참고)
 ENTRYPOINT ["docker-entrypoint.sh"]

@@ -319,6 +319,31 @@ if expect_success "test suite skips in an initialized project (init)" com.acme p
   fi
 fi
 
+# CI stack-smoke 의 'make init' 단계: 템플릿이면 초기화, 초기화된 프로젝트(그 단계도 init 을 거친 뒤)면 건너뛴다
+ci_init_step() {
+  awk '/name: make init \(템플릿일 때만/ {f = 1; next}
+       f && /run: \|/ {r = 1; next}
+       r && /^      - / {exit}
+       r {sub(/^          /, ""); print}' "$SANDBOX/.github/workflows/ci.yml"
+}
+
+new_sandbox
+OUT="$(cd "$SANDBOX" && bash -c "$(ci_init_step)" 2>&1)"
+STATUS=$?
+if [[ $STATUS -ne 0 || ! -f "$SANDBOX/$MAIN/com/acme/portal/PortalApplication.java" ]]; then
+  fail "CI init step initializes the template" "exit $STATUS. output: $(printf '%s' "$OUT" | tail -3)"
+else
+  pass "CI init step initializes the template"
+  commit_sandbox "initialized by CI step"
+  OUT="$(cd "$SANDBOX" && bash -c "$(ci_init_step)" 2>&1)"
+  STATUS=$?
+  if [[ $STATUS -ne 0 || "$OUT" != *"건너뜀"* ]]; then
+    fail "CI init step skips an initialized project" "exit $STATUS. step: $(ci_init_step | head -1). output: $(printf '%s' "$OUT" | tail -3)"
+  else
+    pass "CI init step skips an initialized project"
+  fi
+fi
+
 echo
 echo "passed: $PASSED, failed: $FAILED"
 [[ $FAILED -eq 0 ]]
