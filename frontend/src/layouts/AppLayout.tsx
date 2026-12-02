@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { LayoutDashboard, LogOut, Megaphone, Rows3 } from 'lucide-react'
+import { Bot, LayoutDashboard, LogOut, Megaphone, Rows3 } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
@@ -12,6 +12,7 @@ import { useAuthStore } from '@/features/auth/authStore'
 const MENUS = [
   { to: '/', label: '대시보드', icon: LayoutDashboard, end: true },
   { to: '/notices', label: '공지사항', icon: Megaphone },
+  { to: '/assistant', label: 'AI 어시스턴트 (샘플)', icon: Bot },
   { to: '/examples/virtual-table', label: '대용량 그리드', icon: Rows3 },
 ]
 

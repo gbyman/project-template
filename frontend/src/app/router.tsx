@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const NoticeListPage = lazy(() => import('@/features/notice/NoticeListPage'))
+const AssistantPage = lazy(() => import('@/features/assistant/AssistantPage'))
 const VirtualTablePage = lazy(() => import('@/features/examples/VirtualTablePage'))
 const NotFoundPage = lazy(() => import('./NotFoundPage'))
 
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: page(<DashboardPage />) },
           { path: 'notices', element: page(<NoticeListPage />) },
+          { path: 'assistant', element: page(<AssistantPage />) },
           { path: 'examples/virtual-table', element: page(<VirtualTablePage />) },
           // ADMIN 전용 라우트 예시:
           // { element: <ProtectedRoute requireAdmin />, children: [{ path: 'admin/users', element: page(<UserAdminPage />) }] },
