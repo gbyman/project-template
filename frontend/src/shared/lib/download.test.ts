@@ -1,0 +1,61 @@
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { server } from '@/test/server'
+import { downloadFile } from './download'
+
+describe('downloadFile', () => {
+  let clicked: { href: string; download: string }[]
+
+  beforeEach(() => {
+    clicked = []
+    // jsdom 에는 object URL API 가 없다
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock'), revokeObjectURL: vi.fn() }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, download: this.download })
+    })
+  })
+
+  afterEach(() => {
+    expect(document.querySelectorAll('a')).toHaveLength(0) // 임시 <a> 정리 확인
+  })
+
+  const respondWith = (disposition?: string) =>
+    server.use(
+      http.get('/api/files/report', () =>
+        HttpResponse.arrayBuffer(new ArrayBuffer(4), {
+          headers: disposition ? { 'Content-Disposition': disposition } : {},
+        }),
+      ),
+    )
+
+  it('uses UTF-8 filename* from Content-Disposition (Korean file names)', async () => {
+    respondWith(`attachment; filename="report.xlsx"; filename*=UTF-8''${encodeURIComponent('공지사항_목록.xlsx')}`)
+    await downloadFile('/api/files/report')
+    expect(clicked).toEqual([{ href: 'blob:mock', download: '공지사항_목록.xlsx' }])
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+  })
+
+  it('falls back to plain filename', async () => {
+    respondWith('attachment; filename="plain.csv"')
+    await downloadFile('/api/files/report')
+    expect(clicked[0].download).toBe('plain.csv')
+  })
+
+  it('uses the fallback name when header is missing', async () => {
+    respondWith()
+    await downloadFile('/api/files/report', undefined, 'notices.xlsx')
+    expect(clicked[0].download).toBe('notices.xlsx')
+  })
+
+  it('sends search params', async () => {
+    let query = ''
+    server.use(
+      http.get('/api/files/report', ({ request }) => {
+        query = new URL(request.url).search
+        return HttpResponse.arrayBuffer(new ArrayBuffer(1))
+      }),
+    )
+    await downloadFile('/api/files/report', { keyword: '점검' })
+    expect(new URLSearchParams(query).get('keyword')).toBe('점검')
+  })
+})

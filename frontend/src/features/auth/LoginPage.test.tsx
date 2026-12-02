@@ -1,0 +1,63 @@
+import { screen } from '@testing-library/react'
+import { http } from 'msw'
+import { Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { renderWithProviders, testUser } from '@/test/render'
+import { fail, ok, server } from '@/test/server'
+import { useAuthStore } from './authStore'
+import LoginPage from './LoginPage'
+
+function renderLogin(state?: { from: string }) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/" element={<p>home</p>} />
+      <Route path="/notices" element={<p>notices</p>} />
+    </Routes>,
+    // MemoryRouter 의 initialEntries 는 location 객체도 받는다
+    { route: { pathname: '/login', state } as unknown as string },
+  )
+}
+
+describe('LoginPage', () => {
+  beforeEach(() => useAuthStore.getState().clear())
+
+  it('validates required fields before calling the server', async () => {
+    const { user } = renderLogin()
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByText('아이디를 입력하세요.')).toBeInTheDocument()
+    expect(screen.getByText('비밀번호를 입력하세요.')).toBeInTheDocument()
+    expect(screen.getByLabelText('아이디')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('shows the server error message on failure', async () => {
+    server.use(http.post('/api/auth/login', () => fail(401, 'A003', '아이디 또는 비밀번호가 올바르지 않습니다.')))
+    const { user } = renderLogin()
+
+    await user.type(screen.getByLabelText('아이디'), 'user')
+    await user.type(screen.getByLabelText('비밀번호'), 'wrong')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByText('아이디 또는 비밀번호가 올바르지 않습니다.')).toBeInTheDocument()
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+
+  it('logs in and returns to the page the user came from', async () => {
+    server.use(http.post('/api/auth/login', () => ok({ accessToken: 'tok', expiresIn: 1800, user: testUser })))
+    const { user } = renderLogin({ from: '/notices' })
+
+    await user.type(screen.getByLabelText('아이디'), 'user')
+    await user.type(screen.getByLabelText('비밀번호'), 'User1234!')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByText('notices')).toBeInTheDocument()
+    expect(useAuthStore.getState().accessToken).toBe('tok')
+  })
+
+  it('redirects away when already authenticated', () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    renderLogin()
+    expect(screen.getByText('home')).toBeInTheDocument()
+  })
+})

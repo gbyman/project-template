@@ -1,0 +1,72 @@
+import { toast } from 'sonner'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/types'
+import { queryClient } from './queryClient'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+
+const apiError = (status: number, extra: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) =>
+  new ApiError({ status, code: `E${status}`, message: `오류 ${status}`, traceId: 'trace-1', ...extra })
+
+describe('queryClient retry policy', () => {
+  const retry = queryClient.getDefaultOptions().queries!.retry as (count: number, error: unknown) => boolean
+
+  it('does not retry 4xx', () => {
+    expect(retry(0, apiError(400))).toBe(false)
+    expect(retry(0, apiError(404))).toBe(false)
+  })
+
+  it('retries 5xx and network errors up to 2 times', () => {
+    expect(retry(0, apiError(503))).toBe(true)
+    expect(retry(1, apiError(0))).toBe(true)
+    expect(retry(2, apiError(503))).toBe(false)
+  })
+})
+
+describe('queryClient global error toast', () => {
+  afterEach(() => {
+    queryClient.clear()
+    vi.mocked(toast.error).mockClear()
+  })
+
+  const runMutation = (error: unknown) =>
+    queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: () => Promise.reject(error) })
+      .execute(undefined)
+      .catch(() => undefined)
+
+  it('shows mutation error with inquiry code', async () => {
+    await runMutation(apiError(409))
+    expect(toast.error).toHaveBeenCalledWith('오류 409 (문의코드: trace-1)')
+  })
+
+  it('leaves field errors to the form', async () => {
+    await runMutation(apiError(400, { fieldErrors: [{ field: 'title', reason: '필수' }] }))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('skips 401 (handled by login redirect)', async () => {
+    await runMutation(apiError(401))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('shows generic message for non-ApiError', async () => {
+    await runMutation(new Error('boom'))
+    expect(toast.error).toHaveBeenCalledWith('요청 처리 중 오류가 발생했습니다.')
+  })
+
+  it('toasts query errors only on background refetch (data already shown)', async () => {
+    const fetchFail = () =>
+      queryClient
+        .fetchQuery({ queryKey: ['k'], queryFn: () => Promise.reject(apiError(500)), retry: false, staleTime: 0 })
+        .catch(() => undefined)
+
+    await fetchFail()
+    expect(toast.error).not.toHaveBeenCalled() // 첫 조회 실패는 화면이 에러 상태로 표시
+
+    queryClient.setQueryData(['k'], 'cached')
+    await fetchFail()
+    expect(toast.error).toHaveBeenCalledWith('오류 500 (문의코드: trace-1)')
+  })
+})

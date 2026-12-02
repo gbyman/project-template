@@ -39,6 +39,7 @@
 - 폼은 react-hook-form + zod. 검증 규칙은 백엔드 Bean Validation 과 맞춘다
 - 엑셀은 서버 다운로드(`downloadFile`). 프론트에서 엑셀 생성 금지
 - 타입: 가능하면 `npm run gen:api` 생성 타입(`schema.d.ts`) 사용. `any` 금지
+- 테스트: API 는 MSW(`@/test/server` 의 `ok`/`fail`)로 응답, axios mock 금지. 렌더는 `renderWithProviders`. 새 도메인은 `features/notice/*.test.tsx` 처럼 api 훅 + 폼 Dialog 테스트 추가
 
 ## 검증 명령
 - Backend: `cd backend && ./gradlew build` (Docker 없으면 `-PexcludeIntegration`)

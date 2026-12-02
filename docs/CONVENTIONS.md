@@ -78,3 +78,13 @@
 - 스타일: Tailwind token class 만 사용. 고객사 브랜드 변경은 `src/styles/index.css` 의 `:root` 값만 수정
 - 직접 구현하지 말 것: Modal/Dialog, Select/Combobox, DatePicker, Dropdown, Tooltip → Radix 기반 `shared/ui`
 - 타입 생성: 백엔드 실행 후 `npm run gen:api` → `src/shared/api/schema.d.ts`
+
+### 프론트엔드 테스트
+
+- 실행: `npm test` (Vitest + jsdom). 테스트 파일은 대상 옆에 `*.test.ts(x)` 로 둔다
+- API 는 axios 를 mock 하지 말고 MSW(`@/test/server`)로 가짜 응답을 준다. 인터셉터·에러 변환까지 실제 코드로 검증된다
+  - 응답 헬퍼: `ok(data)` = 성공 `ApiResponse`, `fail(status, code, message, fieldErrors?)` = 실패 `ApiResponse`
+  - 등록하지 않은 API 호출은 테스트 실패로 처리된다 (`onUnhandledFrame: 'error'`)
+- 컴포넌트는 `renderWithProviders`(`@/test/render`) 로 렌더 → QueryClient(재시도 없음) + MemoryRouter + `user`(user-event) 제공
+- 조회는 접근성 기준(`getByRole`, `getByLabelText`)으로. class 나 test id 에 의존하지 않는다
+- 새 도메인 최소 테스트: ① api 훅(요청 파라미터 · invalidate) ② 폼 Dialog(클라이언트 검증 · 서버 `fieldErrors` 매핑). 샘플: `features/notice/*.test.tsx`

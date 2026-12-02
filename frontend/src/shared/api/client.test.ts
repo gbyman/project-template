@@ -1,6 +1,10 @@
 import { AxiosError, AxiosHeaders } from 'axios'
-import { describe, expect, it } from 'vitest'
-import { toApiError } from './client'
+import { http as mock, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useAuthStore } from '@/features/auth/authStore'
+import { fail, ok, server } from '@/test/server'
+import { testUser } from '@/test/render'
+import { api, http, refreshAccessToken, toApiError } from './client'
 import { ApiError } from './types'
 
 function axiosError(status: number, data: unknown) {
@@ -13,6 +17,8 @@ function axiosError(status: number, data: unknown) {
     config: { headers },
   })
 }
+
+const tokenResponse = (accessToken: string) => ok({ accessToken, expiresIn: 1800, user: testUser })
 
 describe('toApiError', () => {
   it('maps backend ApiResponse error body', () => {
@@ -35,5 +41,169 @@ describe('toApiError', () => {
     const e = toApiError(axiosError(502, '<html>Bad Gateway</html>'))
     expect(e.code).toBe('HTTP_502')
     expect(e.traceId).toBe('hdr-trace')
+  })
+
+  it('maps timeout and network errors', () => {
+    expect(toApiError(new AxiosError('timeout', 'ECONNABORTED')).code).toBe('TIMEOUT')
+    expect(toApiError(new AxiosError('down', 'ERR_NETWORK')).code).toBe('NETWORK')
+  })
+
+  it('returns ApiError as-is and wraps unknown errors', () => {
+    const original = new ApiError({ status: 409, code: 'X', message: 'dup' })
+    expect(toApiError(original)).toBe(original)
+    expect(toApiError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', message: 'boom' })
+  })
+})
+
+describe('ApiError.displayMessage', () => {
+  it('omits inquiry code when traceId is absent', () => {
+    expect(new ApiError({ status: 0, code: 'NETWORK', message: '연결 실패' }).displayMessage).toBe('연결 실패')
+  })
+})
+
+describe('http request interceptor', () => {
+  it('sends X-Trace-Id and Bearer token when logged in', async () => {
+    useAuthStore.getState().setSession('token-1', testUser)
+    let headers: Headers | undefined
+    server.use(
+      mock.get('/api/ping', ({ request }) => {
+        headers = request.headers
+        return ok('pong')
+      }),
+    )
+
+    await expect(api.get<string>('/api/ping')).resolves.toBe('pong')
+    // BE TraceIdFilter 규칙: 영숫자 8~64자
+    expect(headers?.get('x-trace-id')).toMatch(/^[a-zA-Z0-9]{8,64}$/)
+    expect(headers?.get('authorization')).toBe('Bearer token-1')
+  })
+
+  it('omits Authorization when anonymous', async () => {
+    let auth: string | null = 'unset'
+    server.use(
+      mock.get('/api/ping', ({ request }) => {
+        auth = request.headers.get('authorization')
+        return ok('pong')
+      }),
+    )
+    await api.get('/api/ping')
+    expect(auth).toBeNull()
+  })
+})
+
+describe('http 401 handling (token refresh)', () => {
+  beforeEach(() => {
+    useAuthStore.getState().setSession('expired', testUser)
+  })
+
+  /** 만료 토큰이면 401, 새 토큰이면 200 을 주는 보호 API */
+  function protectedEndpoint(path: string) {
+    return mock.get(path, ({ request }) =>
+      request.headers.get('authorization') === 'Bearer fresh' ? ok(path) : fail(401, 'A001', '인증이 필요합니다.'),
+    )
+  }
+
+  it('refreshes once and retries the original request', async () => {
+    let refreshCalls = 0
+    server.use(
+      protectedEndpoint('/api/me'),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return tokenResponse('fresh')
+      }),
+    )
+
+    await expect(api.get('/api/me')).resolves.toBe('/api/me')
+    expect(refreshCalls).toBe(1)
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'fresh', status: 'authenticated' })
+  })
+
+  it('shares a single refresh across concurrent 401 responses', async () => {
+    let refreshCalls = 0
+    server.use(
+      protectedEndpoint('/api/a'),
+      protectedEndpoint('/api/b'),
+      protectedEndpoint('/api/c'),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return tokenResponse('fresh')
+      }),
+    )
+
+    const results = await Promise.all([api.get('/api/a'), api.get('/api/b'), api.get('/api/c')])
+    expect(results).toEqual(['/api/a', '/api/b', '/api/c'])
+    expect(refreshCalls).toBe(1)
+  })
+
+  it('clears the session when refresh fails', async () => {
+    server.use(
+      protectedEndpoint('/api/me'),
+      mock.post('/api/auth/refresh', () => fail(401, 'A002', '세션이 만료되었습니다.')),
+    )
+
+    await expect(api.get('/api/me')).rejects.toMatchObject({ code: 'A002', status: 401 })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, user: null, status: 'anonymous' })
+  })
+
+  it('does not loop when the retried request is still 401', async () => {
+    let refreshCalls = 0
+    server.use(
+      mock.get('/api/forbidden', () => fail(401, 'A001', '인증이 필요합니다.')),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        // 재시도 방지(_retry)가 깨져도 테스트가 무한 루프로 멈추지 않고 실패하도록 2번째부터는 거절
+        return refreshCalls === 1 ? tokenResponse('fresh') : fail(401, 'LOOP', 'refresh called again')
+      }),
+    )
+
+    await expect(api.get('/api/forbidden')).rejects.toMatchObject({ code: 'A001' })
+    expect(refreshCalls).toBe(1)
+  })
+
+  it('does not refresh for auth endpoints (wrong password)', async () => {
+    let refreshCalls = 0
+    server.use(
+      mock.post('/api/auth/login', () => fail(401, 'A003', '아이디 또는 비밀번호가 올바르지 않습니다.')),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return tokenResponse('fresh')
+      }),
+    )
+
+    await expect(api.post('/api/auth/login', { loginId: 'x', password: 'y' })).rejects.toMatchObject({ code: 'A003' })
+    expect(refreshCalls).toBe(0)
+  })
+
+  it('refreshAccessToken stores the new session', async () => {
+    useAuthStore.getState().clear()
+    server.use(mock.post('/api/auth/refresh', () => tokenResponse('restored')))
+
+    await expect(refreshAccessToken()).resolves.toBe('restored')
+    expect(useAuthStore.getState().user).toEqual(testUser)
+  })
+})
+
+describe('http error normalization', () => {
+  it('rejects with ApiError including field errors', async () => {
+    server.use(
+      mock.post('/api/notices', () => fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'title', reason: '필수' }])),
+    )
+
+    const error = await api.post('/api/notices', {}).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 400, code: 'C001', traceId: 'err-trace' })
+    expect((error as ApiError).fieldErrors).toEqual([{ field: 'title', reason: '필수' }])
+  })
+
+  it('parses JSON error body of blob responses (excel download)', async () => {
+    server.use(mock.get('/api/notices/excel', () => fail(403, 'A004', '권한이 없습니다.')))
+
+    const error = await http.get('/api/notices/excel', { responseType: 'blob' }).catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 403, code: 'A004', message: '권한이 없습니다.' })
+  })
+
+  it('maps network failure to NETWORK', async () => {
+    server.use(mock.get('/api/down', () => HttpResponse.error()))
+    await expect(api.get('/api/down')).rejects.toMatchObject({ code: 'NETWORK', status: 0 })
   })
 })
