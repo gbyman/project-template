@@ -30,6 +30,7 @@ COPY --from=extract /extract/extracted/dependencies/ ./
 COPY --from=extract /extract/extracted/spring-boot-loader/ ./
 COPY --from=extract /extract/extracted/snapshot-dependencies/ ./
 COPY --from=extract /extract/extracted/application/ ./
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 USER app
 
 ENV TZ=Asia/Seoul \
@@ -40,4 +41,5 @@ ENV TZ=Asia/Seoul \
 
 EXPOSE 8080
 # 헬스체크는 K8s probe 로 (/actuator/health/liveness, /actuator/health/readiness) - JRE 이미지에 curl/wget 이 없을 수 있음
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
+# 빈 값 환경변수를 미설정으로 정리한 뒤 java 실행 (docker-entrypoint.sh 참고)
+ENTRYPOINT ["docker-entrypoint.sh"]
