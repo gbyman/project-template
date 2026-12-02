@@ -33,8 +33,16 @@ if [[ ! "$PROJECT" =~ ^[a-z][a-z0-9]*$ ]]; then
   exit 1
 fi
 command -v perl >/dev/null || { echo "perl 이 필요합니다" >&2; exit 1; }
+command -v git >/dev/null || { echo "git 이 필요합니다" >&2; exit 1; }
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# 실패: 이유를 출력하고 아무것도 바꾸지 않은 채 종료 (인자마다 한 줄)
+die() {
+  printf '✖ %s\n' "$@" >&2
+  exit 1
+}
+
+# 실제 경로(-P): macOS 임시 폴더처럼 심볼릭 링크 경로면 git 이 돌려주는 경로와 달라진다
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$ROOT"
 
 OLD_PKG="com.fde.template"
@@ -43,6 +51,38 @@ OLD_DIR="com/fde/template"
 NEW_DIR="${NEW_PKG//.//}"
 PASCAL="$(echo "${PROJECT:0:1}" | tr '[:lower:]' '[:upper:]')${PROJECT:1}"
 TITLE="${TITLE:-$PASCAL}"
+JAVA_BASES="backend/src/main/java backend/src/test/java"
+
+# ---------- 사전 검사: 파일을 하나라도 바꾸기 전에 모두 확인 ----------
+
+# 결과를 git diff 로 확인하고 되돌릴 수 있어야 한다
+TOPLEVEL="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [[ -z "$TOPLEVEL" || "$(cd "$TOPLEVEL" && pwd -P)" != "$ROOT" ]]; then
+  die "git 저장소가 아닙니다 ($ROOT)." \
+      "템플릿을 git clone 으로 받거나, git init 후 전체를 커밋하고 실행하세요."
+fi
+
+# 재실행 방지: 초기화하면 원본 메인 클래스가 사라진다
+if [[ ! -f "backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java" ]]; then
+  die "이미 초기화된 프로젝트입니다 (backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java 없음)." \
+      "다시 초기화하려면 템플릿을 새로 받으세요."
+fi
+
+# 같거나 하위/상위 패키지면 이동 중 원본을 지우면서 소스가 사라진다 (점 경계로 비교: com.fde.templatex 는 허용)
+if [[ "$NEW_PKG" == "$OLD_PKG" || "$NEW_PKG" == "$OLD_PKG".* || "$OLD_PKG" == "$NEW_PKG".* ]]; then
+  die "새 패키지($NEW_PKG)가 원본 패키지($OLD_PKG)와 같거나 겹칩니다. 다른 group/project 를 입력하세요."
+fi
+
+for base in $JAVA_BASES; do
+  if [[ -e "$base/$NEW_DIR" ]]; then
+    die "새 패키지 디렉터리가 이미 있습니다: $base/$NEW_DIR"
+  fi
+done
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  die "커밋하지 않은 변경이 있습니다. 결과를 git diff 로 확인하고 되돌릴 수 있도록 먼저 커밋하거나 정리하세요." \
+      "$(git status --short | head -10)"
+fi
 
 echo "▶ package : $OLD_PKG → $NEW_PKG"
 echo "▶ app     : FdeTemplateApplication → ${PASCAL}Application"
