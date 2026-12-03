@@ -1,5 +1,6 @@
 # env / secrets
 .env
+.env.prod
 *.local
 
 # backend

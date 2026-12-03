@@ -67,6 +67,75 @@ else
   fail "swagger is off by default under the prod profile" "$(printf '%s\n' "$OUT" | grep SWAGGER_ENABLED)"
 fi
 
+# ---------- 배포 compose (docker-compose.prod.yml) ----------
+
+REQUIRED_VARS="DB_URL DB_USERNAME DB_PASSWORD JWT_SECRET AES_KEY JWT_COOKIE_SECURE"
+
+# 필수 변수를 모두 채운 테스트 env (내장 DB 기준)
+valid_prod_env() {
+  cat <<'ENV'
+DB_URL=jdbc:postgresql://postgres:5432/app
+DB_USERNAME=app
+DB_PASSWORD=test-password
+JWT_SECRET=test-jwt-secret
+AES_KEY=test-aes-key
+JWT_COOKIE_SECURE=false
+ENV
+}
+
+# prod_config <env 파일> [compose 옵션...]
+prod_config() {
+  local env_file="$1"
+  shift
+  compose_clean -f docker-compose.prod.yml --env-file "$env_file" "$@"
+}
+
+valid_prod_env > "$TMP/prod.env"
+
+prod_config "$TMP/prod.env" --profile db
+if [[ $STATUS -eq 0 && "$OUT" == *"name: fde-template-prod"* ]]; then
+  pass "prod config is valid with all required variables"
+else
+  fail "prod config is valid with all required variables" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
+fi
+
+for var in $REQUIRED_VARS; do
+  valid_prod_env | grep -v "^$var=" > "$TMP/missing.env"
+  prod_config "$TMP/missing.env" --profile db
+  if [[ $STATUS -ne 0 && "$OUT" == *"$var"* ]]; then
+    pass "prod config fails without $var"
+  else
+    fail "prod config fails without $var" "exit $STATUS. $(printf '%s' "$OUT" | head -2)"
+  fi
+done
+
+prod_config .env.prod.example --profile db
+if [[ $STATUS -ne 0 ]]; then
+  pass ".env.prod.example as-is is rejected"
+else
+  fail ".env.prod.example as-is is rejected" "config succeeded with the example's empty required values"
+fi
+
+prod_config "$TMP/prod.env" --profile db
+if [[ $STATUS -eq 0 && "$(count 'published:')" -eq 1 && "$(count 'target: 80$')" -eq 1 ]]; then
+  pass "prod backend and postgres publish no ports"
+else
+  fail "prod backend and postgres publish no ports" "exit $STATUS. ports: $(printf '%s\n' "$OUT" | grep -E 'published:|target:' | tr -s ' ' | tr '\n' ' ')"
+fi
+
+if [[ $STATUS -eq 0 && "$OUT" == *"SPRING_PROFILES_ACTIVE: prod"* && "$OUT" == *'SWAGGER_ENABLED: "false"'* ]]; then
+  pass "prod runs the prod profile with swagger off"
+else
+  fail "prod runs the prod profile with swagger off" "$(printf '%s\n' "$OUT" | grep -E 'SPRING_PROFILES_ACTIVE|SWAGGER_ENABLED')"
+fi
+
+prod_config "$TMP/prod.env"
+if [[ $STATUS -eq 0 && "$(count '^  postgres:$')" -eq 0 && "$(count '^  backend:$')" -eq 1 ]]; then
+  pass "prod config works without the db profile"
+else
+  fail "prod config works without the db profile" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
+fi
+
 echo
 echo "passed: $PASSED, failed: $FAILED"
 [[ $FAILED -eq 0 ]]

@@ -24,6 +24,28 @@ up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backe
 		echo "✔ 준비 완료: http://localhost:$${port:-3000}  (local 프로필 계정 admin / Admin1234!, user / User1234!)"; \
 		echo "  동작 확인: make smoke"
 
+# ---- 배포 (docker-compose.prod.yml, docs/DEPLOY.md) ----
+PROD_ENV ?= .env.prod
+PROD_PROFILES ?=
+PROD_COMPOSE = docker compose -f docker-compose.prod.yml --env-file $(PROD_ENV) $(PROD_PROFILES)
+
+prod-env-check:
+	@test -f "$(PROD_ENV)" || { echo "✖ $(PROD_ENV) 가 없습니다: cp .env.prod.example $(PROD_ENV) 후 값을 채우세요 (docs/DEPLOY.md)" >&2; exit 1; }
+
+prod-config: prod-env-check ## 배포 설정 확인 (빠진 필수값이 있으면 실패). 내장 DB: PROD_PROFILES="--profile db"
+	$(PROD_COMPOSE) config
+
+prod-up: prod-env-check ## 배포 스택 기동, 모두 준비될 때까지 대기 (최대 5분). 내장 DB: PROD_PROFILES="--profile db"
+	@$(PROD_COMPOSE) up -d --build --wait --wait-timeout 300 || { \
+		echo "✖ 기동 실패 또는 시간 초과. 컨테이너 상태:" >&2; \
+		$(PROD_COMPOSE) ps -a >&2; \
+		echo "로그 확인: docker compose -f docker-compose.prod.yml logs backend" >&2; \
+		exit 1; }
+	@echo "✔ 배포 스택 준비 완료 ($$($(PROD_COMPOSE) port frontend 80 2>/dev/null | head -1))"
+
+prod-down: prod-env-check ## 배포 스택 중지 (데이터 볼륨은 유지)
+	$(PROD_COMPOSE) down
+
 smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 공지 목록)
 	./scripts/smoke-test.sh
 
@@ -48,4 +70,4 @@ fe-check: ## 프론트 타입체크 + 린트 + 테스트
 gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
 	cd frontend && npm run gen:api
 
-.PHONY: help init secrets db up smoke down be be-test be-test-unit fe fe-check gen-api
+.PHONY: help init secrets db up smoke down prod-env-check prod-config prod-up prod-down be be-test be-test-unit fe fe-check gen-api
