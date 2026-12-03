@@ -67,14 +67,14 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
 
         @Test
         void apiWithoutToken_is401() throws Exception {
-            mvc.perform(get("/api/notices"))
+            mvc.perform(get("/api/test/items"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("A001"));
         }
 
         @Test
         void validToken_isAccepted() throws Exception {
-            mvc.perform(get("/api/notices").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+            mvc.perform(get("/api/test/items").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
                     .andExpect(status().isOk());
         }
 
@@ -82,7 +82,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         void tokenSignedWithAnotherKey_is401() throws Exception {
             User user = createUser(UserRole.ADMIN);
             Instant now = Instant.now();
-            mvc.perform(get("/api/notices")
+            mvc.perform(get("/api/test/items")
                             .header(AUTHORIZATION, token(randomKey(), user, "fde-template", now, now.plusSeconds(600))))
                     .andExpect(status().isUnauthorized());
         }
@@ -91,7 +91,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         void expiredToken_is401WithExpiredCode() throws Exception {
             User user = createUser(UserRole.USER);
             Instant past = Instant.now().minusSeconds(3600);
-            mvc.perform(get("/api/notices")
+            mvc.perform(get("/api/test/items")
                             .header(AUTHORIZATION, token(jwtSecretKey, user, "fde-template", past, past.plusSeconds(600))))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("A002"));
@@ -101,7 +101,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         void tokenFromAnotherIssuer_is401() throws Exception {
             User user = createUser(UserRole.USER);
             Instant now = Instant.now();
-            mvc.perform(get("/api/notices")
+            mvc.perform(get("/api/test/items")
                             .header(AUTHORIZATION, token(jwtSecretKey, user, "other-system", now, now.plusSeconds(600))))
                     .andExpect(status().isUnauthorized());
         }
@@ -112,7 +112,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
             String header = b64.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
             String payload = b64.encodeToString(("{\"sub\":\"admin\",\"iss\":\"fde-template\",\"roles\":[\"ADMIN\"],\"exp\":"
                     + Instant.now().plusSeconds(600).getEpochSecond() + "}").getBytes(StandardCharsets.UTF_8));
-            mvc.perform(get("/api/notices").header(AUTHORIZATION, "Bearer " + header + "." + payload + "."))
+            mvc.perform(get("/api/test/items").header(AUTHORIZATION, "Bearer " + header + "." + payload + "."))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -133,9 +133,11 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         }
 
         @Test
-        void userCannotDeleteNotice_methodSecurity() throws Exception {
-            mvc.perform(delete("/api/notices/{id}", 1).header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+        void userCannotCallAdminOnlyMethod_methodSecurity() throws Exception {
+            mvc.perform(delete("/api/test/items/{id}", 1).header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
                     .andExpect(status().isForbidden());
+            mvc.perform(delete("/api/test/items/{id}", 1).header(AUTHORIZATION, bearer(createUser(UserRole.ADMIN))))
+                    .andExpect(status().isOk());
         }
 
         @Test

@@ -44,7 +44,7 @@ class RequestLoggingFilterTest {
     @Test
     void jsonRequest_responseBodyIsCaptured() throws Exception {
         // 기준선: 이 설정에서 일반 JSON 요청은 캡처된다 (아래 테스트가 의미 있음을 보장)
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/notices");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/items");
         request.setContentType("application/json");
 
         assertThat(responseSeenByChain(request)).isInstanceOf(ContentCachingResponseWrapper.class);
@@ -52,7 +52,7 @@ class RequestLoggingFilterTest {
 
     @Test
     void eventStreamRequest_isNotBuffered() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/assistant/chat");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/stream");
         request.setContentType("application/json");
         request.addHeader("Accept", "text/event-stream, application/json");
 

@@ -24,8 +24,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  */
 class ApiResponseContractIntegrationTest extends ApiIntegrationTestBase {
 
-    private static final String NOTICE = "{\"title\":\"%s\",\"content\":\"내용\",\"category\":\"GENERAL\",\"pinned\":false}";
-
     private User user;
 
     @BeforeEach
@@ -39,15 +37,9 @@ class ApiResponseContractIntegrationTest extends ApiIntegrationTestBase {
         return JsonPath.read(result.getResponse().getContentAsString(), "$");
     }
 
-    private Long createNotice() throws Exception {
-        Map<String, Object> body = call(post("/api/notices").contentType(MediaType.APPLICATION_JSON)
-                .content(NOTICE.formatted("계약 테스트")), 201);
-        return ((Number) body.get("data")).longValue();
-    }
-
     @Test
     void successWithData() throws Exception {
-        Map<String, Object> body = call(get("/api/notices/{id}", createNotice()), 200);
+        Map<String, Object> body = call(get("/api/test/items/{id}", 1), 200);
 
         assertThat(body).containsOnlyKeys("success", "data", "traceId", "timestamp");
         assertThat(body.get("success")).isEqualTo(true);
@@ -58,16 +50,24 @@ class ApiResponseContractIntegrationTest extends ApiIntegrationTestBase {
 
     @Test
     void successWithoutData_omitsDataField() throws Exception {
-        Map<String, Object> body = call(put("/api/notices/{id}", createNotice()).contentType(MediaType.APPLICATION_JSON)
-                .content(NOTICE.formatted("수정")), 200);
+        Map<String, Object> body = call(put("/api/test/items/{id}", 1), 200);
 
         assertThat(body).containsOnlyKeys("success", "traceId", "timestamp");
         assertThat(body.get("success")).isEqualTo(true);
     }
 
     @Test
+    void create_is201WithData() throws Exception {
+        Map<String, Object> body = call(post("/api/test/items").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"a\"}"), 201);
+
+        assertThat(body).containsOnlyKeys("success", "data", "traceId", "timestamp");
+        assertThat(body.get("success")).isEqualTo(true);
+    }
+
+    @Test
     void pageResponseShape() throws Exception {
-        Map<String, Object> body = call(get("/api/notices").param("page", "0").param("size", "5"), 200);
+        Map<String, Object> body = call(get("/api/test/items").param("page", "0").param("size", "5"), 200);
 
         assertThat((Map<String, Object>) body.get("data"))
                 .containsOnlyKeys("content", "page", "size", "totalElements", "totalPages");
@@ -75,7 +75,7 @@ class ApiResponseContractIntegrationTest extends ApiIntegrationTestBase {
 
     @Test
     void businessError_hasErrorWithoutData() throws Exception {
-        Map<String, Object> body = call(get("/api/notices/{id}", Long.MAX_VALUE), 404);
+        Map<String, Object> body = call(get("/api/test/items/{id}", 404), 404);
 
         assertThat(body).containsOnlyKeys("success", "error", "traceId", "timestamp");
         assertThat(body.get("success")).isEqualTo(false);
@@ -85,12 +85,12 @@ class ApiResponseContractIntegrationTest extends ApiIntegrationTestBase {
 
     @Test
     void validationError_hasFieldErrors() throws Exception {
-        Map<String, Object> body = call(post("/api/notices").contentType(MediaType.APPLICATION_JSON)
-                .content(NOTICE.formatted("")), 400);
+        Map<String, Object> body = call(post("/api/test/items").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\"}"), 400);
 
         Map<String, Object> error = (Map<String, Object>) body.get("error");
         assertThat(error).containsOnlyKeys("code", "message", "fieldErrors");
-        assertThat(JsonPath.<String>read(error, "$.fieldErrors[0].field")).isEqualTo("title");
+        assertThat(JsonPath.<String>read(error, "$.fieldErrors[0].field")).isEqualTo("name");
         assertThat(JsonPath.<String>read(error, "$.fieldErrors[0].reason")).isNotBlank();
     }
 }

@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * API 통합 테스트 베이스 - 실제 Security 필터 체인 + 실제 DB 로 HTTP 요청을 검증한다.
  * <pre>
  * User user = createUser(UserRole.USER);
- * mvc.perform(get("/api/notices").header(AUTHORIZATION, bearer(user))).andExpect(status().isOk());
+ * mvc.perform(get("/api/test/items").header(AUTHORIZATION, bearer(user))).andExpect(status().isOk());
  * </pre>
  * 테스트 간 데이터가 공유되므로 사용자는 매번 고유한 loginId 로 만든다.
  *
