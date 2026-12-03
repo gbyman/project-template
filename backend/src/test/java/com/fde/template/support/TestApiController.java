@@ -1,6 +1,7 @@
 package com.fde.template.support;
 
 import static com.fde.template.common.api.ApiResponse.ok;
+import static com.fde.template.common.api.SseStream.stream;
 
 import java.util.List;
 
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * 테스트 전용 API (/api/test/**) - test 소스에만 있어 운영 빌드에 포함되지 않는다.
@@ -36,10 +39,19 @@ public class TestApiController {
     /** 이 id 로 조회하면 BusinessException(NOT_FOUND) */
     public static final long MISSING_ID = 404;
 
+    private final TestStreamScript script;
+
+    public TestApiController(TestStreamScript script) {
+        this.script = script;
+    }
+
     public record TestItem(long id, String name) {
     }
 
     public record TestItemRequest(@NotBlank @Size(max = 50) String name) {
+    }
+
+    public record TestStreamRequest(@NotBlank String prompt) {
     }
 
     @GetMapping("/items")
@@ -70,5 +82,11 @@ public class TestApiController {
     @DeleteMapping("/items/{id}")
     public ApiResponse<Void> delete(@PathVariable long id) {
         return ok();
+    }
+
+    /** 스트림 응답: 동작은 테스트가 TestStreamScript 로 정한다 */
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamScript(@Valid @RequestBody TestStreamRequest request) {
+        return stream(out -> script.run(request.prompt(), out::delta));
     }
 }
