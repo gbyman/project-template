@@ -47,7 +47,9 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:
       - backend-files:/app/data
-      - ./logs:/app/logs
+      # 로그 파일은 Docker 볼륨에 (호스트 ./logs 를 bind 하면 Linux 에서 root 소유 폴더가 생겨 non-root 컨테이너가 쓰지 못한다)
+      # 보기: docker compose --profile app logs backend  (같은 내용이 콘솔에도 출력됨)
+      - backend-logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -71,3 +73,4 @@ services:
 volumes:
   pgdata:
   backend-files:
+  backend-logs:
