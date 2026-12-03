@@ -8,6 +8,9 @@ help: ## 명령 목록
 init: ## 고객사 프로젝트로 초기화 (예: make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털", 미리보기: DRY_RUN=1)
 	./scripts/init-project.sh $(if $(DRY_RUN),--dry-run) "$(GROUP)" "$(PROJECT)" "$(TITLE)"
 
+remove-samples: ## 샘플(공지·AI 어시스턴트·예제) 삭제 - 첫 도메인을 만든 뒤 (미리보기: DRY_RUN=1)
+	./scripts/remove-samples.sh $(if $(DRY_RUN),--dry-run)
+
 secrets: ## JWT_SECRET / AES_KEY 생성
 	./scripts/gen-secrets.sh
 
@@ -72,4 +75,4 @@ fe-check: ## 프론트 타입체크 + 린트 + 테스트
 gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
 	cd frontend && npm run gen:api
 
-.PHONY: help init secrets db up smoke down prod-env-check prod-config prod-up prod-down be be-test be-test-unit fe fe-check gen-api
+.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down be be-test be-test-unit fe fe-check gen-api

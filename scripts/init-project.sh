@@ -219,7 +219,5 @@ fi
 echo "✔ 완료. 다음 단계:"
 echo "  1) git diff 로 변경 확인"
 echo "  2) cd backend && ./gradlew build -PexcludeIntegration"
-echo "  3) 샘플 삭제 시: backend/.../sample/notice · sample/assistant · batch/notice,"
-echo "     frontend/src/features/notice · features/assistant, 라우트(router.tsx)·메뉴(AppLayout.tsx),"
-echo "     notice 테이블은 db/migration 에 새 V 파일로 삭제"
+echo "  3) 첫 도메인을 만든 뒤 샘플 삭제: make remove-samples (미리보기 DRY_RUN=1)"
 echo "  4) docs/FDE-CHECKLIST.md 로 투입 첫 주 체크"
