@@ -289,7 +289,7 @@ fi
 # 권한으로 중간 실패를 만든다 (root 는 권한 검사를 건너뛰므로 제외)
 if [[ "$(id -u)" -ne 0 ]]; then
   new_sandbox
-  chmod a-w "$SANDBOX/$MAIN/com/fde/template/sample"
+  chmod a-w "$SANDBOX/$MAIN/com/fde/template/common"   # 샘플을 지운 뒤에도 있는 공통 폴더
   run_init com.acme portal
   chmod -R u+w "$SANDBOX/backend"
   if [[ $STATUS -eq 0 ]]; then
