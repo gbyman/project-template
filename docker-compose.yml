@@ -4,6 +4,8 @@
 #   전체 스택:    make up    (= docker compose --profile app up -d --build --wait, 모두 healthy 가 될 때까지 대기)
 #   동작 확인:    make smoke (nginx 를 거쳐 화면 · 로그인 · 공지 목록 조회)
 #   접속:         http://localhost:3000  (FE, /api → BE 프록시)
+#   공개 포트:    기본 127.0.0.1 에만 (같은 네트워크의 다른 PC 에서 DB·백엔드에 접근하지 못하게). .env 의 BIND_ADDRESS 로 변경
+#   배포:         docker-compose.prod.yml (docs/DEPLOY.md)
 #   헬스체크:     backend/healthcheck.sh(/actuator/health/readiness), frontend /healthz - 각 Dockerfile 의 HEALTHCHECK
 # =========================================================
 name: fde-template
@@ -18,7 +20,7 @@ services:
       TZ: Asia/Seoul
       PGTZ: Asia/Seoul
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -42,9 +44,10 @@ services:
       JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
       LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-15m}
-      SWAGGER_ENABLED: "true"
+      # local 프로필은 항상 켜짐. SPRING_PROFILES_ACTIVE=prod 로 바꿔 시험할 때는 운영과 같은 기본값(off)
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
     volumes:
       - backend-files:/app/data
       # 로그 파일은 Docker 볼륨에 (호스트 ./logs 를 bind 하면 Linux 에서 root 소유 폴더가 생겨 non-root 컨테이너가 쓰지 못한다)
@@ -65,7 +68,7 @@ services:
       RATE_LIMIT_API: ${RATE_LIMIT_API:-30r/s}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-3000}:80"
     depends_on:
       backend:
         condition: service_healthy
