@@ -38,6 +38,8 @@ cd frontend && npm install && npm run dev
 
 전체 스택을 컨테이너로: `make up` → http://localhost:3000
 - `make up` 은 백엔드 준비(`/actuator/health/readiness`)와 프론트 응답까지 기다린 뒤 끝난다 (최대 5분, 실패 시 로그 보는 법 안내)
+- 로컬 compose 는 포트를 `127.0.0.1` 에만 연다 (다른 PC 에서 접속하려면 `.env` 의 `BIND_ADDRESS=0.0.0.0`)
+- 배포는 `docker-compose.prod.yml` + `.env.prod` → `make prod-up` ([docs/DEPLOY.md](docs/DEPLOY.md))
 - `make smoke` 로 nginx 를 거친 화면 · 로그인 · 공지 목록 조회를 확인한다 (CI 도 `make init` → `make up` → `make smoke` 실행)
 
 ## 디렉터리
@@ -96,5 +98,6 @@ cd frontend && npm install && npm run dev
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 구조, 요청 흐름, 인증 흐름
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 코딩/DB/API/로그 규칙 (JPA vs MyBatis 기준 포함)
+- [docs/DEPLOY.md](docs/DEPLOY.md) — 배포 (`docker-compose.prod.yml`, 필수 환경변수, 쿠키 Secure · Swagger · 포트 정책)
 - [docs/AIRGAP.md](docs/AIRGAP.md) — 폐쇄망 반입 가이드
 - [docs/FDE-CHECKLIST.md](docs/FDE-CHECKLIST.md) — 투입 첫 주 체크리스트

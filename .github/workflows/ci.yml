@@ -50,6 +50,15 @@ jobs:
         if: always()
         run: docker compose --profile app down -v
 
+  prod-compose:
+    # 배포용 docker-compose.prod.yml: 설정 검사(필수 변수 · 포트 · Swagger) + 내장 DB 로 실제 기동 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./scripts/test-compose-config.sh
+      - run: ./scripts/test-prod-compose.sh
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

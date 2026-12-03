@@ -18,6 +18,7 @@
 - [ ] 고객사 인증 연동 (SSO 면 `SecurityConfig.jwtDecoder` 교체, ARCHITECTURE.md 참고)
 - [ ] 첫 도메인: `sample/notice` 복사 → 고객 업무로 변경, 샘플 도메인 삭제 여부 결정
 - [ ] 로그 수집 경로 확인 (stdout JSON → 고객 수집기), traceId 로 검색 가능한지 확인
+- [ ] 배포 방식 결정: VM 이면 `docker-compose.prod.yml` + `.env.prod` (`docs/DEPLOY.md`), 접속이 HTTPS 인지 확인해 `JWT_COOKIE_SECURE` 결정
 - [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
 - [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
 - [ ] 네트워크 경로 확인: 사용자 → (LB/사내 프록시/ingress?) → frontend nginx. 앞단이 있으면 그 대역을 `TRUSTED_PROXIES` 에 지정
