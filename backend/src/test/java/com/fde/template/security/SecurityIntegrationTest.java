@@ -127,7 +127,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
 
         @Test
         void userCannotCallAdminApi() throws Exception {
-            mvc.perform(post("/api/admin/batch/notice-archive").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
+            mvc.perform(post("/api/admin/batch/test-echo").header(AUTHORIZATION, bearer(createUser(UserRole.USER))))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.error.code").value("A100"));
         }

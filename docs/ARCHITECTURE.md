@@ -60,7 +60,7 @@ GlobalExceptionHandler 모든 예외 → ApiResponse.fail(code, message, fieldEr
         └─ BatchJobRunner.run(job, params)                ← JobOperator.start
              └─ Step: chunk(100)
                   Reader(JdbcCursor) → Processor(virtual thread 병렬) → Writer(JDBC batch)
-관리자 API: POST /api/admin/batch/notice-archive[/async]
+관리자 API: POST /api/admin/batch/{name}[/async]     ← ManualBatchJob 빈으로 등록한 Job 만 (없는 이름 404)
 이력: BATCH_JOB_EXECUTION / BATCH_STEP_EXECUTION 테이블
 ```
 
