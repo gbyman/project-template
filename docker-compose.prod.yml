@@ -1,8 +1,8 @@
 # =========================================================
 # 배포용 (VM 등 docker compose 로 운영) - docs/DEPLOY.md
 #   준비:   cp .env.prod.example .env.prod  → 값 채우기 (./scripts/gen-secrets.sh)
-#   기동:   make prod-up        (같은 VM 에 DB 도 띄우려면 make prod-up PROD_PROFILES="--profile db")
 #   확인:   make prod-config    (빠진 필수값이 있으면 여기서 실패)
+#   기동:   make prod-up        (같은 VM 에 DB 도 띄우려면 .env.prod 에 COMPOSE_PROFILES=db)
 #   중지:   make prod-down
 # 로컬 개발용 docker-compose.yml 과 독립된 파일 (샘플 키·기본 비밀번호·DB/백엔드 공개 포트 없음)
 # 필수 변수가 비어 있으면 컨테이너를 만들기 전에 compose 가 실패한다 (${VAR:?...})
@@ -16,7 +16,7 @@ x-logging: &logging
     max-file: "5"
 
 services:
-  # 같은 VM 에 DB 를 둘 때만 (--profile db). 운영 DB 가 따로 있으면 DB_URL 로 연결하고 이 서비스는 쓰지 않는다
+  # 같은 VM 에 DB 를 둘 때만 (.env.prod 의 COMPOSE_PROFILES=db). 운영 DB 가 따로 있으면 DB_URL 로 연결하고 이 서비스는 쓰지 않는다
   postgres:
     profiles: ["db"]
     image: postgres:17-alpine
@@ -40,7 +40,8 @@ services:
   backend:
     build:
       context: ./backend
-    image: ${BACKEND_IMAGE:-fde-template-backend:latest}
+    # 기본 이름은 로컬 개발 스택(fde-template-backend)과 다르게 - 로컬 빌드가 배포 이미지를 덮어쓰지 않도록
+    image: ${BACKEND_IMAGE:-fde-template-prod-backend:latest}
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: ${DB_URL:?.env.prod 에 DB_URL 을 지정하세요 (docs/DEPLOY.md)}
@@ -58,7 +59,7 @@ services:
       - backend-files:/app/data
       - backend-logs:/app/logs
     depends_on:
-      # --profile db 일 때만 내장 DB 를 기다린다 (외부 DB 면 무시)
+      # COMPOSE_PROFILES=db 일 때만 내장 DB 를 기다린다 (외부 DB 면 무시)
       postgres:
         condition: service_healthy
         required: false
@@ -69,7 +70,7 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: ${FRONTEND_IMAGE:-fde-template-frontend:latest}
+    image: ${FRONTEND_IMAGE:-fde-template-prod-frontend:latest}
     environment:
       BACKEND_URL: http://backend:8080
       APP_TITLE: ${APP_TITLE:-FDE Template}

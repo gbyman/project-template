@@ -136,6 +136,40 @@ else
   fail "prod config works without the db profile" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
 fi
 
+# 로컬 스택이 만드는 이미지(<로컬 프로젝트 이름>-backend/-frontend)를 배포가 기본으로 가져다 쓰면 안 된다
+local_config
+local_name="$(printf '%s\n' "$OUT" | sed -n 's/^name: //p' | head -1)"
+prod_config "$TMP/prod.env"
+reused=""
+for image in $(printf '%s\n' "$OUT" | sed -n 's/^ *image: //p'); do
+  case "${image%%:*}" in
+    "$local_name-backend" | "$local_name-frontend") reused="$reused $image" ;;
+  esac
+done
+if [[ -n "$local_name" && -z "$reused" ]]; then
+  pass "prod images do not reuse the local stack's image names"
+else
+  fail "prod images do not reuse the local stack's image names" "local project: '$local_name', reused:$reused"
+fi
+
+# 내장 DB 선택은 .env.prod 의 COMPOSE_PROFILES 로 (모든 make prod-* 명령에 같은 선택이 적용되도록)
+{ valid_prod_env; echo "COMPOSE_PROFILES=db"; } > "$TMP/prod-db.env"
+prod_config "$TMP/prod-db.env"
+if [[ $STATUS -eq 0 && "$(count '^  postgres:$')" -eq 1 ]]; then
+  pass "COMPOSE_PROFILES=db in the env file enables the bundled DB"
+else
+  fail "COMPOSE_PROFILES=db in the env file enables the bundled DB" "exit $STATUS, postgres services: $(count '^  postgres:$')"
+fi
+
+# make prod-config 는 설정을 검사만 하고 비밀값을 화면(또는 CI 로그)에 찍지 않는다
+OUT="$(env -i PATH="$PATH" HOME="$HOME" make -s prod-config PROD_ENV="$TMP/prod.env" 2>&1)"
+STATUS=$?
+if [[ $STATUS -eq 0 && "$OUT" != *"test-jwt-secret"* && "$OUT" != *"test-aes-key"* && "$OUT" != *"test-password"* ]]; then
+  pass "make prod-config does not print secrets"
+else
+  fail "make prod-config does not print secrets" "exit $STATUS. $(printf '%s' "$OUT" | grep -E 'JWT_SECRET|AES_KEY|PASSWORD' | head -3)"
+fi
+
 echo
 echo "passed: $PASSED, failed: $FAILED"
 [[ $FAILED -eq 0 ]]

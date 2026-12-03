@@ -25,21 +25,23 @@ up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backe
 		echo "  동작 확인: make smoke"
 
 # ---- 배포 (docker-compose.prod.yml, docs/DEPLOY.md) ----
+# 내장 DB 사용 여부 등 모든 선택은 .env.prod 에 (COMPOSE_PROFILES=db) → prod-up/down/logs 가 같은 서비스를 다룬다
+# 사내 registry 이미지로 갱신할 때는 재빌드하지 않도록 PROD_BUILD= (pull 후 make prod-up PROD_BUILD=)
 PROD_ENV ?= .env.prod
-PROD_PROFILES ?=
-PROD_COMPOSE = docker compose -f docker-compose.prod.yml --env-file $(PROD_ENV) $(PROD_PROFILES)
+PROD_BUILD ?= --build
+PROD_COMPOSE = docker compose -f docker-compose.prod.yml --env-file "$(PROD_ENV)"
 
 prod-env-check:
 	@test -f "$(PROD_ENV)" || { echo "✖ $(PROD_ENV) 가 없습니다: cp .env.prod.example $(PROD_ENV) 후 값을 채우세요 (docs/DEPLOY.md)" >&2; exit 1; }
 
-prod-config: prod-env-check ## 배포 설정 확인 (빠진 필수값이 있으면 실패). 내장 DB: PROD_PROFILES="--profile db"
-	$(PROD_COMPOSE) config
+prod-config: prod-env-check ## 배포 설정 검사 (빠진 필수값이 있으면 실패, 비밀값은 출력하지 않음)
+	@$(PROD_COMPOSE) config --quiet && echo "✔ 배포 설정 OK ($(PROD_ENV))"
 
-prod-up: prod-env-check ## 배포 스택 기동, 모두 준비될 때까지 대기 (최대 5분). 내장 DB: PROD_PROFILES="--profile db"
-	@$(PROD_COMPOSE) up -d --build --wait --wait-timeout 300 || { \
+prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까지 대기 (최대 5분). registry 이미지면 PROD_BUILD=
+	@$(PROD_COMPOSE) up -d $(PROD_BUILD) --wait --wait-timeout 300 || { \
 		echo "✖ 기동 실패 또는 시간 초과. 컨테이너 상태:" >&2; \
 		$(PROD_COMPOSE) ps -a >&2; \
-		echo "로그 확인: docker compose -f docker-compose.prod.yml logs backend" >&2; \
+		echo '로그 확인: $(PROD_COMPOSE) logs backend' >&2; \
 		exit 1; }
 	@echo "✔ 배포 스택 준비 완료 ($$($(PROD_COMPOSE) port frontend 80 2>/dev/null | head -1))"
 
