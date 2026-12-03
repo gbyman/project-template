@@ -7,7 +7,7 @@
 #   폴더  : backend <base>/sample (main·test), resources/mapper/sample, frontend/src/features/sample
 #           (<base> = @SpringBootApplication 클래스가 있는 패키지 폴더, make init 후에도 찾는다)
 #   표시  : '>>> sample' 이 있는 줄부터 '<<< sample' 이 있는 줄까지 (yml '#', sql '--', md '<!-- -->')
-#           ts/tsx 에서 줄 끝이 '// sample' 인 줄
+#           ts/tsx 에서 줄 끝이 '// @sample' 인 줄
 #           대상은 git 이 관리하는 backend/src, frontend/src, CLAUDE.md, README.md, docs/ (docs/superpowers 제외)
 #   DB    : 새 마이그레이션 V{최대+1}__drop_sample_tables.sql (DROP TABLE IF EXISTS notice;)
 #           샘플 밖 코드·SQL 이 notice 테이블을 쓰면 만들지 않는다 (운영 데이터 보호)
@@ -83,7 +83,7 @@ while IFS= read -r -d '' file; do
   esac
   [[ -f "$file" ]] || continue
   in_sample_dir "$file" && continue
-  if grep -qE '>>> sample|<<< sample' "$file" || { [[ "$file" == *.ts || "$file" == *.tsx ]] && grep -qE '//[[:space:]]*sample[[:space:]]*$' "$file"; }; then
+  if grep -qE '>>> sample|<<< sample' "$file" || { [[ "$file" == *.ts || "$file" == *.tsx ]] && grep -qE '//[[:space:]]*@sample[[:space:]]*$' "$file"; }; then
     MARKER_FILES="$MARKER_FILES$file$NL"
   fi
 done < <(git ls-files -z -- backend/src frontend/src CLAUDE.md README.md docs ':!docs/superpowers')
@@ -112,7 +112,7 @@ MARKER_PERL='
         next;
       }
       next if $open;
-      if ($line_comment && $line =~ m{//\s*sample\s*$}) {
+      if ($line_comment && $line =~ m{//\s*\@sample\s*$}) {
         $blocks++;
         next;
       }
@@ -153,12 +153,13 @@ while IFS= read -r -d '' file; do
   in_sample_dir "$file" && continue
   case "$file" in
     "$MIGRATION_DIR"/V1__*) continue ;;
-    *.java) pattern='@Table\([[:space:]]*name[[:space:]]*=[[:space:]]*"notice"|class[[:space:]]+Notice([^[:alnum:]_]|$)'; flags='-E' ;;
-    *.sql | *.xml) pattern='notice'; flags='-iw' ;;
+    # 대소문자 무시 단어 'notice' (엔티티 매핑, 네이티브 SQL 문자열, 주석까지). 잘못 걸리면 DROP 을 건너뛸 뿐이다
+    *.java | *.sql | *.xml) ;;
     *) continue ;;
   esac
   [[ -f "$file" ]] || continue
-  if marker_perl strip "$file" | grep -q $flags "$pattern"; then
+  # grep -q 는 첫 일치에서 읽기를 멈춰 perl 이 SIGPIPE 로 끝나고, pipefail 이면 일치를 '없음' 으로 본다
+  if marker_perl strip "$file" | grep -iw notice >/dev/null; then
     NOTICE_USERS="$NOTICE_USERS  $file$NL"
   fi
 done < <(git ls-files -z -- backend/src/main)
@@ -166,8 +167,9 @@ done < <(git ls-files -z -- backend/src/main)
 MAX_V=0
 for f in "$MIGRATION_DIR"/V*__*.sql; do
   [[ -e "$f" ]] || continue
-  n="$(basename "$f" | sed -n 's/^V\([0-9][0-9]*\)__.*/\1/p')"
-  [[ -n "$n" && "$n" -gt "$MAX_V" ]] && MAX_V="$n"
+  # 주 버전: V4__, V010__, V2026_12_03__, V2026.1__ → 4, 10, 2026, 2026 (10진수로 비교)
+  n="$(basename "$f" | sed -n 's/^V\([0-9][0-9]*\)\([._][0-9][0-9]*\)*__.*/\1/p')"
+  [[ -n "$n" ]] && n=$((10#$n)) && [[ $n -gt $MAX_V ]] && MAX_V=$n
 done
 DROP_FILE="$MIGRATION_DIR/V$((MAX_V + 1))__drop_sample_tables.sql"
 
@@ -226,7 +228,7 @@ LEFT="$(
   grep -rnE '\.sample\.|features/sample|mapper/sample' backend/src frontend/src 2>/dev/null
   grep -rnE '>>> sample|<<< sample' --include='*.yml' --include='*.yaml' --include='*.sql' --include='*.ts' \
     --include='*.tsx' --include='*.properties' --include='*.xml' backend/src frontend/src 2>/dev/null
-  grep -rnE '//[[:space:]]*sample[[:space:]]*$' --include='*.ts' --include='*.tsx' frontend/src 2>/dev/null
+  grep -rnE '//[[:space:]]*@sample[[:space:]]*$' --include='*.ts' --include='*.tsx' frontend/src 2>/dev/null
   find CLAUDE.md README.md docs -name '*.md' -not -path 'docs/superpowers/*' -print0 2>/dev/null |
     xargs -0 grep -nE 'sample/notice|sample/assistant|features/sample|remove-samples|>>> sample|<<< sample' 2>/dev/null
 )"

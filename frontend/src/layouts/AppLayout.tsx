@@ -7,13 +7,13 @@ import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
 import { logout } from '@/features/auth/api'
 import { useAuthStore } from '@/features/auth/authStore'
-import { sampleMenus } from '@/features/sample' // sample
+import { sampleMenus } from '@/features/sample' // @sample
 import type { MenuItem } from './menu'
 
 /** 메뉴 정의 - 권한별 메뉴가 필요하면 MenuItem 에 roles 필드를 추가해 필터링 */
 const MENUS: MenuItem[] = [
   { to: '/', label: '홈', icon: House, end: true },
-  ...sampleMenus, // sample
+  ...sampleMenus, // @sample
 ]
 
 export function AppLayout() {

@@ -101,7 +101,7 @@ sample_dirs_left() {
 
 # 표시 대상 파일에 남은 표시 (없으면 빈 문자열)
 markers_left() {
-  (cd "$SANDBOX" && git grep -nE '>>> sample|<<< sample|// sample[[:space:]]*$' -- \
+  (cd "$SANDBOX" && git grep -nE '>>> sample|<<< sample|// @sample[[:space:]]*$' -- \
     backend/src frontend/src CLAUDE.md README.md docs ':!docs/superpowers' ':!*.java' 2>/dev/null)
 }
 
@@ -189,6 +189,7 @@ perl -pi -e 's#^(\s*)\{ index: true, element: page\(<HomePage />\) \},\n#$&$1\{ 
 perl -pi -e 's#^(\s*)\{ to: \x27/\x27, label: \x27홈\x27, icon: House, end: true \},\n#$&$1\{ to: \x27/board\x27, label: \x27게시판\x27, icon: House \},\n#' "$SANDBOX/$LAYOUT"
 printf '\nboard:\n  page-size: 30\n' >> "$SANDBOX/$APP_YML"
 echo 'export const SAMPLE_RATE = 1 // sample data' >> "$SANDBOX/frontend/src/shared/lib/utils.ts"
+echo 'export const SAMPLE_SIZE = 10 // sample' >> "$SANDBOX/frontend/src/shared/lib/utils.ts"
 echo 'CREATE TABLE board (id BIGINT PRIMARY KEY);' > "$SANDBOX/$MIGRATION/V5__board.sql"
 commit_sandbox "user changes"
 run_remove
@@ -197,6 +198,7 @@ grep -q "path: 'board'" "$SANDBOX/$ROUTER" || problems="$problems router-user-li
 grep -q "label: '게시판'" "$SANDBOX/$LAYOUT" || problems="$problems layout-user-line"
 grep -q "page-size: 30" "$SANDBOX/$APP_YML" || problems="$problems yml-user-key"
 grep -q "SAMPLE_RATE = 1 // sample data" "$SANDBOX/frontend/src/shared/lib/utils.ts" || problems="$problems user-comment"
+grep -q "SAMPLE_SIZE = 10 // sample" "$SANDBOX/frontend/src/shared/lib/utils.ts" || problems="$problems user-plain-sample-comment"
 [[ "$(drop_files)" == "V6__drop_sample_tables.sql" ]] || problems="$problems drop-file='$(drop_files)'"
 (cd "$SANDBOX" && git diff --quiet -- docs/superpowers) || problems="$problems docs/superpowers-changed"
 [[ -z "$(sample_dirs_left)$(markers_left)" ]] || problems="$problems samples-left"
@@ -225,6 +227,50 @@ elif [[ -n "$(sample_dirs_left)" ]]; then
   fail "skips drop migration when user code maps the notice table" "sample folders left: $(sample_dirs_left)"
 else
   pass "skips drop migration when user code maps the notice table"
+fi
+
+# 큰 사용자 SQL 파일이 notice 를 쓰면 (첫 줄에서 일치 → 읽기를 일찍 멈춰도) DROP 하지 않는다
+new_sandbox
+{
+  echo 'ALTER TABLE notice ADD COLUMN board_id BIGINT;'
+  i=0
+  while [[ $i -lt 3000 ]]; do
+    echo "INSERT INTO board (id) VALUES ($i); -- padding padding padding padding padding"
+    i=$((i + 1))
+  done
+} > "$SANDBOX/$MIGRATION/V4__board_data.sql"
+commit_sandbox "large user migration on notice"
+run_remove
+if [[ $STATUS -ne 0 || -n "$(drop_files)" || "$OUT" != *"V4__board_data.sql"* ]]; then
+  fail "skips drop migration when a large user SQL file uses notice" "exit $STATUS, drop: '$(drop_files)'. output: $(printf '%s' "$OUT" | tail -5)"
+else
+  pass "skips drop migration when a large user SQL file uses notice"
+fi
+
+# 대문자 테이블 이름도 같은 테이블 (PostgreSQL 은 따옴표 없는 이름을 소문자로)
+new_sandbox
+BASE="$(base_dir)"
+mkdir -p "$SANDBOX/$BASE/board"
+printf 'package board;\n\n@Entity\n@Table(schema = "app", name = "NOTICE")\npublic class Board {\n}\n' > "$SANDBOX/$BASE/board/Board.java"
+commit_sandbox "user entity on NOTICE table"
+run_remove
+if [[ $STATUS -ne 0 || -n "$(drop_files)" ]]; then
+  fail "skips drop migration for an uppercase NOTICE table mapping" "exit $STATUS, drop: '$(drop_files)'"
+else
+  pass "skips drop migration for an uppercase NOTICE table mapping"
+fi
+
+# 점·밑줄 버전, 0 으로 시작하는 버전 뒤에 번호를 매긴다 (가장 큰 주 버전 + 1)
+new_sandbox
+echo 'SELECT 1;' > "$SANDBOX/$MIGRATION/V08__padded.sql"
+echo 'SELECT 1;' > "$SANDBOX/$MIGRATION/V2026_12_03__dated.sql"
+echo 'SELECT 1;' > "$SANDBOX/$MIGRATION/V2026.1__dotted.sql"
+commit_sandbox "user migrations with dotted and padded versions"
+run_remove
+if [[ $STATUS -ne 0 || "$(drop_files)" != "V2027__drop_sample_tables.sql" ]]; then
+  fail "numbers the drop migration after dotted and padded versions" "exit $STATUS, drop: '$(drop_files)'. output: $(printf '%s' "$OUT" | tail -3)"
+else
+  pass "numbers the drop migration after dotted and padded versions"
 fi
 
 # 첫 도메인이 아직 샘플을 import 하면 완료라고 하지 않는다

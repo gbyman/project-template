@@ -2,7 +2,7 @@ import { lazy } from 'react'
 import { createBrowserRouter } from 'react-router'
 import { AppLayout } from '@/layouts/AppLayout'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
-import { sampleRoutes } from '@/features/sample' // sample
+import { sampleRoutes } from '@/features/sample' // @sample
 import { page } from './page'
 
 // 페이지 단위 code splitting
@@ -19,7 +19,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: page(<HomePage />) },
-          ...sampleRoutes, // sample
+          ...sampleRoutes, // @sample
           // ADMIN 전용 라우트 예시:
           // { element: <ProtectedRoute requireAdmin />, children: [{ path: 'admin/users', element: page(<UserAdminPage />) }] },
           { path: '*', element: page(<NotFoundPage />) },

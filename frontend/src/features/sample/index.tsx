@@ -6,7 +6,7 @@ import type { MenuItem } from '@/layouts/menu'
 
 /**
  * 샘플 화면 (공지·AI 어시스턴트·대용량 그리드·샘플 대시보드).
- * router.tsx / AppLayout.tsx 는 `// sample` 표시 줄로만 가져온다 → make remove-samples 가 이 폴더와 그 줄을 지운다.
+ * router.tsx / AppLayout.tsx 는 `// @sample` 표시 줄로만 가져온다 → make remove-samples 가 이 폴더와 그 줄을 지운다.
  */
 const DashboardPage = lazy(() => import('./dashboard/DashboardPage'))
 const NoticeListPage = lazy(() => import('./notice/NoticeListPage'))
