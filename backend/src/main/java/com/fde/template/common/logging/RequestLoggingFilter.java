@@ -23,7 +23,7 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 /**
  * 요청/응답 access 로그.
  * <pre>
- * [REQ] POST /api/notices?page=0 | 201 | 35ms
+ * [REQ] POST /api/orders?page=0 | 201 | 35ms
  * [REQ-BODY] {"title":"...","password":"****"}     (app.request-log.include-body=true 일 때, DEBUG)
  * </pre>
  * - body 는 JSON 만, 최대 maxBodyLength 까지, 마스킹 후 기록

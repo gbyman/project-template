@@ -1,6 +1,5 @@
-package com.fde.template.batch.notice;
+package com.fde.template.sample.notice.batch;
 
-import com.fde.template.batch.AppBatchProperties;
 import com.fde.template.batch.BatchJobRunner;
 import com.fde.template.common.logging.MdcUtils;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -19,14 +18,14 @@ public class NoticeArchiveScheduler {
 
     private final BatchJobRunner runner;
     private final Job noticeArchiveJob;
-    private final AppBatchProperties.NoticeArchive props;
+    private final NoticeArchiveProperties props;
 
     public NoticeArchiveScheduler(BatchJobRunner runner,
                                   @Qualifier("noticeArchiveJob") Job noticeArchiveJob,
-                                  AppBatchProperties batchProperties) {
+                                  NoticeArchiveProperties props) {
         this.runner = runner;
         this.noticeArchiveJob = noticeArchiveJob;
-        this.props = batchProperties.noticeArchive();
+        this.props = props;
     }
 
     @Scheduled(cron = "${app.batch.notice-archive.cron}", zone = "Asia/Seoul")

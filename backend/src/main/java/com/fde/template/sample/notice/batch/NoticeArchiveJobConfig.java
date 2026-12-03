@@ -1,10 +1,9 @@
-package com.fde.template.batch.notice;
+package com.fde.template.sample.notice.batch;
 
 import java.time.LocalDateTime;
 
 import javax.sql.DataSource;
 
-import com.fde.template.batch.AppBatchProperties;
 import com.fde.template.common.logging.MdcTaskDecorator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -63,8 +62,7 @@ public class NoticeArchiveJobConfig {
                                   PlatformTransactionManager transactionManager,
                                   JdbcCursorItemReader<NoticeArchiveItem> noticeArchiveReader,
                                   JdbcBatchItemWriter<NoticeArchiveItem> noticeArchiveWriter,
-                                  AppBatchProperties batchProperties) {
-        AppBatchProperties.NoticeArchive props = batchProperties.noticeArchive();
+                                  NoticeArchiveProperties props) {
         return new StepBuilder(STEP_NAME, jobRepository)
                 .<NoticeArchiveItem, NoticeArchiveItem>chunk(props.chunkSize())
                 .reader(noticeArchiveReader)

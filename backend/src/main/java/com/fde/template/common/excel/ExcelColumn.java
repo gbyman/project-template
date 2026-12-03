@@ -6,9 +6,9 @@ import java.util.function.Function;
  * 엑셀 컬럼 정의.
  * <pre>
  * List.of(
- *   ExcelColumn.of("번호", NoticeRow::id, 10),
- *   ExcelColumn.of("제목", NoticeRow::title, 50),
- *   ExcelColumn.of("작성일", NoticeRow::createdAt, 20))
+ *   ExcelColumn.of("번호", OrderRow::id, 10),
+ *   ExcelColumn.of("제목", OrderRow::title, 50),
+ *   ExcelColumn.of("작성일", OrderRow::createdAt, 20))
  * </pre>
  * @param width 컬럼 너비(글자 수 기준)
  */

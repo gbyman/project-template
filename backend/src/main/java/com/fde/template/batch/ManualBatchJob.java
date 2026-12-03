@@ -11,7 +11,7 @@ import org.springframework.batch.core.job.parameters.JobParameters;
  */
 public interface ManualBatchJob {
 
-    /** URL 경로 이름 (예: "notice-archive"). 빈 사이에 중복되면 기동 실패 */
+    /** URL 경로 이름 (예: "order-sync"). 빈 사이에 중복되면 기동 실패 */
     String name();
 
     Job job();

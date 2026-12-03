@@ -1,4 +1,4 @@
-package com.fde.template.batch.notice;
+package com.fde.template.sample.notice.batch;
 
 import java.util.Map;
 

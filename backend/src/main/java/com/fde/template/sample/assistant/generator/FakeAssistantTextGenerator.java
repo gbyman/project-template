@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import com.fde.template.common.api.StreamCancelledException;
-import com.fde.template.config.properties.AppProperties;
+import com.fde.template.sample.assistant.AssistantProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -20,8 +20,8 @@ public class FakeAssistantTextGenerator implements AssistantTextGenerator {
     private final Duration delay;
 
     @Autowired
-    public FakeAssistantTextGenerator(AppProperties properties) {
-        this(properties.assistant().fakeDelay());
+    public FakeAssistantTextGenerator(AssistantProperties properties) {
+        this(properties.fakeDelay());
     }
 
     FakeAssistantTextGenerator(Duration delay) {

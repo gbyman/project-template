@@ -26,4 +26,6 @@ logging:
   level:
     com.fde.template: DEBUG
     org.hibernate.SQL: DEBUG
+    # >>> sample
     com.fde.template.sample.notice.mapper: DEBUG   # MyBatis SQL 로그
+    # <<< sample

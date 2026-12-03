@@ -19,8 +19,7 @@ public record AppProperties(
         RequestLog requestLog,
         File file,
         @DefaultValue Login login,
-        @DefaultValue Stream stream,
-        @DefaultValue Assistant assistant) {
+        @DefaultValue Stream stream) {
 
     public record Jwt(
             /* Base64 인코딩된 256bit 이상 HMAC 키 */
@@ -61,10 +60,6 @@ public record AppProperties(
     public record Stream(
             @DefaultValue("5m") Duration timeout,
             @DefaultValue("15s") Duration heartbeat) {
-    }
-
-    /** [샘플] AI 어시스턴트: 가짜 생성기가 단어 사이에 쉬는 시간 */
-    public record Assistant(@DefaultValue("50ms") Duration fakeDelay) {
     }
 
     public record File(

@@ -11,6 +11,7 @@ VALUES ('admin', '{bcrypt}$2b$10$WXPBoKIGAxke5tPiMhIJGu1lSceXk5AlGakjidQFOmysS.H
        ('user',  '{bcrypt}$2b$10$cA4le39NlusCmdS6MWJF9OzBIF242Pol4gcwovLnx/x/jYcT4TkGK', '홍길동', 'user@example.com',  'USER')
 ON CONFLICT (login_id) DO NOTHING;
 
+-- >>> sample  (make remove-samples 가 이 블록을 지운다)
 -- 공지 120건: 최근 1년 100건 + 2년 전 20건(보관 배치 대상)
 INSERT INTO notice (title, content, category, pinned, view_count, created_at, created_by, updated_at, updated_by)
 SELECT '샘플 공지사항 #' || g,
@@ -37,3 +38,4 @@ SELECT '오래된 공지 #' || g,
        'system'
   FROM generate_series(1, 20) AS g
  WHERE (SELECT count(*) FROM notice) = 100;
+-- <<< sample

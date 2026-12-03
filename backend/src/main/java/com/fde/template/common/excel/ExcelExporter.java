@@ -27,8 +27,8 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
  * 데이터는 Iterable 로 받으므로 MyBatis {@code Cursor} 를 그대로 넘기면 DB → 엑셀까지 스트리밍된다.
  *
  * <pre>
- * try (Cursor&lt;NoticeRow&gt; cursor = mapper.streamForExcel(cond)) {
- *     ExcelExporter.write(out, "공지사항", columns, cursor);
+ * try (Cursor&lt;OrderRow&gt; cursor = mapper.streamForExcel(cond)) {
+ *     ExcelExporter.write(out, "주문", columns, cursor);
  * }
  * </pre>
  * 화면 그리드의 "엑셀 다운로드"는 프론트가 아니라 이 서버 방식으로 처리한다 (조회조건 기준 전체 데이터).

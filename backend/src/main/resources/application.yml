@@ -101,8 +101,10 @@ app:
   stream:
     timeout: ${STREAM_TIMEOUT:5m}
     heartbeat: ${STREAM_HEARTBEAT:15s}
+  # >>> sample  (make remove-samples 가 이 블록을 지운다)
   assistant:
     fake-delay: ${ASSISTANT_FAKE_DELAY:50ms}
+  # <<< sample
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:fde-template}
@@ -122,10 +124,12 @@ app:
   file:
     base-path: ${FILE_BASE_PATH:./data/files}
   batch:
+    # >>> sample
     notice-archive:
       cron: ${BATCH_NOTICE_ARCHIVE_CRON:0 0 3 * * *}   # 매일 03:00 KST
       retention-days: 365
       chunk-size: 100
       concurrency: 4
+    # <<< sample
     refresh-token-cleanup:
       cron: ${BATCH_TOKEN_CLEANUP_CRON:0 30 4 * * *}
