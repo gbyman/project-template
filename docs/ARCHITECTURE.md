@@ -75,7 +75,7 @@ src/
 │   ├── components/ DataTable, VirtualTable, ErrorBoundary, FormField, PageHeader
 │   ├── lib/        utils(cn), date(dayjs), download
 │   └── config/     env (window.__ENV__ 런타임 값)
-├── features/       도메인별 (auth, notice, dashboard ...)
+├── features/       도메인별 (auth, home, 업무 도메인 ...)
 └── layouts/        AppLayout(사이드바 + 헤더)
 ```
 

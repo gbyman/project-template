@@ -16,15 +16,14 @@
 
 ## Week 1
 - [ ] 고객사 인증 연동 (SSO 면 `SecurityConfig.jwtDecoder` 교체, ARCHITECTURE.md 참고)
-- [ ] 첫 도메인: `sample/notice` 복사 → 고객 업무로 변경, 샘플 도메인 삭제 여부 결정
+<!-- >>> sample -->
+- [ ] 첫 도메인: 샘플 `sample/notice`(backend) · `features/sample/notice`(frontend) 복사 → 고객 업무로 변경 → 빌드·테스트 통과
+- [ ] 샘플 삭제: `make remove-samples DRY_RUN=1` 로 확인 → `make remove-samples` → `git diff` 확인, 백엔드·프론트 검사 후 커밋
+      (local DB 의 notice 테이블은 다음 기동 때 새 V 파일로 삭제. 첫 도메인이 notice 테이블을 쓰면 V 파일을 만들지 않는다)
+<!-- <<< sample -->
 - [ ] 로그 수집 경로 확인 (stdout JSON → 고객 수집기), traceId 로 검색 가능한지 확인
 - [ ] 배포 방식 결정: VM 이면 `docker-compose.prod.yml` + `.env.prod` (`docs/DEPLOY.md`), 접속이 HTTPS 인지 확인해 `JWT_COOKIE_SECURE` 결정
 - [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
 - [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
 - [ ] 네트워크 경로 확인: 사용자 → (LB/사내 프록시/ingress?) → frontend nginx. 앞단이 있으면 그 대역을 `TRUSTED_PROXIES` 에 지정
       (안 하면 IP 요청 제한이 전 직원을 한 IP 로 묶음). nginx 를 안 거치면 앞단에서 동일한 요청 제한 설정
-
-## 샘플 도메인 삭제 시 함께 지울 것
-- backend: `sample/`, `batch/notice/`, `BatchAdminController` 의 notice 엔드포인트, `mapper/notice/`
-- DB: 새 migration 으로 `DROP TABLE notice` (기존 V1 수정 금지), `db/seed/R__seed_local_data.sql` 의 notice insert
-- frontend: `features/notice/`, `features/dashboard/` 의 stats 사용부, `router.tsx`/`AppLayout.tsx` 메뉴

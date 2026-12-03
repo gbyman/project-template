@@ -28,7 +28,7 @@ make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"             # 커밋
 make db                     # postgres:17 (localhost:5432, fde/fde)
 
 # 2) Backend  → http://localhost:8080/swagger-ui.html
-make be                     # local profile: 샘플 계정/데이터 자동 seed
+make be                     # local profile: 로컬 계정/데이터 자동 seed
 
 # 3) Frontend → http://localhost:5173
 cd frontend && npm install && npm run dev
@@ -40,7 +40,7 @@ cd frontend && npm install && npm run dev
 - `make up` 은 백엔드 준비(`/actuator/health/readiness`)와 프론트 응답까지 기다린 뒤 끝난다 (최대 5분, 실패 시 로그 보는 법 안내)
 - 로컬 compose 는 포트를 `127.0.0.1` 에만 연다 (다른 PC 에서 접속하려면 `.env` 의 `BIND_ADDRESS=0.0.0.0`)
 - 배포는 `docker-compose.prod.yml` + `.env.prod` → `make prod-up` ([docs/DEPLOY.md](docs/DEPLOY.md))
-- `make smoke` 로 nginx 를 거친 화면 · 로그인 · 공지 목록 조회를 확인한다 (CI 도 `make init` → `make up` → `make smoke` 실행)
+- `make smoke` 로 nginx 를 거친 화면 · 로그인 · 로그인 사용자 조회(DB)를 확인한다 (CI 도 `make init` → `make up` → `make smoke` 실행)
 
 ## 디렉터리
 
@@ -51,13 +51,12 @@ cd frontend && npm install && npm run dev
 │       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI
 │       ├── security/        JWT, 401/403 처리, SecurityUtils
 │       ├── auth/ user/      로그인 · 토큰 재발급 · 사용자
-│       ├── batch/           Spring Batch 공통 실행기 + 샘플 Job
-│       └── sample/notice/   ★ 샘플 도메인 (새 도메인은 이 구조를 복사)
+│       └── batch/           Spring Batch 공통 실행기 (ManualBatchJob = 관리자 수동 실행)
 ├── frontend/                React + Vite
 │   └── src
 │       ├── app/             App, router, queryClient
 │       ├── shared/          api client, ui(shadcn 방식), DataTable, lib, hooks
-│       ├── features/        auth / notice(샘플) / dashboard / examples
+│       ├── features/        auth / home / 업무 도메인별 폴더
 │       └── layouts/
 ├── docs/                    아키텍처 · 컨벤션 · 폐쇄망 · FDE 체크리스트
 ├── scripts/                 init-project.sh, gen-secrets.sh
@@ -65,6 +64,13 @@ cd frontend && npm install && npm run dev
 ├── Makefile
 └── CLAUDE.md                AI 코딩 도구용 프로젝트 규칙
 ```
+
+<!-- >>> sample -->
+**샘플** (첫 도메인을 만들 때 복사할 구조):
+- backend `.../sample/notice` (공지: JPA + MyBatis + 엑셀 + 배치 `sample/notice/batch`), `.../sample/assistant` (SSE 스트림)
+- frontend `src/features/sample/` (공지 · AI 어시스턴트 · 대용량 그리드 · 샘플 대시보드)
+- 첫 도메인을 만든 뒤 `make remove-samples` (미리보기 `DRY_RUN=1`) 로 한 번에 지운다
+<!-- <<< sample -->
 
 ## 포함된 공통 기능
 

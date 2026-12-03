@@ -7,11 +7,16 @@
 - Backend: Java 25, Spring Boot 4.2, Gradle(Kotlin DSL), JPA(Hibernate 7) + MyBatis, PostgreSQL, Flyway, Spring Batch 6
 - Frontend: React 19 + TypeScript, Vite, Tailwind v4, shadcn 방식 컴포넌트(Radix), TanStack Query/Table, react-hook-form + zod
 
-## 새 도메인 추가 절차 (반드시 샘플을 따른다)
-1. `backend/.../sample/notice` 구조를 복사: `domain/`(Entity, Repository, ErrorCode) · `mapper/` · `dto/` · `service/` · `web/`
+## 새 도메인 추가 절차 (기존 도메인 구조를 따른다)
+1. 백엔드는 기존 도메인 패키지 구조를 복사: `domain/`(Entity, Repository, ErrorCode) · `mapper/` · `dto/` · `service/` · `web/`
 2. 테이블은 `db/migration/V{n}__설명.sql` **새 파일**로 추가 (기존 V 파일 수정 금지)
-3. 프론트는 `frontend/src/features/notice` 구조 복사: `types.ts` · `api.ts`(query key factory) · `*Page.tsx` · `*Dialog.tsx`
+3. 프론트는 기존 feature 폴더 구조를 복사: `types.ts` · `api.ts`(query key factory) · `*Page.tsx` · `*Dialog.tsx`
 4. 라우트는 `src/app/router.tsx`, 메뉴는 `src/layouts/AppLayout.tsx` 의 `MENUS`
+
+<!-- >>> sample -->
+처음에는 샘플 `backend/.../sample/notice`, `frontend/src/features/sample/notice` 가 그 구조다.
+첫 도메인을 만든 뒤 `make remove-samples` 로 샘플을 지운다 (공통 코드는 샘플에 의존하지 않는다).
+<!-- <<< sample -->
 
 ## Backend 규칙
 - 응답은 항상 `ApiResponse<T>`. 목록은 `PageResponse<T>`. 엔티티를 응답으로 직접 반환 금지 → DTO(record)
@@ -24,14 +29,17 @@
 - 서비스 클래스는 `@Transactional(readOnly = true)` 기본, 쓰기 메서드만 `@Transactional`
 - 엔티티 변경은 setter 대신 의미 있는 메서드(`update()`, `archive()`)
 - 비동기는 `@Async` 또는 `ParallelUtils` (MDC 전파됨). `new Thread()` / `Executors` 직접 생성 금지
-- 정기 작업은 `@Scheduled` + `@SchedulerLock` 필수. 대량 처리는 Spring Batch Job + `BatchJobRunner`
+- 정기 작업은 `@Scheduled` + `@SchedulerLock` 필수. 대량 처리는 Spring Batch Job + `BatchJobRunner` (관리자 수동 실행이 필요하면 `ManualBatchJob` 빈)
 - 로그: `@Slf4j`, 파라미터는 `{}` placeholder. 개인정보는 로그에 남기지 않는다(마스킹은 최후 방어선)
 - 개인정보 컬럼은 `@Convert(converter = EncryptedStringConverter.class)`, 응답 노출 시 `MaskingSerializers`
 - 시간은 `LocalDateTime`(KST). 기간 검색은 `[from, toExclusive)`
 - 설정값은 `AppProperties`(`app.*`) 에 추가하고 환경변수로 주입. 코드에 하드코딩 금지
 - Spring Security 7.1+: `@AuthenticationPrincipal Jwt` 동작 안 함 → `SecurityUtils.currentUserId()`
-- 권한은 백엔드에서 강제(프론트 가드·버튼 숨김은 UX 용). 수정/삭제는 서비스에서 작성자 또는 ADMIN 확인(`NoticeService#update` 참고). 비공개 데이터는 404, 공개 데이터는 403. 권한 테스트는 `ApiIntegrationTestBase` 로
+- 권한은 백엔드에서 강제(프론트 가드·버튼 숨김은 UX 용). 수정/삭제는 서비스에서 작성자 또는 ADMIN 확인. 비공개 데이터는 404, 공개 데이터는 403. 권한 테스트는 `ApiIntegrationTestBase` 로
 - 첨부 다운로드 허용 규칙은 `AttachmentAccessPolicy` bean 으로 추가 (FileController 의 권한 검사 제거 금지)
+<!-- >>> sample -->
+- 권한 예: 샘플 `NoticeService#update`, `NoticeAccessIntegrationTest`
+<!-- <<< sample -->
 
 ## Frontend 규칙
 - API 호출은 `@/shared/api/client` 의 `api.get/post/...` 만 사용 (axios 직접 생성 금지)
@@ -44,7 +52,10 @@
 - 폼은 react-hook-form + zod. 검증 규칙은 백엔드 Bean Validation 과 맞춘다
 - 엑셀은 서버 다운로드(`downloadFile`). 프론트에서 엑셀 생성 금지
 - 타입: 가능하면 `npm run gen:api` 생성 타입(`schema.d.ts`) 사용. `any` 금지
-- 테스트: API 는 MSW(`@/test/server` 의 `ok`/`fail`)로 응답, axios mock 금지. 렌더는 `renderWithProviders`. 새 도메인은 `features/notice/*.test.tsx` 처럼 api 훅 + 폼 Dialog 테스트 추가
+- 테스트: API 는 MSW(`@/test/server` 의 `ok`/`fail`)로 응답, axios mock 금지. 렌더는 `renderWithProviders`. 새 도메인은 api 훅 + 폼 Dialog 테스트 추가
+<!-- >>> sample -->
+- 테스트 예: 샘플 `features/sample/notice/*.test.tsx`
+<!-- <<< sample -->
 
 ## 검증 명령
 - Backend: `cd backend && ./gradlew build` (Docker 없으면 `-PexcludeIntegration`)

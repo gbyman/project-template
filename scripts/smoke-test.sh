@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =========================================================
-# 실행 중인 전체 스택 확인 (make up 이후): nginx 를 거쳐 화면 · 로그인 · 공지 목록 조회
+# 실행 중인 전체 스택 확인 (make up 이후): nginx 를 거쳐 화면 · 로그인 · 로그인 사용자 조회(DB)
 #   ./scripts/smoke-test.sh [base_url]      (= make smoke)
 # base_url 기본값: docker compose 의 frontend 공개 포트 (.env 의 FRONTEND_PORT 반영), 못 찾으면 http://localhost:3000
 # 계정: SMOKE_LOGIN_ID / SMOKE_PASSWORD (기본 local 시드 admin / Admin1234!)
@@ -60,7 +60,12 @@ request POST /api/auth/login -H 'Content-Type: application/json' \
 TOKEN="$(printf '%s' "$BODY" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
 if [[ "$CODE" == 200 && -n "$TOKEN" ]]; then pass "로그인 ($LOGIN_ID)"; else fail "로그인 ($LOGIN_ID)"; fi
 
-request GET '/api/notices?page=0&size=5' -H "Authorization: Bearer $TOKEN"
-if [[ "$CODE" == 200 && "$BODY" == *'"success":true'* ]]; then pass "공지 목록 (GET /api/notices)"; else fail "공지 목록 (GET /api/notices)"; fi
+# 토큰 검증 + DB 사용자 조회 (샘플 도메인에 의존하지 않는다)
+request GET /api/auth/me -H "Authorization: Bearer $TOKEN"
+if [[ "$CODE" == 200 && "$BODY" == *"\"loginId\":\"$LOGIN_ID\""* ]]; then
+  pass "로그인 사용자 (GET /api/auth/me)"
+else
+  fail "로그인 사용자 (GET /api/auth/me)"
+fi
 
 echo "✔ smoke test 통과"

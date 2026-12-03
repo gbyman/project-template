@@ -48,7 +48,7 @@ prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까
 prod-down: prod-env-check ## 배포 스택 중지 (데이터 볼륨은 유지)
 	$(PROD_COMPOSE) down
 
-smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 공지 목록)
+smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 사용자 조회)
 	./scripts/smoke-test.sh
 
 down: ## 전체 중지

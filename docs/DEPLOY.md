@@ -81,7 +81,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 
 - **외부 DB (권장)**: 고객 DB 에 스키마/계정을 만든 뒤 `DB_URL` 등을 지정. Flyway 가 기동 시 스키마를 만든다
 - **내장 DB** (`.env.prod` 의 `COMPOSE_PROFILES=db`): PoC·소규모용. 데이터는 `pgdata` 볼륨. 포트는 공개하지 않는다
-- 운영에는 local 시드(샘플 계정·공지)가 들어가지 않는다
+- 운영에는 local 시드(로컬 계정·데이터)가 들어가지 않는다
 
 ## 백업 대상
 - `AES_KEY` (잃으면 암호화된 개인정보 복구 불가), `JWT_SECRET`
