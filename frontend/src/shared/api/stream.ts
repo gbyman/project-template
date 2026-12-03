@@ -7,7 +7,7 @@ import { ApiError, type ApiResponse } from './types'
 /**
  * 스트림 응답(SSE) 클라이언트 - 백엔드 `SseStream.stream(...)` 과 짝.
  *
- *   await streamSse('/api/assistant/chat', { prompt }, { onDelta: (text) => ..., signal })
+ *   await streamSse('/api/stream', { prompt }, { onDelta: (text) => ..., signal })
  *
  * 이벤트 계약: delta {text} … → done {traceId} | error {code, message, traceId}
  * - axios 는 브라우저에서 응답 본문을 스트림으로 읽을 수 없고, EventSource 는 Authorization 헤더·POST 를 못 쓴다 → fetch

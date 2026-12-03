@@ -186,19 +186,19 @@ describe('http 401 handling (token refresh)', () => {
 describe('http error normalization', () => {
   it('rejects with ApiError including field errors', async () => {
     server.use(
-      mock.post('/api/notices', () => fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'title', reason: '필수' }])),
+      mock.post('/api/items', () => fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'title', reason: '필수' }])),
     )
 
-    const error = await api.post('/api/notices', {}).catch((e: unknown) => e)
+    const error = await api.post('/api/items', {}).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 400, code: 'C001', traceId: 'err-trace' })
     expect((error as ApiError).fieldErrors).toEqual([{ field: 'title', reason: '필수' }])
   })
 
   it('parses JSON error body of blob responses (excel download)', async () => {
-    server.use(mock.get('/api/notices/excel', () => fail(403, 'A004', '권한이 없습니다.')))
+    server.use(mock.get('/api/items/excel', () => fail(403, 'A004', '권한이 없습니다.')))
 
-    const error = await http.get('/api/notices/excel', { responseType: 'blob' }).catch((e: unknown) => e)
+    const error = await http.get('/api/items/excel', { responseType: 'blob' }).catch((e: unknown) => e)
     expect(error).toMatchObject({ status: 403, code: 'A004', message: '권한이 없습니다.' })
   })
 

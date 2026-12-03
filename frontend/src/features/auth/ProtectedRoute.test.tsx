@@ -16,7 +16,7 @@ function renderRoutes(route: string) {
       <Route path="/login" element={<LoginProbe />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<p>home</p>} />
-        <Route path="/notices" element={<p>notices</p>} />
+        <Route path="/items" element={<p>items</p>} />
       </Route>
       <Route element={<ProtectedRoute requireAdmin />}>
         <Route path="/admin" element={<p>admin area</p>} />
@@ -28,21 +28,21 @@ function renderRoutes(route: string) {
 
 describe('ProtectedRoute', () => {
   it('shows a spinner while the session is being restored', () => {
-    renderRoutes('/notices')
+    renderRoutes('/items')
     expect(screen.getByRole('status', { name: 'loading' })).toBeInTheDocument()
-    expect(screen.queryByText('notices')).not.toBeInTheDocument()
+    expect(screen.queryByText('items')).not.toBeInTheDocument()
   })
 
   it('redirects anonymous users to login, remembering the original path', () => {
     useAuthStore.getState().clear()
-    renderRoutes('/notices?keyword=점검')
-    expect(screen.getByText('login page (from: /notices?keyword=점검)')).toBeInTheDocument()
+    renderRoutes('/items?keyword=점검')
+    expect(screen.getByText('login page (from: /items?keyword=점검)')).toBeInTheDocument()
   })
 
   it('renders the page for authenticated users', () => {
     useAuthStore.getState().setSession('tok', testUser)
-    renderRoutes('/notices')
-    expect(screen.getByText('notices')).toBeInTheDocument()
+    renderRoutes('/items')
+    expect(screen.getByText('items')).toBeInTheDocument()
   })
 
   it('sends non-admin users home from admin routes', () => {

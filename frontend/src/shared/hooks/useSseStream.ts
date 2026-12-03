@@ -9,7 +9,7 @@ export type StreamStatus = 'idle' | 'streaming' | 'done' | 'error' | 'stopped'
  * 스트림 응답(SSE)을 화면 상태로 관리한다.
  *
  *   const { text, status, error, start, stop } = useSseStream()
- *   start('/api/assistant/chat', { prompt })
+ *   start('/api/stream', { prompt })
  *
  * - start: 진행 중 스트림이 있으면 중지하고 새로 시작 (text 초기화)
  * - stop: 중지 → status 'stopped' (받은 text 는 유지)

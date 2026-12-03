@@ -7,7 +7,7 @@ import type { FieldErrorDetail } from '@/shared/api/types'
  * axios 를 mock 하지 않고 네트워크 단에서 가로채므로 인터셉터·에러 변환까지 실제 코드 그대로 검증된다.
  *
  * 사용법: 각 테스트에서 필요한 응답만 등록 (afterEach 에서 자동 초기화)
- *   server.use(http.get('/api/notices', () => ok(page)))
+ *   server.use(http.get('/api/items', () => ok(page)))
  */
 export const server = setupServer()
 

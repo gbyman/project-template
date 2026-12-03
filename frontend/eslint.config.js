@@ -25,8 +25,8 @@ export default tseslint.config(
   },
   {
     // shadcn 스타일 ui 컴포넌트는 variants 등을 함께 export 한다
-    // router 는 lazy 페이지 선언용 설정 파일
-    files: ['src/shared/ui/**/*.tsx', 'src/app/router.tsx'],
+    // router · feature 의 index.tsx(라우트·메뉴 묶음) 는 lazy 페이지 선언용 설정 파일
+    files: ['src/shared/ui/**/*.tsx', 'src/app/router.tsx', 'src/features/*/index.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
 )

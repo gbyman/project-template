@@ -3,12 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatNumber } from '@/shared/lib/utils'
-import { useAuthStore } from '@/features/auth/authStore'
-import { useNoticeStats } from '@/features/notice/api'
-import { CATEGORY_LABEL } from '@/features/notice/types'
+import { useNoticeStats } from '@/features/sample/notice/api'
+import { CATEGORY_LABEL } from '@/features/sample/notice/types'
 
 export default function DashboardPage() {
-  const user = useAuthStore((s) => s.user)
   const { data, isLoading } = useNoticeStats()
 
   const total = data?.reduce((sum, s) => sum + s.total, 0) ?? 0
@@ -23,7 +21,7 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <PageHeader title={`안녕하세요, ${user?.name ?? ''}님`} description="샘플 대시보드 - MyBatis 집계 쿼리(/api/notices/stats)" />
+      <PageHeader title="샘플 대시보드" description="MyBatis 집계 쿼리(/api/notices/stats)" />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {kpis.map((k) => (

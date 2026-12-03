@@ -2,7 +2,7 @@ import { HttpResponse } from 'msw'
 
 /**
  * SSE(스트림 응답) 테스트 헬퍼 - 백엔드 SseStream 과 같은 형식으로 MSW 응답을 만든다.
- *   server.use(http.post('/api/assistant/chat', () => sseResponse([sseEvent('delta', { text: '안녕' }), sseEvent('done', {})])))
+ *   server.use(http.post('/api/stream', () => sseResponse([sseEvent('delta', { text: '안녕' }), sseEvent('done', {})])))
  */
 const encoder = new TextEncoder()
 const SSE_HEADERS = { 'Content-Type': 'text/event-stream', 'X-Trace-Id': 'sse-trace' }

@@ -12,7 +12,7 @@ function renderLogin(state?: { from: string }) {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<p>home</p>} />
-      <Route path="/notices" element={<p>notices</p>} />
+      <Route path="/items" element={<p>items</p>} />
     </Routes>,
     // MemoryRouter 의 initialEntries 는 location 객체도 받는다
     { route: { pathname: '/login', state } as unknown as string },
@@ -45,13 +45,13 @@ describe('LoginPage', () => {
 
   it('logs in and returns to the page the user came from', async () => {
     server.use(http.post('/api/auth/login', () => ok({ accessToken: 'tok', expiresIn: 1800, user: testUser })))
-    const { user } = renderLogin({ from: '/notices' })
+    const { user } = renderLogin({ from: '/items' })
 
     await user.type(screen.getByLabelText('아이디'), 'user')
     await user.type(screen.getByLabelText('비밀번호'), 'User1234!')
     await user.click(screen.getByRole('button', { name: '로그인' }))
 
-    expect(await screen.findByText('notices')).toBeInTheDocument()
+    expect(await screen.findByText('items')).toBeInTheDocument()
     expect(useAuthStore.getState().accessToken).toBe('tok')
   })
 

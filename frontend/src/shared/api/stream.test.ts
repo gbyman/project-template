@@ -9,7 +9,7 @@ import { controlledSse, sseEvent, sseResponse } from '@/test/sse'
 import { STREAM_INTERRUPTED, streamSse } from './stream'
 import { ApiError } from './types'
 
-const PATH = '/api/assistant/chat'
+const PATH = '/api/stream'
 
 /** 주어진 조각으로 응답하는 서버에서 delta 를 모은다 */
 async function collect(chunks: Array<string | Uint8Array>) {
@@ -322,15 +322,15 @@ describe('streamSse', () => {
     }
 
     it('does not double the slash when the base URL ends with "/"', async () => {
-      expect(await requestedUrl('http://api.test/')).toBe('http://api.test/api/assistant/chat')
+      expect(await requestedUrl('http://api.test/')).toBe('http://api.test/api/stream')
     })
 
     it('keeps a base path prefix', async () => {
-      expect(await requestedUrl('http://api.test/backend/')).toBe('http://api.test/backend/api/assistant/chat')
+      expect(await requestedUrl('http://api.test/backend/')).toBe('http://api.test/backend/api/stream')
     })
 
     it('stays same-origin for a "/" base instead of becoming a protocol-relative URL to another host', async () => {
-      expect(await requestedUrl('/')).toBe(`${window.location.origin}/api/assistant/chat`)
+      expect(await requestedUrl('/')).toBe(`${window.location.origin}/api/stream`)
     })
   })
 })

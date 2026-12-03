@@ -43,8 +43,8 @@ describe('downloadFile', () => {
 
   it('uses the fallback name when header is missing', async () => {
     respondWith()
-    await downloadFile('/api/files/report', undefined, 'notices.xlsx')
-    expect(clicked[0].download).toBe('notices.xlsx')
+    await downloadFile('/api/files/report', undefined, 'report.xlsx')
+    expect(clicked[0].download).toBe('report.xlsx')
   })
 
   it('sends search params', async () => {

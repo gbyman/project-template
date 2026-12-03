@@ -7,7 +7,7 @@ import { server } from '@/test/server'
 import { controlledSse, sseEvent, sseResponse } from '@/test/sse'
 import { useSseStream } from './useSseStream'
 
-const PATH = '/api/assistant/chat'
+const PATH = '/api/stream'
 
 /** 열린 채로 유지되는 스트림 + 서버가 요청을 받았는지 / 중지(abort)를 받았는지 기록 */
 function holdOpenStream() {
