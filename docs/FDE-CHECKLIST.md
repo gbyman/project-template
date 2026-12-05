@@ -24,6 +24,7 @@
 - [ ] 로그 수집 경로 확인 (stdout JSON → 고객 수집기), traceId 로 검색 가능한지 확인
 - [ ] 배포 방식 결정: VM 이면 `docker-compose.prod.yml` + `.env.prod` (`docs/DEPLOY.md`), 접속이 HTTPS 인지 확인해 `JWT_COOKIE_SECURE` 결정
 - [ ] 첫 배포 후 `make prod-create-admin LOGIN_ID=... NAME=...` 로 최초 관리자 생성 → 나머지 사용자는 화면 '사용자 관리'에서 등록
+- [ ] 운영자가 화면에서 돌릴 배치는 `ManualBatchJob` 빈 + `parameterSpecs()` 선언으로 등록 → 화면 '배치 관리'에서 실행·이력 확인
       (비밀번호 분실 시 `make prod-reset-admin-password`, 고객사 비밀번호 정책이 다르면 `PasswordPolicy` · `password.ts` 같이 수정)
 - [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
 - [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
