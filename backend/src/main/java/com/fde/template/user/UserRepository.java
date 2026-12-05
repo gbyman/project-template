@@ -1,9 +1,12 @@
 package com.fde.template.user;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +14,18 @@ import org.springframework.data.repository.query.Param;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByLoginId(String loginId);
+
+    boolean existsByLoginId(String loginId);
+
+    boolean existsByRoleAndEnabledTrue(UserRole role);
+
+    /**
+     * 사용 가능한 관리자 전원을 행 잠금(SELECT ... FOR UPDATE)으로 읽는다.
+     * 관리자 둘이 서로를 동시에 사용 중지해 아무도 남지 않는 경우를 막는다 (사용 중지는 이 잠금을 먼저 잡는다).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.role = com.fde.template.user.UserRole.ADMIN and u.enabled = true")
+    List<User> findEnabledAdminsForUpdate();
 
     /**
      * 로그인 실패 1회 기록. maxFailures 에 도달하면 lockUntil 까지 잠그고 횟수는 0 으로 되돌린다.

@@ -23,6 +23,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
 
+    /** 아이디 형식 - 관리자 등록 API 와 최초 관리자 명령이 같이 쓴다 */
+    public static final String LOGIN_ID_REGEX = "^[A-Za-z0-9._-]{3,50}$";
+    public static final String LOGIN_ID_MESSAGE = "아이디는 영문·숫자·._- 3~50자입니다.";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

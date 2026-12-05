@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 사용자 목록. 작성 규칙은 docs/CONVENTIONS.md (값은 #{}, ${} 는 whitelist 정렬 컬럼만) -->
+<mapper namespace="com.fde.template.user.mapper.UserQueryMapper">
+
+    <resultMap id="userRowMap" type="com.fde.template.user.dto.UserAdminDtos$UserRow">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="login_id" javaType="java.lang.String"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="email" javaType="java.lang.String"/>
+            <arg column="role" javaType="java.lang.String"/>
+            <arg column="enabled" javaType="_boolean"/>
+            <arg column="locked" javaType="_boolean"/>
+            <arg column="password_change_required" javaType="_boolean"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="cond.keyword() != null and cond.keyword() != ''">
+                AND (u.login_id ILIKE '%' || #{cond.keyword} || '%' OR u.name ILIKE '%' || #{cond.keyword} || '%')
+            </if>
+            <if test="cond.role() != null">
+                AND u.role = #{cond.role}
+            </if>
+            <if test="cond.enabled() != null">
+                AND u.enabled = #{cond.enabled}
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultMap="userRowMap">
+        SELECT u.id, u.login_id, u.name, u.email, u.role, u.enabled,
+               (u.locked_until IS NOT NULL AND u.locked_until &gt; #{now}) AS locked,
+               u.password_change_required, u.created_at
+          FROM users u
+        <include refid="searchWhere"/>
+         ORDER BY ${sortColumn} <choose><when test="asc">ASC</when><otherwise>DESC</otherwise></choose>,
+                  u.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM users u
+        <include refid="searchWhere"/>
+    </select>
+</mapper>
