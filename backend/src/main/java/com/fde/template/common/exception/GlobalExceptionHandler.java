@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.api.ApiResponse.FieldErrorDetail;
+import com.fde.template.security.PasswordChangeRequiredException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler {
         } else {
             log.warn("[BusinessException] code={} message={}", code.code(), e.getMessage());
         }
-        return respond(code, e.getMessage(), null);
+        return respond(code, e.getMessage(), e.getFieldErrors().isEmpty() ? null : e.getFieldErrors());
     }
 
     /** @RequestBody @Valid 검증 실패 + @ModelAttribute 바인딩 실패 */
@@ -145,6 +146,13 @@ public class GlobalExceptionHandler {
                 : (e instanceof DisabledException ? CommonErrorCode.DISABLED_USER : CommonErrorCode.UNAUTHORIZED);
         log.warn("[Authentication] code={} message={}", code.code(), e.getMessage());
         return respond(code, code.message(), null);
+    }
+
+    /** pwc 토큰으로 허용 API 외 호출 (PasswordChangeRequiredFilter) */
+    @ExceptionHandler(PasswordChangeRequiredException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePasswordChangeRequired(PasswordChangeRequiredException e) {
+        log.warn("[AccessDenied] password change required");
+        return respond(CommonErrorCode.PASSWORD_CHANGE_REQUIRED, CommonErrorCode.PASSWORD_CHANGE_REQUIRED.message(), null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)

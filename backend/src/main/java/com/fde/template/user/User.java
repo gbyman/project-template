@@ -59,6 +59,10 @@ public class User extends BaseTimeEntity {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
+    /** 관리자가 등록·초기화한 비밀번호 → 첫 로그인 때 변경 강제 (access token claim pwc) */
+    @Column(name = "password_change_required", nullable = false)
+    private boolean passwordChangeRequired;
+
     public User(String loginId, String encodedPassword, String name, String email, String phone, UserRole role) {
         this.loginId = loginId;
         this.password = encodedPassword;
@@ -87,5 +91,35 @@ public class User extends BaseTimeEntity {
 
     public void disable() {
         this.enabled = false;
+    }
+
+    public void enable() {
+        this.enabled = true;
+    }
+
+    /** 다음 로그인부터 비밀번호 변경을 강제 */
+    public void requirePasswordChange() {
+        this.passwordChangeRequired = true;
+    }
+
+    /** 관리자 초기화: 임시 비밀번호 + 변경 강제 + 잠금 해제 */
+    public void resetPasswordByAdmin(String encodedPassword) {
+        this.password = encodedPassword;
+        this.passwordChangeRequired = true;
+        clearLoginFailures();
+    }
+
+    /** 본인 변경: 변경 강제 해제 */
+    public void changeOwnPassword(String encodedPassword) {
+        this.password = encodedPassword;
+        this.passwordChangeRequired = false;
+    }
+
+    /** 운영자 복구 명령(reset-admin-password): 비밀번호 + 사용 재개 + 잠금 해제, 변경 강제 없음 */
+    public void recoverAdmin(String encodedPassword) {
+        this.password = encodedPassword;
+        this.passwordChangeRequired = false;
+        this.enabled = true;
+        clearLoginFailures();
     }
 }

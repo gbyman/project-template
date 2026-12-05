@@ -19,6 +19,8 @@ public class JwtTokenProvider {
     public static final String CLAIM_USER_ID = "uid";
     public static final String CLAIM_NAME = "name";
     public static final String CLAIM_ROLES = "roles";
+    /** 비밀번호 변경 필요 (true 일 때만 넣는다) → PasswordChangeRequiredFilter 가 허용 API 외 403 A103 */
+    public static final String CLAIM_PASSWORD_CHANGE_REQUIRED = "pwc";
 
     private final JwtEncoder jwtEncoder;
     private final AppProperties.Jwt props;
@@ -31,18 +33,20 @@ public class JwtTokenProvider {
     public IssuedToken createAccessToken(User user) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(props.accessTokenTtl());
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(props.issuer())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .subject(user.getLoginId())
                 .claim(CLAIM_USER_ID, user.getId())
                 .claim(CLAIM_NAME, user.getName())
-                .claim(CLAIM_ROLES, List.of(user.getRole().name()))
-                .build();
+                .claim(CLAIM_ROLES, List.of(user.getRole().name()));
+        if (user.isPasswordChangeRequired()) {
+            claims.claim(CLAIM_PASSWORD_CHANGE_REQUIRED, true);
+        }
         // HS256 헤더를 명시해야 한다 (미지정 시 RS256 으로 시도해 실패)
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
         return new IssuedToken(token, props.accessTokenTtl().toSeconds());
     }
 

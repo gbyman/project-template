@@ -10,6 +10,7 @@ import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.config.properties.AppProperties;
 import com.fde.template.security.JwtTokenProvider;
 import com.fde.template.security.JwtTokenProvider.IssuedToken;
+import com.fde.template.user.PasswordPolicy;
 import com.fde.template.user.User;
 import com.fde.template.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -96,6 +97,31 @@ public class AuthService {
     public UserInfo me(Long userId) {
         return userRepository.findById(userId).map(UserInfo::from)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * 본인 비밀번호 변경. 성공 시 변경 강제 해제 + 그 사용자의 다른 refresh token 폐기 + 새 토큰 발급.
+     * 현재 비밀번호 확인 실패는 로그인 실패 횟수에 넣지 않는다 (이미 인증된 세션).
+     */
+    @Transactional
+    public TokenResult changePassword(Long userId, String currentPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new BusinessException(CommonErrorCode.INVALID_CURRENT_PASSWORD, "currentPassword",
+                    CommonErrorCode.INVALID_CURRENT_PASSWORD.message());
+        }
+        PasswordPolicy.violation(newPassword, user.getLoginId()).ifPresent(reason -> {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "newPassword", reason);
+        });
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "newPassword",
+                    PasswordPolicy.SAME_AS_CURRENT_MESSAGE);
+        }
+        user.changeOwnPassword(passwordEncoder.encode(newPassword));
+        refreshTokenRepository.deleteAllByUserId(user.getId());
+        log.info("[User] password changed loginId={}", user.getLoginId());
+        return issueTokens(user);
     }
 
     /** 만료된 refresh token 정리 (RefreshTokenCleanupScheduler 에서 호출) */

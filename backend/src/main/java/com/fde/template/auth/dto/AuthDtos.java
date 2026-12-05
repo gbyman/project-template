@@ -1,5 +1,6 @@
 package com.fde.template.auth.dto;
 
+import com.fde.template.user.Password;
 import com.fde.template.user.User;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -25,9 +26,16 @@ public final class AuthDtos {
         }
     }
 
-    public record UserInfo(Long id, String loginId, String name, String role) {
+    public record UserInfo(Long id, String loginId, String name, String role, boolean passwordChangeRequired) {
         public static UserInfo from(User user) {
-            return new UserInfo(user.getId(), user.getLoginId(), user.getName(), user.getRole().name());
+            return new UserInfo(user.getId(), user.getLoginId(), user.getName(), user.getRole().name(),
+                    user.isPasswordChangeRequired());
         }
+    }
+
+    /** 본인 비밀번호 변경. 아이디·현재 비밀번호와 같은지는 서비스에서 검사 */
+    public record PasswordChangeRequest(
+            @NotBlank @Size(max = 100) String currentPassword,
+            @NotBlank @Password String newPassword) {
     }
 }

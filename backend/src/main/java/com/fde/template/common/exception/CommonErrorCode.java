@@ -18,6 +18,8 @@ public enum CommonErrorCode implements ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "A100", "접근 권한이 없습니다."),
     DISABLED_USER(HttpStatus.FORBIDDEN, "A101", "사용이 중지된 계정입니다."),
     LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "A102", "로그인 시도 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요."),
+    PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "A103", "비밀번호를 변경해야 합니다."),
+    INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "A104", "현재 비밀번호가 올바르지 않습니다."),
 
     // 404 / 405 / 409 / 413
     NOT_FOUND(HttpStatus.NOT_FOUND, "C404", "요청한 리소스를 찾을 수 없습니다."),

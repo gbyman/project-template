@@ -5,6 +5,7 @@ import static com.fde.template.common.api.ApiResponse.ok;
 import java.time.Duration;
 
 import com.fde.template.auth.dto.AuthDtos.LoginRequest;
+import com.fde.template.auth.dto.AuthDtos.PasswordChangeRequest;
 import com.fde.template.auth.dto.AuthDtos.TokenResponse;
 import com.fde.template.auth.dto.AuthDtos.TokenResult;
 import com.fde.template.auth.dto.AuthDtos.UserInfo;
@@ -80,6 +81,18 @@ public class AuthController {
         Long userId = SecurityUtils.currentUserId()
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
         return ok(authService.me(userId));
+    }
+
+    @Operation(summary = "내 비밀번호 변경",
+            description = "성공 시 변경 강제 해제, 다른 세션의 refresh token 폐기, 새 토큰 발급 (로그인 응답과 같은 형태)")
+    @PostMapping("/password")
+    public ApiResponse<TokenResponse> changePassword(@Valid @RequestBody PasswordChangeRequest request,
+                                                     HttpServletResponse response) {
+        Long userId = SecurityUtils.currentUserId()
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        TokenResult result = authService.changePassword(userId, request.currentPassword(), request.newPassword());
+        setRefreshCookie(response, result.refreshToken(), jwtProps.refreshTokenTtl());
+        return ok(result.toResponse());
     }
 
     private void setRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {

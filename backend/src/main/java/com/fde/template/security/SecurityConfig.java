@@ -1,5 +1,6 @@
 package com.fde.template.security;
 
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
@@ -30,6 +31,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -85,8 +89,22 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
-                .addFilterAfter(new UserMdcFilter(), BearerTokenAuthenticationFilter.class);
+                .addFilterAfter(new UserMdcFilter(), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new PasswordChangeRequiredFilter(accessDeniedHandler, passwordChangeAllowed()),
+                        BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    /** 비밀번호 변경이 필요한 토큰(pwc)으로도 호출할 수 있는 요청 - 공개 API + 내 정보 + 비밀번호 변경 */
+    static RequestMatcher passwordChangeAllowed() {
+        PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
+        List<RequestMatcher> matchers = new ArrayList<>();
+        for (String pattern : PUBLIC_ENDPOINTS) {
+            matchers.add(path.matcher(pattern));
+        }
+        matchers.add(path.matcher(HttpMethod.GET, "/api/auth/me"));
+        matchers.add(path.matcher(HttpMethod.POST, "/api/auth/password"));
+        return new OrRequestMatcher(matchers);
     }
 
     // ------------------------------------------------------------------
