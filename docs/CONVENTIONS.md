@@ -85,7 +85,11 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - 단순 정기 작업(정리, 동기화): `@Scheduled` + `@SchedulerLock` (예: `RefreshTokenCleanupScheduler`)
 - 대량 데이터 처리, 재시작/이력이 필요한 작업: Spring Batch Job
 - 실행은 `BatchJobRunner.run(job, params)` 로 통일 (스케줄러/관리자 API 공용)
-- 관리자 수동 실행(`POST /api/admin/batch/{name}[/async]`)은 `ManualBatchJob` 빈을 등록한 Job 만. 파라미터 검증은 `parameters()` 에서 (잘못된 값 → `INVALID_INPUT` 400)
+- 관리자 수동 실행(화면 '배치 관리', `POST /api/admin/batch/{name}[/async]`)은 `ManualBatchJob` 빈을 등록한 Job 만
+  - 입력값은 `parameterSpecs()` 로 선언한다 (`BatchParam.longParam/dateParam/stringParam`). 화면이 이 선언으로 실행 폼을 만들고,
+    백엔드 `BatchParams` 가 같은 규칙으로 검사한다 (위반 → 400 `C001` + `fieldErrors`, 선언하지 않은 키도 400). 표시 이름·설명은 `label()`·`description()`
+  - `requestedAt`·`requestedBy` 는 예약 이름. 잘못된 선언(중복·예약 이름·규칙에 맞지 않는 기본값)은 기동 실패
+  - `parameters()` 를 직접 구현한 기존 방식도 동작하지만 화면에 입력 칸이 나오지 않는다
 - cron 은 `application.yml` 의 `app.batch.*` → 환경변수로 고객사별 조정, `zone = "Asia/Seoul"` 명시
 - Batch 6: `chunk(size).transactionManager(tm)`, `taskExecutor()` 로 아이템 병렬 처리 시 processor 는 stateless
 <!-- >>> sample -->

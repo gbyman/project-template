@@ -2,14 +2,10 @@ package com.fde.template.batch;
 
 import static com.fde.template.common.api.ApiResponse.ok;
 
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import com.fde.template.batch.BatchJobRunner.BatchResult;
 import com.fde.template.common.api.ApiResponse;
-import com.fde.template.common.exception.BusinessException;
-import com.fde.template.common.exception.CommonErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
@@ -33,25 +29,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class BatchAdminController {
 
     private final BatchJobRunner runner;
-    private final Map<String, ManualBatchJob> jobs = new HashMap<>();
+    private final ManualBatchJobRegistry registry;
     private final AsyncTaskExecutor taskExecutor;
 
     public BatchAdminController(BatchJobRunner runner,
-                                List<ManualBatchJob> manualJobs,
+                                ManualBatchJobRegistry registry,
                                 @Qualifier("applicationTaskExecutor") AsyncTaskExecutor taskExecutor) {
         this.runner = runner;
+        this.registry = registry;
         this.taskExecutor = taskExecutor;
-        for (ManualBatchJob job : manualJobs) {
-            if (jobs.putIfAbsent(job.name(), job) != null) {
-                throw new IllegalStateException("ManualBatchJob 이름 중복: " + job.name());
-            }
-        }
     }
 
     @Operation(summary = "등록된 배치 동기 실행 (결과 반환). 파라미터는 query string")
     @PostMapping("/{name}")
     public ApiResponse<BatchResult> run(@PathVariable String name, @RequestParam Map<String, String> query) {
-        ManualBatchJob job = find(name);
+        ManualBatchJob job = registry.get(name);
         return ok(runner.run(job.job(), new JobParametersBuilder(job.parameters(query))));
     }
 
@@ -60,18 +52,10 @@ public class BatchAdminController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<Void> runAsync(@PathVariable String name, @RequestParam Map<String, String> query) {
         // 이름·파라미터 검증은 요청 스레드에서 먼저 (잘못된 요청에 202 를 주지 않는다)
-        ManualBatchJob job = find(name);
+        ManualBatchJob job = registry.get(name);
         JobParametersBuilder params = new JobParametersBuilder(job.parameters(query));
         // applicationTaskExecutor 는 MdcTaskDecorator 가 적용되어 traceId 가 배치 로그까지 이어진다
         taskExecutor.execute(() -> runner.run(job.job(), params));
         return ok();
-    }
-
-    private ManualBatchJob find(String name) {
-        ManualBatchJob job = jobs.get(name);
-        if (job == null) {
-            throw new BusinessException(CommonErrorCode.NOT_FOUND);
-        }
-        return job;
     }
 }

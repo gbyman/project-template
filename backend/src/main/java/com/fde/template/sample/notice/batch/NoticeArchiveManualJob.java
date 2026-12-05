@@ -1,22 +1,16 @@
 package com.fde.template.sample.notice.batch;
 
-import java.util.Map;
+import java.util.List;
 
+import com.fde.template.batch.BatchParam;
 import com.fde.template.batch.ManualBatchJob;
-import com.fde.template.common.exception.BusinessException;
-import com.fde.template.common.exception.CommonErrorCode;
 import org.springframework.batch.core.job.Job;
-import org.springframework.batch.core.job.parameters.JobParameters;
-import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-/** [샘플 배치] 공지 보관 수동 실행: POST /api/admin/batch/notice-archive?retentionDays=365 (1~3650) */
+/** [샘플 배치] 공지 보관 수동 실행: 관리자 화면 '배치 관리' 또는 POST /api/admin/batch/notice-archive?retentionDays=365 (1~3650) */
 @Component
 public class NoticeArchiveManualJob implements ManualBatchJob {
-
-    private static final long DEFAULT_RETENTION_DAYS = 365;
-    private static final long MAX_RETENTION_DAYS = 3650;
 
     private final Job job;
 
@@ -35,23 +29,18 @@ public class NoticeArchiveManualJob implements ManualBatchJob {
     }
 
     @Override
-    public JobParameters parameters(Map<String, String> query) {
-        long retentionDays = parseRetentionDays(query.get("retentionDays"));
-        return new JobParametersBuilder().addLong("retentionDays", retentionDays).toJobParameters();
+    public String label() {
+        return "공지 보관";
     }
 
-    private static long parseRetentionDays(String value) {
-        if (value == null) {
-            return DEFAULT_RETENTION_DAYS;
-        }
-        try {
-            long days = Long.parseLong(value.strip());
-            if (days >= 1 && days <= MAX_RETENTION_DAYS) {
-                return days;
-            }
-        } catch (NumberFormatException ignored) {
-            // 아래에서 400
-        }
-        throw new BusinessException(CommonErrorCode.INVALID_INPUT, "retentionDays 는 1~" + MAX_RETENTION_DAYS + " 사이의 정수여야 합니다.");
+    @Override
+    public String description() {
+        return "보관 기간이 지난 공지를 보관 처리합니다.";
+    }
+
+    @Override
+    public List<BatchParam> parameterSpecs() {
+        return List.of(BatchParam.longParam("retentionDays", "보관 기간(일)",
+                "이 기간보다 오래된 공지를 보관합니다.", 365L, 1L, 3650L));
     }
 }
