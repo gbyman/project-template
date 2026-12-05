@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배치 실행 이력. Spring Batch 메타 테이블(V2__spring_batch_schema.sql)을 읽기만 한다. 값은 #{} 만 -->
+<mapper namespace="com.fde.template.batch.mapper.BatchQueryMapper">
+
+    <resultMap id="executionMap" type="com.fde.template.batch.mapper.BatchQueryMapper$ExecutionRecord">
+        <constructor>
+            <arg column="id" javaType="_long"/>
+            <arg column="job_name" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="exit_code" javaType="java.lang.String"/>
+            <arg column="create_time" javaType="java.time.LocalDateTime"/>
+            <arg column="start_time" javaType="java.time.LocalDateTime"/>
+            <arg column="end_time" javaType="java.time.LocalDateTime"/>
+            <arg column="requested_by" javaType="java.lang.String"/>
+            <arg column="exit_message" javaType="java.lang.String"/>
+            <arg column="last_updated" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="paramMap" type="com.fde.template.batch.mapper.BatchQueryMapper$ParamRecord">
+        <constructor>
+            <arg column="execution_id" javaType="_long"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="value" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="stepMap" type="com.fde.template.batch.dto.BatchDtos$BatchStepRow">
+        <constructor>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="read_count" javaType="_long"/>
+            <arg column="write_count" javaType="_long"/>
+            <arg column="filter_count" javaType="_long"/>
+            <arg column="skip_count" javaType="_long"/>
+            <arg column="commit_count" javaType="_long"/>
+            <arg column="rollback_count" javaType="_long"/>
+            <arg column="start_time" javaType="java.time.LocalDateTime"/>
+            <arg column="end_time" javaType="java.time.LocalDateTime"/>
+            <arg column="exit_message" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="executionColumns">
+        e.JOB_EXECUTION_ID AS id, i.JOB_NAME AS job_name, e.STATUS AS status, e.EXIT_CODE AS exit_code,
+        e.CREATE_TIME AS create_time, e.START_TIME AS start_time, e.END_TIME AS end_time,
+        (SELECT p.PARAMETER_VALUE FROM BATCH_JOB_EXECUTION_PARAMS p
+          WHERE p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID AND p.PARAMETER_NAME = 'requestedBy'
+          LIMIT 1) AS requested_by
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="cond.jobName() != null and cond.jobName() != ''">
+                AND i.JOB_NAME = #{cond.jobName}
+            </if>
+            <if test="cond.status() != null">
+                AND e.STATUS = #{cond.status}
+            </if>
+            <if test="cond.from() != null">
+                AND e.CREATE_TIME &gt;= #{cond.from}
+            </if>
+            <if test="cond.toExclusive() != null">
+                AND e.CREATE_TIME &lt; #{cond.toExclusive}
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultMap="executionMap">
+        SELECT <include refid="executionColumns"/>, NULL AS exit_message, NULL AS last_updated
+          FROM BATCH_JOB_EXECUTION e
+          JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+        <include refid="searchWhere"/>
+         ORDER BY e.JOB_EXECUTION_ID DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM BATCH_JOB_EXECUTION e
+          JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="findParams" resultMap="paramMap">
+        SELECT p.JOB_EXECUTION_ID AS execution_id, p.PARAMETER_NAME AS name, p.PARAMETER_VALUE AS value
+          FROM BATCH_JOB_EXECUTION_PARAMS p
+         WHERE p.JOB_EXECUTION_ID IN
+        <foreach collection="executionIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY p.JOB_EXECUTION_ID, p.PARAMETER_NAME
+    </select>
+
+    <!-- 마지막 갱신 = 실행과 단계의 LAST_UPDATED 중 최신 (멈춘 실행 판단 근거) -->
+    <select id="findExecution" resultMap="executionMap">
+        SELECT <include refid="executionColumns"/>, e.EXIT_MESSAGE AS exit_message,
+               GREATEST(e.LAST_UPDATED,
+                        (SELECT MAX(s.LAST_UPDATED) FROM BATCH_STEP_EXECUTION s
+                          WHERE s.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID)) AS last_updated
+          FROM BATCH_JOB_EXECUTION e
+          JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+         WHERE e.JOB_EXECUTION_ID = #{id}
+    </select>
+
+    <select id="findSteps" resultMap="stepMap">
+        SELECT s.STEP_NAME AS name, s.STATUS AS status,
+               COALESCE(s.READ_COUNT, 0) AS read_count, COALESCE(s.WRITE_COUNT, 0) AS write_count,
+               COALESCE(s.FILTER_COUNT, 0) AS filter_count,
+               COALESCE(s.READ_SKIP_COUNT, 0) + COALESCE(s.WRITE_SKIP_COUNT, 0) + COALESCE(s.PROCESS_SKIP_COUNT, 0) AS skip_count,
+               COALESCE(s.COMMIT_COUNT, 0) AS commit_count, COALESCE(s.ROLLBACK_COUNT, 0) AS rollback_count,
+               s.START_TIME AS start_time, s.END_TIME AS end_time, s.EXIT_MESSAGE AS exit_message
+          FROM BATCH_STEP_EXECUTION s
+         WHERE s.JOB_EXECUTION_ID = #{id}
+         ORDER BY s.STEP_EXECUTION_ID
+    </select>
+
+    <select id="findJobNames" resultType="string">
+        SELECT DISTINCT i.JOB_NAME FROM BATCH_JOB_INSTANCE i ORDER BY i.JOB_NAME
+    </select>
+</mapper>

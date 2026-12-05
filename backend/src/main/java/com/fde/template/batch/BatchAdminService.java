@@ -1,11 +1,22 @@
 package com.fde.template.batch;
 
+import java.time.Duration;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionDetail;
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionRow;
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionSearch;
 import com.fde.template.batch.dto.BatchDtos.BatchJobInfo;
+import com.fde.template.batch.mapper.BatchQueryMapper;
+import com.fde.template.batch.mapper.BatchQueryMapper.ExecutionRecord;
+import com.fde.template.batch.mapper.BatchQueryMapper.ParamRecord;
+import com.fde.template.common.api.PageQuery;
+import com.fde.template.common.api.PageResponse;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.user.ActiveAdminGuard;
@@ -38,6 +49,7 @@ public class BatchAdminService {
     private final ActiveAdminGuard activeAdminGuard;
     private final JobRepository jobRepository;
     private final JobOperator jobOperator;
+    private final BatchQueryMapper batchQueryMapper;
 
     /** 실행할 Job 과 파라미터 (requestedBy 포함, requestedAt 은 BatchJobRunner 가 붙인다) */
     public record Prepared(Job job, JobParametersBuilder params) {
@@ -81,6 +93,51 @@ public class BatchAdminService {
         jobOperator.recover(execution);
         log.warn("[Batch] recovered executionId={} job={} by={}", executionId,
                 execution.getJobInstance().getJobName(), actor.getLoginId());
+    }
+
+    /** 이력 검색 (정기·수동 모두, 최신순) */
+    public PageResponse<BatchExecutionRow> executions(BatchExecutionSearch cond, PageQuery page) {
+        List<ExecutionRecord> records = batchQueryMapper.search(cond, page.offset(), page.size());
+        Map<Long, Map<String, String>> params = params(records.stream().map(ExecutionRecord::id).toList());
+        List<BatchExecutionRow> rows = records.stream()
+                .map(r -> toRow(r, params.getOrDefault(r.id(), Map.of())))
+                .toList();
+        return PageResponse.of(rows, page, batchQueryMapper.count(cond));
+    }
+
+    /** 실행 상세 (단계별 결과·실패 메시지·마지막 갱신). 없으면 404 */
+    public BatchExecutionDetail execution(long id) {
+        ExecutionRecord record = batchQueryMapper.findExecution(id);
+        if (record == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND);
+        }
+        BatchExecutionRow row = toRow(record, params(List.of(id)).getOrDefault(id, Map.of()));
+        return new BatchExecutionDetail(row, record.exitMessage(), record.lastUpdated(), batchQueryMapper.findSteps(id));
+    }
+
+    /** 이력에 있는 배치 이름 (정기 전용 배치 포함) */
+    public List<String> jobNames() {
+        return batchQueryMapper.findJobNames();
+    }
+
+    private Map<Long, Map<String, String>> params(List<Long> executionIds) {
+        if (executionIds.isEmpty()) {
+            return Map.of();
+        }
+        return batchQueryMapper.findParams(executionIds).stream()
+                .filter(p -> !BatchParams.RESERVED.contains(p.name()))
+                .collect(Collectors.groupingBy(ParamRecord::executionId,
+                        Collectors.toMap(ParamRecord::name, p -> p.value() == null ? "" : p.value(),
+                                (a, b) -> b, LinkedHashMap::new)));
+    }
+
+    private BatchExecutionRow toRow(ExecutionRecord r, Map<String, String> params) {
+        String manualName = registry.findByJobName(r.jobName()).map(ManualBatchJob::name).orElse(null);
+        Long elapsedMs = r.startTime() != null && r.endTime() != null
+                ? Duration.between(r.startTime(), r.endTime()).toMillis()
+                : null;
+        return new BatchExecutionRow(r.id(), r.jobName(), manualName, r.status(), r.exitCode(), r.createTime(),
+                r.startTime(), r.endTime(), elapsedMs, r.requestedBy(), params);
     }
 
     private boolean isRunning(String jobName) {

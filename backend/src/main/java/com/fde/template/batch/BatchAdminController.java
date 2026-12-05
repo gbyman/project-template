@@ -7,7 +7,12 @@ import java.util.Map;
 
 import com.fde.template.batch.BatchAdminService.Prepared;
 import com.fde.template.batch.BatchJobRunner.BatchResult;
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionDetail;
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionRow;
+import com.fde.template.batch.dto.BatchDtos.BatchExecutionSearch;
 import com.fde.template.batch.dto.BatchDtos.BatchJobInfo;
+import com.fde.template.common.api.PageQuery;
+import com.fde.template.common.api.PageResponse;
 import com.fde.template.common.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +20,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -66,6 +72,25 @@ public class BatchAdminController {
         // applicationTaskExecutor 는 MdcTaskDecorator 가 적용되어 traceId 가 배치 로그까지 이어진다
         taskExecutor.execute(() -> runner.run(prepared.job(), prepared.params()));
         return ok();
+    }
+
+    @Operation(summary = "이력에 있는 배치 이름 (이력 검색 필터용, 정기 전용 배치 포함)")
+    @GetMapping("/job-names")
+    public ApiResponse<List<String>> jobNames() {
+        return ok(batchAdminService.jobNames());
+    }
+
+    @Operation(summary = "실행 이력 (정기·수동, 최신순). 기간은 [from, toExclusive)")
+    @GetMapping("/executions")
+    public ApiResponse<PageResponse<BatchExecutionRow>> executions(@ModelAttribute BatchExecutionSearch cond,
+                                                                   @ModelAttribute PageQuery page) {
+        return ok(batchAdminService.executions(cond, page));
+    }
+
+    @Operation(summary = "실행 상세 (단계별 결과·실패 메시지·마지막 갱신)")
+    @GetMapping("/executions/{id}")
+    public ApiResponse<BatchExecutionDetail> execution(@PathVariable long id) {
+        return ok(batchAdminService.execution(id));
     }
 
     @Operation(summary = "멈춘 실행 정리", description = "서버가 도중에 멈춰 실행 중으로 남은 실행을 FAILED 로 정리한다. 끝난 실행은 409 B002")
