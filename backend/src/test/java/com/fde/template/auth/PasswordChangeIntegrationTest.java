@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,8 +16,13 @@ import com.fde.template.user.UserRole;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -24,7 +30,11 @@ import org.springframework.test.web.servlet.ResultActions;
  * 비밀번호 변경 강제(access token claim pwc) + 본인 비밀번호 변경 API.
  * pwc 토큰은 me / password / logout / refresh (+ 공개 API) 만 허용, 그 외 403 A103.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     private static final String NEW_PASSWORD = "NewPass1234!";
 
@@ -141,7 +151,7 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
-    void wrongCurrentPasswordIs400A104() throws Exception {
+    void wrongCurrentPasswordIs400A104AndCountsAsFailure() throws Exception {
         User user = createUser(UserRole.USER);
 
         changePassword(bearer(user), "wrong-password", NEW_PASSWORD)
@@ -149,7 +159,52 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(jsonPath("$.error.code").value("A104"))
                 .andExpect(jsonPath("$.error.fieldErrors[0].field").value("currentPassword"));
 
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getFailedLoginCount()).isZero();
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getFailedLoginCount()).isEqualTo(1);
+    }
+
+    /** 세션을 가진 공격자가 현재 비밀번호를 무한히 추측하지 못하게 로그인과 같은 잠금을 쓴다 */
+    @Test
+    void wrongCurrentPasswordCountsTowardLoginLock() throws Exception {
+        User user = createUser(UserRole.USER);
+        String token = bearer(user);
+        for (int i = 0; i < 5; i++) {
+            changePassword(token, "wrong-password", NEW_PASSWORD).andExpect(status().isBadRequest());
+        }
+
+        changePassword(token, DEFAULT_PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("A102"));
+        login(user.getLoginId(), DEFAULT_PASSWORD).andExpect(status().isTooManyRequests());
+    }
+
+    /** 사용 중지된 사용자가 남은 access token 으로 비밀번호를 바꿔 새 토큰을 계속 받는 것을 막는다 */
+    @Test
+    void disabledUserCannotChangePasswordToRenewTokens() throws Exception {
+        User user = createUser(UserRole.USER);
+        String token = bearer(user);
+        jdbcTemplate.update("UPDATE users SET enabled = false WHERE id = ?", user.getId());
+
+        changePassword(token, DEFAULT_PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("A101"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+        assertThat(passwordEncoder.matches(DEFAULT_PASSWORD,
+                userRepository.findById(user.getId()).orElseThrow().getPassword())).isTrue();
+    }
+
+    /** 규칙 위반 비밀번호(실제 비밀번호와 비슷한 경우가 많다)를 로그·응답에 남기지 않는다 */
+    @Test
+    void rejectedPasswordIsNotLoggedOrEchoed(CapturedOutput output) throws Exception {
+        User user = createUser(UserRole.USER);
+        String rejected = "Leak" + UUID.randomUUID().toString().substring(0, 4);   // 8자 → 규칙 위반
+
+        String body = changePassword(bearer(user), DEFAULT_PASSWORD, rejected)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("newPassword"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(rejected);
+        assertThat(output.getAll()).doesNotContain(rejected);
     }
 
     @Test

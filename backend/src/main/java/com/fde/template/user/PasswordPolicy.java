@@ -1,22 +1,25 @@
 package com.fde.template.user;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * 비밀번호 규칙 - 10~100자, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨.
+ * 비밀번호 규칙 - 10자 이상 72바이트(UTF-8) 이하, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨.
+ * 72바이트는 bcrypt 가 받을 수 있는 최대 길이다 (넘으면 해시 단계에서 예외).
  * <p>
  * 프론트 {@code frontend/src/shared/lib/password.ts} 와 값·문구가 같아야 한다 (바꿀 때 두 곳을 같이).
  * API 요청은 {@link Password} 로 형식을 검사하고, 아이디 비교는 서비스·명령에서 {@link #violation(String, String)} 로 한다.
  */
 public final class PasswordPolicy {
 
-    public static final String RULE_MESSAGE = "비밀번호는 10~100자, 영문·숫자·특수문자 중 2종류 이상이어야 합니다.";
+    public static final String RULE_MESSAGE = "비밀번호는 10~72자(한글은 1자를 3자로 계산), 영문·숫자·특수문자 중 2종류 이상이어야 합니다.";
     public static final String SAME_AS_LOGIN_ID_MESSAGE = "비밀번호는 아이디와 같을 수 없습니다.";
     public static final String SAME_AS_CURRENT_MESSAGE = "새 비밀번호가 현재 비밀번호와 같습니다.";
 
     static final int MIN_LENGTH = 10;
-    static final int MAX_LENGTH = 100;
+    /** bcrypt 입력 한도 (UTF-8 바이트) */
+    static final int MAX_BYTES = 72;
 
     private static final Pattern LETTER = Pattern.compile("[A-Za-z]");
     private static final Pattern DIGIT = Pattern.compile("[0-9]");
@@ -28,7 +31,8 @@ public final class PasswordPolicy {
 
     /** 형식 위반 사유 (없으면 empty) */
     public static Optional<String> violation(String password) {
-        if (password == null || password.length() < MIN_LENGTH || password.length() > MAX_LENGTH) {
+        if (password == null || password.length() < MIN_LENGTH
+                || password.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             return Optional.of(RULE_MESSAGE);
         }
         int kinds = 0;

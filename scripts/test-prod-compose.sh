@@ -100,6 +100,20 @@ else
   pass "read-password refuses empty stdin"
 fi
 
+# make 가 LOGIN_ID/NAME 을 셸 코드로 풀지 않는다 (따옴표·백틱이 든 이름도 그대로, 비밀번호는 인자에 없음)
+# ($ 는 make 문법이라 make 가 먼저 푼다 - 값에 $ 를 쓰려면 $$)
+FAKE_COMPOSE="$TMP/fake-compose"
+printf '#!/usr/bin/env bash\ncat >/dev/null\nprintf "arg:%%s\\n" "$@"\n' > "$FAKE_COMPOSE"
+chmod +x "$FAKE_COMPOSE"
+touch "$TMP/fake.env"
+odd_name='운영 "본사" `echo X` 관리자'
+run_make prod-create-admin "$TMP/fake.env" PROD_COMPOSE="$FAKE_COMPOSE" LOGIN_ID=admin "NAME=$odd_name" <<<'Fake1234!x'
+if [[ $STATUS -eq 0 && "$OUT" == *"arg:--name=$odd_name"* && "$OUT" == *"arg:--login-id=admin"* && "$OUT" != *"Fake1234!x"* ]]; then
+  pass "make passes NAME with quotes and backticks intact"
+else
+  fail "make passes NAME with quotes and backticks intact" "exit $STATUS. $(printf '%s' "$OUT" | grep -E 'arg:|✖' | head -5)"
+fi
+
 # ---------- 1) 외부 DB 연결 실패 ----------
 EXT_ENV="$TMP/external.env"
 write_env "$EXT_ENV" "$ID-ext" "jdbc:postgresql://no-such-db-host:5432/app" ""

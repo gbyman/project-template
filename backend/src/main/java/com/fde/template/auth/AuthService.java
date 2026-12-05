@@ -101,13 +101,27 @@ public class AuthService {
 
     /**
      * 본인 비밀번호 변경. 성공 시 변경 강제 해제 + 그 사용자의 다른 refresh token 폐기 + 새 토큰 발급.
-     * 현재 비밀번호 확인 실패는 로그인 실패 횟수에 넣지 않는다 (이미 인증된 세션).
+     * <ul>
+     *   <li>사용 중지된 사용자는 거부 - 남은 access token 으로 새 토큰을 계속 받는 것을 막는다</li>
+     *   <li>현재 비밀번호 확인 실패는 로그인 실패 횟수에 넣는다 - 세션을 가진 공격자의 무한 추측 방지 (같은 잠금 사용)</li>
+     * </ul>
+     * 실패 횟수 기록은 예외를 던져도 커밋되어야 하므로 BusinessException 은 롤백하지 않는다 (변경은 모든 검사 뒤에만 일어난다).
      */
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public TokenResult changePassword(Long userId, String currentPassword, String newPassword) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        if (!user.isEnabled()) {
+            throw new BusinessException(CommonErrorCode.DISABLED_USER);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (user.isLocked(now)) {
+            throw new BusinessException(CommonErrorCode.LOGIN_LOCKED);
+        }
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            log.warn("[User] password change: current password mismatch loginId={}", user.getLoginId());
+            userRepository.recordLoginFailure(user.getId(), loginProps.maxFailures(),
+                    now.plus(loginProps.lockDuration()));
             throw new BusinessException(CommonErrorCode.INVALID_CURRENT_PASSWORD, "currentPassword",
                     CommonErrorCode.INVALID_CURRENT_PASSWORD.message());
         }

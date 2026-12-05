@@ -53,21 +53,23 @@ prod-down: prod-env-check ## 배포 스택 중지 (데이터 볼륨은 유지)
 
 # 비밀번호: scripts/read-password.sh (터미널이면 숨김 입력 두 번) → 셸 변수 → 내장 printf → 컨테이너 표준입력
 # (명령 인자·환경변수·파일·셸 히스토리에 남기지 않는다). 내장 DB 는 실행 중이어야 한다 (--no-deps)
+# LOGIN_ID/NAME 은 $(...) 로 레시피에 붙이지 않고 환경변수($$NAME)로 읽는다 - 따옴표·백틱이 든 값도 셸 코드로 풀리지 않게
+# (값의 $ 는 make 문법이므로 $$ 로 쓴다)
 PROD_DB_HINT = echo '※ 내장 DB(COMPOSE_PROFILES=db)를 쓰면 make prod-up 으로 먼저 기동해 두어야 합니다.' >&2
 
 prod-create-admin: prod-env-check ## 최초 관리자 생성 (LOGIN_ID= NAME=, 비밀번호는 입력). 사용 가능한 관리자가 있으면 거부
-	@test -n "$(LOGIN_ID)" -a -n "$(NAME)" || { echo '사용법: make prod-create-admin LOGIN_ID=admin NAME=관리자' >&2; exit 2; }
+	@test -n "$$LOGIN_ID" -a -n "$$NAME" || { echo '사용법: make prod-create-admin LOGIN_ID=admin NAME=관리자' >&2; exit 2; }
 	@$(PROD_DB_HINT)
 	@pw="$$(scripts/read-password.sh)" || exit 1; \
 		printf '%s\n' "$$pw" | $(PROD_COMPOSE) run --rm -T --no-deps backend \
-			create-admin --login-id="$(LOGIN_ID)" --name="$(NAME)"
+			create-admin --login-id="$$LOGIN_ID" --name="$$NAME"
 
 prod-reset-admin-password: prod-env-check ## 관리자 비밀번호 복구 (LOGIN_ID=, 새 비밀번호는 입력). 잠금·사용 중지도 해제
-	@test -n "$(LOGIN_ID)" || { echo '사용법: make prod-reset-admin-password LOGIN_ID=admin' >&2; exit 2; }
+	@test -n "$$LOGIN_ID" || { echo '사용법: make prod-reset-admin-password LOGIN_ID=admin' >&2; exit 2; }
 	@$(PROD_DB_HINT)
 	@pw="$$(scripts/read-password.sh)" || exit 1; \
 		printf '%s\n' "$$pw" | $(PROD_COMPOSE) run --rm -T --no-deps backend \
-			reset-admin-password --login-id="$(LOGIN_ID)"
+			reset-admin-password --login-id="$$LOGIN_ID"
 
 smoke: ## 실행 중인 스택 확인 (nginx 경유 화면 · 로그인 · 사용자 조회)
 	./scripts/smoke-test.sh

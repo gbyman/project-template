@@ -1,6 +1,7 @@
 package com.fde.template.common.exception;
 
 import java.util.List;
+import java.util.Locale;
 
 import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.api.ApiResponse.FieldErrorDetail;
@@ -53,7 +54,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public ResponseEntity<ApiResponse<Void>> handleBind(BindException e) {
         List<FieldErrorDetail> errors = e.getBindingResult().getFieldErrors().stream()
-                .map(fe -> new FieldErrorDetail(fe.getField(), fe.getRejectedValue(), fe.getDefaultMessage()))
+                .map(fe -> new FieldErrorDetail(fe.getField(), safeValue(fe.getField(), fe.getRejectedValue()),
+                        fe.getDefaultMessage()))
                 .toList();
         log.warn("[Validation] {}", errors);
         return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
@@ -65,7 +67,8 @@ public class GlobalExceptionHandler {
         List<FieldErrorDetail> errors = e.getParameterValidationResults().stream()
                 .flatMap(r -> r.getResolvableErrors().stream()
                         .map(err -> new FieldErrorDetail(r.getMethodParameter().getParameterName(),
-                                r.getArgument(), err.getDefaultMessage())))
+                                safeValue(r.getMethodParameter().getParameterName(), r.getArgument()),
+                                err.getDefaultMessage())))
                 .toList();
         log.warn("[Validation] {}", errors);
         return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
@@ -74,7 +77,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraint(ConstraintViolationException e) {
         List<FieldErrorDetail> errors = e.getConstraintViolations().stream()
-                .map(v -> new FieldErrorDetail(v.getPropertyPath().toString(), v.getInvalidValue(), v.getMessage()))
+                .map(v -> new FieldErrorDetail(v.getPropertyPath().toString(),
+                        safeValue(v.getPropertyPath().toString(), v.getInvalidValue()), v.getMessage()))
                 .toList();
         log.warn("[Validation] {}", errors);
         return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
@@ -173,6 +177,14 @@ public class GlobalExceptionHandler {
         }
         log.error("[UnexpectedException] {}", e.getMessage(), e);
         return respond(CommonErrorCode.INTERNAL_ERROR, CommonErrorCode.INTERNAL_ERROR.message(), null);
+    }
+
+    /**
+     * 비밀번호 필드의 거부된 값은 로그·응답에 남기지 않는다 (규칙 위반 값은 실제 비밀번호와 비슷한 경우가 많다).
+     * 마스킹(MaskingUtils)은 "password=" 형태만 잡으므로 FieldErrorDetail 의 rejectedValue 는 여기서 지운다.
+     */
+    private static Object safeValue(String field, Object value) {
+        return field != null && field.toLowerCase(Locale.ROOT).contains("password") ? null : value;
     }
 
     private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code, String message,

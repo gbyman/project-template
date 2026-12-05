@@ -103,7 +103,7 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 
 - Access Token: 메모리 보관(30분). Refresh Token: HttpOnly + SameSite=Strict cookie, DB 에 해시만, 사용 시 회전
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
-  - 규칙: 10~100자, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
+  - 규칙: 10자 이상 72바이트 이하(bcrypt 한도, 한글은 1자=3바이트), 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
     프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`
   - 관리자가 등록·초기화한 계정은 `password_change_required` → access token claim `pwc`. 이 토큰은 공개 API ·
     `GET /api/auth/me` · `POST /api/auth/password` 외에는 403 `A103` (`PasswordChangeRequiredFilter`). 프론트는 `/password` 로 이동

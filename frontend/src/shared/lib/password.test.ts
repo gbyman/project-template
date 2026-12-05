@@ -15,10 +15,13 @@ describe('passwordSchema', () => {
     },
   )
 
-  it('allows 100 chars and rejects 101', () => {
-    expect(passwordSchema.safeParse('a1'.repeat(50)).success).toBe(true)
-    const result = passwordSchema.safeParse('a1'.repeat(50) + 'b')
-    expect(result.success).toBe(false)
-    expect(result.error?.issues[0].message).toBe(PASSWORD_RULE_MESSAGE)
+  it('limits to 72 UTF-8 bytes like bcrypt (Hangul counts 3)', () => {
+    expect(passwordSchema.safeParse('a1'.repeat(36)).success).toBe(true)
+    expect(passwordSchema.safeParse('가'.repeat(20) + 'a1').success).toBe(true)
+    for (const pw of ['a1'.repeat(36) + 'b', '가'.repeat(24) + 'a1']) {
+      const result = passwordSchema.safeParse(pw)
+      expect(result.success).toBe(false)
+      expect(result.error?.issues[0].message).toBe(PASSWORD_RULE_MESSAGE)
+    }
   })
 })

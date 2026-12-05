@@ -24,10 +24,22 @@ class PasswordPolicyTest {
         assertThat(PasswordPolicy.violation(password)).contains(PasswordPolicy.RULE_MESSAGE);
     }
 
+    /** bcrypt 는 72바이트까지만 받는다 (넘으면 해시 단계에서 예외 → 500) */
     @Test
-    void rejects101Chars() {
-        assertThat(PasswordPolicy.violation("a1".repeat(50))).isEmpty();
-        assertThat(PasswordPolicy.violation("a1".repeat(50) + "b")).contains(PasswordPolicy.RULE_MESSAGE);
+    void limitsToBcrypt72Bytes() {
+        assertThat(PasswordPolicy.violation("a1".repeat(36))).isEmpty();
+        assertThat(PasswordPolicy.violation("a1".repeat(36) + "b")).contains(PasswordPolicy.RULE_MESSAGE);
+        assertThat(PasswordPolicy.violation("가".repeat(20) + "a1")).isEmpty();        // 62바이트
+        assertThat(PasswordPolicy.violation("가".repeat(24) + "a1")).contains(PasswordPolicy.RULE_MESSAGE);   // 74바이트
+    }
+
+    @Test
+    void longestAllowedPasswordCanBeHashed() {
+        var encoder = org.springframework.security.crypto.factory.PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        for (String pw : new String[]{"a1".repeat(36), "가".repeat(23) + "a1!"}) {
+            assertThat(PasswordPolicy.violation(pw)).isEmpty();
+            assertThat(encoder.matches(pw, encoder.encode(pw))).isTrue();
+        }
     }
 
     @Test
