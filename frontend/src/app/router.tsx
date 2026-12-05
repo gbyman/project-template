@@ -9,6 +9,7 @@ import { page } from './page'
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
 const HomePage = lazy(() => import('@/features/home/HomePage'))
 const PasswordChangePage = lazy(() => import('@/features/auth/PasswordChangePage'))
+const UserAdminPage = lazy(() => import('@/features/user-admin/UserAdminPage'))
 const NotFoundPage = lazy(() => import('./NotFoundPage'))
 
 export const router = createBrowserRouter([
@@ -22,8 +23,8 @@ export const router = createBrowserRouter([
           { index: true, element: page(<HomePage />) },
           { path: 'password', element: page(<PasswordChangePage />) },
           ...sampleRoutes, // @sample
-          // ADMIN 전용 라우트 예시:
-          // { element: <ProtectedRoute requireAdmin />, children: [{ path: 'admin/users', element: page(<UserAdminPage />) }] },
+          // ADMIN 전용 라우트 (메뉴는 layouts/AppLayout 의 MENUS 에 roles: ['ADMIN'])
+          { element: <ProtectedRoute requireAdmin />, children: [{ path: 'admin/users', element: page(<UserAdminPage />) }] },
           { path: '*', element: page(<NotFoundPage />) },
         ],
       },

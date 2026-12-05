@@ -1,0 +1,55 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '@/shared/api/client'
+import type { PageParams, PageResponse } from '@/shared/api/types'
+import type { UserCreateForm, UserRow, UserSearch } from './types'
+
+/** 사용자 관리 (ADMIN) - 모든 변경 후 목록을 다시 읽는다 */
+export const userAdminKeys = {
+  all: ['admin-users'] as const,
+  list: (search: UserSearch, page: PageParams) => [...userAdminKeys.all, 'list', search, page] as const,
+}
+
+const BASE = '/api/admin/users'
+
+/** 빈 문자열·undefined 파라미터는 보내지 않는다 (false 는 조건이므로 보낸다) */
+function clean<T extends object>(params: T): Partial<T> {
+  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null)) as Partial<T>
+}
+
+export function useUserList(search: UserSearch, page: PageParams) {
+  return useQuery({
+    queryKey: userAdminKeys.list(search, page),
+    queryFn: () => api.get<PageResponse<UserRow>>(BASE, { params: clean({ ...search, ...page }) }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+function useUserMutation<TVariables>(mutationFn: (variables: TVariables) => Promise<unknown>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: userAdminKeys.all }),
+  })
+}
+
+export function useCreateUser() {
+  return useUserMutation((form: UserCreateForm) => api.post<number>(BASE, clean(form)))
+}
+
+export function useResetUserPassword() {
+  return useUserMutation(({ loginId, password }: { loginId: string; password: string }) =>
+    api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/reset-password`, { password }),
+  )
+}
+
+export function useDisableUser() {
+  return useUserMutation((loginId: string) => api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/disable`))
+}
+
+export function useEnableUser() {
+  return useUserMutation((loginId: string) => api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/enable`))
+}
+
+export function useUnlockUser() {
+  return useUserMutation((loginId: string) => api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/unlock`))
+}

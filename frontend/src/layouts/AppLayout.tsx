@@ -1,24 +1,26 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { House, KeyRound, LogOut } from 'lucide-react'
-import { Button } from '@/shared/ui/button'
+import { House, KeyRound, LogOut, Users } from 'lucide-react'
+import { Button, buttonVariants } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
 import { logout } from '@/features/auth/api'
-import { useAuthStore } from '@/features/auth/authStore'
+import { isAdmin, useAuthStore } from '@/features/auth/authStore'
 import { sampleMenus } from '@/features/sample' // @sample
 import type { MenuItem } from './menu'
 
-/** 메뉴 정의 - 권한별 메뉴가 필요하면 MenuItem 에 roles 필드를 추가해 필터링 */
+/** 메뉴 정의 - roles 가 있으면 그 역할에게만 표시 (화면 접근은 라우트 가드 + 백엔드가 강제, 메뉴는 UX 용) */
 const MENUS: MenuItem[] = [
   { to: '/', label: '홈', icon: House, end: true },
   ...sampleMenus, // @sample
+  { to: '/admin/users', label: '사용자 관리', icon: Users, roles: ['ADMIN'] },
 ]
 
 export function AppLayout() {
   const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
+  const menus = MENUS.filter((m) => !m.roles || (user != null && m.roles.includes(user.role)))
 
   const onLogout = async () => {
     await logout()
@@ -30,7 +32,7 @@ export function AppLayout() {
       <aside className="hidden w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
         <div className="flex h-14 items-center px-5 text-base font-semibold">{env.appTitle}</div>
         <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
-          {MENUS.map((m) => (
+          {menus.map((m) => (
             <NavLink
               key={m.to}
               to={m.to}
@@ -54,12 +56,10 @@ export function AppLayout() {
           <span className="text-sm">
             {user?.name} <span className="text-muted-foreground">({user?.loginId})</span>
           </span>
-          {user?.role === 'ADMIN' && <Badge>ADMIN</Badge>}
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/password">
-              <KeyRound /> 비밀번호 변경
-            </Link>
-          </Button>
+          {isAdmin(user) && <Badge>ADMIN</Badge>}
+          <Link to="/password" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            <KeyRound /> 비밀번호 변경
+          </Link>
           <Button variant="ghost" size="sm" onClick={onLogout}>
             <LogOut /> 로그아웃
           </Button>
