@@ -91,7 +91,7 @@ expect_fail_unchanged() {
 
 # 패키지 폴더 (@SpringBootApplication 이 있는 곳, make init 후에도 찾는다)
 base_dir() {
-  (cd "$SANDBOX" && dirname "$(grep -rl '@SpringBootApplication' backend/src/main/java | head -1)")
+  (cd "$SANDBOX" && dirname "$(grep -rlE '^@SpringBootApplication' backend/src/main/java | head -1)")
 }
 
 # 남은 샘플 폴더 (없으면 빈 문자열)
@@ -103,6 +103,13 @@ sample_dirs_left() {
 markers_left() {
   (cd "$SANDBOX" && git grep -nE '>>> sample|<<< sample|// @sample[[:space:]]*$' -- \
     backend/src frontend/src CLAUDE.md README.md docs ':!docs/superpowers' ':!*.java' 2>/dev/null)
+}
+
+# 지금 있는 마이그레이션의 최대 V 번호 + 1 (새 V 파일이 추가돼도 테스트를 고치지 않게)
+next_drop_file() {
+  local max
+  max="$(ls "$SANDBOX/$MIGRATION" | sed -n 's/^V\([0-9][0-9]*\)[._].*/\1/p' | sort -n | tail -1)"
+  echo "V$((10#$max + 1))__drop_sample_tables.sql"
 }
 
 drop_files() {
@@ -148,21 +155,23 @@ expect_fail_unchanged "refuses unbalanced markers without changing files" "appli
 
 new_sandbox
 echo "local edit" >> "$SANDBOX/README.md"   # 미리보기는 작업 중인 트리에서도 허용
+next_drop="$(next_drop_file)"
 before="$(snapshot)"
 run_remove --dry-run
 if [[ $STATUS -ne 0 ]]; then
-  fail "dry-run lists folders, blocks and V4 file without changes" "exit $STATUS. output: $OUT"
-elif [[ "$OUT" != *"frontend/src/features/sample"* || "$OUT" != *"$APP_YML"* || "$OUT" != *"V4__drop_sample_tables.sql"* ]]; then
-  fail "dry-run lists folders, blocks and V4 file without changes" "missing items in output: $OUT"
+  fail "dry-run lists folders, blocks and the next V file without changes" "exit $STATUS. output: $OUT"
+elif [[ "$OUT" != *"frontend/src/features/sample"* || "$OUT" != *"$APP_YML"* || "$OUT" != *"$next_drop"* ]]; then
+  fail "dry-run lists folders, blocks and the next V file without changes" "missing items in output: $OUT"
 elif [[ "$(snapshot)" != "$before" ]]; then
-  fail "dry-run lists folders, blocks and V4 file without changes" "files changed"
+  fail "dry-run lists folders, blocks and the next V file without changes" "files changed"
 else
-  pass "dry-run lists folders, blocks and V4 file without changes"
+  pass "dry-run lists folders, blocks and the next V file without changes"
 fi
 
 # ---------- 삭제 ----------
 
 new_sandbox
+next_drop="$(next_drop_file)"
 run_remove
 left_dirs="$(sample_dirs_left)"
 left_markers="$(markers_left)"
@@ -171,7 +180,7 @@ if [[ $STATUS -ne 0 || "$OUT" != *"완료"* ]]; then
   fail "removes sample folders, markers and adds drop migration" "exit $STATUS. output: $OUT"
 elif [[ -n "$left_dirs" || -n "$left_markers" ]]; then
   fail "removes sample folders, markers and adds drop migration" "left: $left_dirs $left_markers"
-elif [[ "$drop" != "V4__drop_sample_tables.sql" || "$(tr -d '\n' < "$SANDBOX/$MIGRATION/$drop")" != *"DROP TABLE IF EXISTS notice;"* ]]; then
+elif [[ "$drop" != "$next_drop" || "$(tr -d '\n' < "$SANDBOX/$MIGRATION/$drop")" != *"DROP TABLE IF EXISTS notice;"* ]]; then
   fail "removes sample folders, markers and adds drop migration" "drop migration: '$drop'"
 elif grep -q "notice" "$SANDBOX/backend/src/main/resources/db/seed/R__seed_local_data.sql" \
   || grep -q "sample" "$SANDBOX/$ROUTER" "$SANDBOX/$LAYOUT"; then

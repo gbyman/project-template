@@ -50,7 +50,7 @@ if [[ -z "$TOPLEVEL" || "$(cd "$TOPLEVEL" && pwd -P)" != "$ROOT" ]]; then
   die "git 저장소가 아닙니다 ($ROOT)." "결과를 git diff 로 확인하고 되돌릴 수 있도록 git 저장소에서 실행하세요."
 fi
 
-APP_CLASS="$(grep -rl '@SpringBootApplication' backend/src/main/java 2>/dev/null | head -1)"
+APP_CLASS="$(grep -rlE '^@SpringBootApplication' backend/src/main/java 2>/dev/null | head -1)"
 [[ -n "$APP_CLASS" ]] || die "@SpringBootApplication 클래스를 찾지 못했습니다 (backend/src/main/java)."
 BASE_REL="$(dirname "${APP_CLASS#backend/src/main/java/}")"
 
