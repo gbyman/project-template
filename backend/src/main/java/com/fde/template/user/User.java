@@ -101,6 +101,10 @@ public class User extends BaseTimeEntity {
         this.enabled = true;
     }
 
+    public void changeRole(UserRole role) {
+        this.role = role;
+    }
+
     /** 다음 로그인부터 비밀번호 변경을 강제 */
     public void requirePasswordChange() {
         this.passwordChangeRequired = true;

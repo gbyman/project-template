@@ -6,6 +6,7 @@ import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.api.PageQuery;
 import com.fde.template.common.api.PageResponse;
 import com.fde.template.user.dto.UserAdminDtos.PasswordResetRequest;
+import com.fde.template.user.dto.UserAdminDtos.RoleChangeRequest;
 import com.fde.template.user.dto.UserAdminDtos.UserCreateRequest;
 import com.fde.template.user.dto.UserAdminDtos.UserRow;
 import com.fde.template.user.dto.UserAdminDtos.UserSearchCondition;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -57,6 +59,13 @@ public class UserAdminController {
     @PostMapping("/{loginId}/disable")
     public ApiResponse<Void> disable(@PathVariable String loginId) {
         userAdminService.disable(loginId);
+        return ok();
+    }
+
+    @Operation(summary = "권한 변경", description = "로그인 세션(refresh token) 폐기 - 다시 로그인해야 반영. 자기 자신 강등은 거부")
+    @PatchMapping("/{loginId}/role")
+    public ApiResponse<Void> changeRole(@PathVariable String loginId, @Valid @RequestBody RoleChangeRequest request) {
+        userAdminService.changeRole(loginId, request.role());
         return ok();
     }
 

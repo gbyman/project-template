@@ -38,6 +38,10 @@ public final class UserAdminDtos {
     public record PasswordResetRequest(@NotBlank @Password String password) {
     }
 
+    /** 권한 변경 - 같은 역할이면 아무것도 바꾸지 않는다 */
+    public record RoleChangeRequest(@NotNull UserRole role) {
+    }
+
     // ---------------- Response ----------------
 
     /** 목록 행 (MyBatis). 전화번호(암호화 컬럼)는 목록에 없다 */

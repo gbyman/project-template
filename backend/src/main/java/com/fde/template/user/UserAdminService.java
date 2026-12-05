@@ -42,6 +42,7 @@ public class UserAdminService {
     private final UserQueryMapper userQueryMapper;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ActiveAdminGuard activeAdminGuard;
 
     public PageResponse<UserRow> search(UserSearchCondition cond, PageQuery page) {
         String sortKey = page.safeSort(SORT_COLUMNS.keySet(), "createdAt");
@@ -53,7 +54,7 @@ public class UserAdminService {
     /** 등록 - 첫 로그인 때 비밀번호 변경 강제 */
     @Transactional
     public Long create(UserCreateRequest request) {
-        User actor = requireActiveAdmin();
+        User actor = activeAdminGuard.require();
         if (userRepository.existsByLoginId(request.loginId())) {
             throw new BusinessException(UserErrorCode.DUPLICATE_LOGIN_ID, "loginId",
                     UserErrorCode.DUPLICATE_LOGIN_ID.message());
@@ -70,7 +71,7 @@ public class UserAdminService {
     /** 비밀번호 초기화 - 변경 강제 + 잠금 해제 + 그 사용자의 refresh token 폐기 */
     @Transactional
     public void resetPassword(String loginId, String rawPassword) {
-        User actor = requireActiveAdmin();
+        User actor = activeAdminGuard.require();
         User user = find(loginId);
         rejectPasswordSameAsLoginId(rawPassword, loginId);
         user.resetPasswordByAdmin(passwordEncoder.encode(rawPassword));
@@ -99,9 +100,41 @@ public class UserAdminService {
         log.info("[User] disabled loginId={} by={}", loginId, actor.getLoginId());
     }
 
+    /**
+     * 권한 변경 + refresh token 폐기 (다음 로그인부터 새 역할). 같은 역할이면 아무것도 바꾸지 않는다.
+     * 강등은 사용 중지와 같이 사용 가능한 관리자 행을 먼저 잠가, 관리자 둘이 동시에 서로를 강등해도 관리자가 남게 한다
+     * (먼저 강등된 쪽은 잠금을 얻은 뒤 요청자 확인에서 403). 요청자는 늘 사용 가능한 관리자이므로 자기 강등만 막으면 마지막 관리자가 남는다.
+     */
+    @Transactional
+    public void changeRole(String loginId, UserRole role) {
+        User actor;
+        User user;
+        boolean demotion = role != UserRole.ADMIN;
+        if (demotion) {
+            List<User> enabledAdmins = userRepository.findEnabledAdminsForUpdate();
+            Long actorId = currentUserId();
+            actor = enabledAdmins.stream().filter(a -> a.getId().equals(actorId)).findFirst()
+                    .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
+            user = find(loginId);
+            if (user.getId().equals(actor.getId())) {
+                throw new BusinessException(UserErrorCode.CANNOT_DEMOTE_ADMIN);
+            }
+        } else {
+            actor = activeAdminGuard.require();
+            user = find(loginId);
+        }
+        UserRole before = user.getRole();
+        if (before == role) {
+            return;
+        }
+        user.changeRole(role);
+        refreshTokenRepository.deleteAllByUserId(user.getId());
+        log.info("[User] role changed loginId={} {}->{} by={}", loginId, before, role, actor.getLoginId());
+    }
+
     @Transactional
     public void enable(String loginId) {
-        User actor = requireActiveAdmin();
+        User actor = activeAdminGuard.require();
         find(loginId).enable();
         log.info("[User] enabled loginId={} by={}", loginId, actor.getLoginId());
     }
@@ -109,7 +142,7 @@ public class UserAdminService {
     /** 로그인 잠금 해제 + 실패 횟수 초기화 */
     @Transactional
     public void unlock(String loginId) {
-        User actor = requireActiveAdmin();
+        User actor = activeAdminGuard.require();
         find(loginId).clearLoginFailures();
         log.info("[User] unlocked loginId={} by={}", loginId, actor.getLoginId());
     }
@@ -129,10 +162,4 @@ public class UserAdminService {
         return SecurityUtils.currentUserId().orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
     }
 
-    /** 요청자가 DB 에서도 사용 가능한 ADMIN 인지 (토큰의 역할만 믿지 않는다) */
-    private User requireActiveAdmin() {
-        return userRepository.findById(currentUserId())
-                .filter(u -> u.isEnabled() && u.getRole() == UserRole.ADMIN)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
-    }
 }
