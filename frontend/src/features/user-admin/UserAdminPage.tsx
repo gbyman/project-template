@@ -14,7 +14,7 @@ import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/features/auth/authStore'
-import { useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
+import { useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
@@ -22,9 +22,9 @@ import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } 
 const ALL = '__ALL__'
 const INITIAL_SEARCH: UserSearch = { keyword: '', role: undefined, enabled: undefined }
 
-type ConfirmAction = { kind: 'disable' | 'enable' | 'unlock'; row: UserRow }
+type ConfirmAction = { kind: 'disable' | 'enable' | 'unlock'; row: UserRow } | { kind: 'role'; row: UserRow; role: UserRole }
 
-const CONFIRM_TEXT: Record<ConfirmAction['kind'], { title: string; description: string; done: string }> = {
+const CONFIRM_TEXT: Record<Exclude<ConfirmAction['kind'], 'role'>, { title: string; description: string; done: string }> = {
   disable: {
     title: '사용 중지',
     description: '로그인할 수 없게 되고 로그인 중인 세션이 끊깁니다. (이미 받은 화면 권한은 최대 30분 유지)',
@@ -34,7 +34,18 @@ const CONFIRM_TEXT: Record<ConfirmAction['kind'], { title: string; description: 
   unlock: { title: '잠금 해제', description: '로그인 실패로 잠긴 계정을 지금 풉니다.', done: '잠금을 해제했습니다.' },
 }
 
-/** 사용자 관리 (ADMIN) - 목록·검색, 등록, 비밀번호 초기화, 사용 중지/재사용, 잠금 해제. 권한은 백엔드가 강제 */
+function confirmText(action: ConfirmAction) {
+  if (action.kind === 'role') {
+    return {
+      title: '권한 변경',
+      description: `${action.row.name}(${action.row.loginId})의 역할을 ${ROLE_LABEL[action.role]}로 바꿉니다. 다시 로그인해야 반영됩니다.`,
+      done: '권한을 변경했습니다.',
+    }
+  }
+  return CONFIRM_TEXT[action.kind]
+}
+
+/** 사용자 관리 (ADMIN) - 목록·검색, 등록, 권한 변경, 비밀번호 초기화, 사용 중지/재사용, 잠금 해제. 권한은 백엔드가 강제 */
 export default function UserAdminPage() {
   const me = useAuthStore((s) => s.user)
   const [form, setForm] = useState<UserSearch>(INITIAL_SEARCH)
@@ -48,6 +59,7 @@ export default function UserAdminPage() {
   const disableMutation = useDisableUser()
   const enableMutation = useEnableUser()
   const unlockMutation = useUnlockUser()
+  const roleMutation = useChangeUserRole()
 
   const sorting: SortingState = pageParams.sort ? [{ id: pageParams.sort, desc: pageParams.direction === 'DESC' }] : []
 
@@ -98,6 +110,15 @@ export default function UserAdminPage() {
                   잠금 해제
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isMe}
+                title={isMe ? '자기 자신의 권한은 바꿀 수 없습니다.' : undefined}
+                onClick={() => setConfirm({ kind: 'role', row: u, role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' })}
+              >
+                {u.role === 'ADMIN' ? '사용자로 변경' : '관리자로 변경'}
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setResetTarget(u.loginId)}>
                 비밀번호 초기화
               </Button>
@@ -138,10 +159,14 @@ export default function UserAdminPage() {
 
   const onConfirm = async () => {
     if (!confirm) return
-    const mutation = { disable: disableMutation, enable: enableMutation, unlock: unlockMutation }[confirm.kind]
     try {
-      await mutation.mutateAsync(confirm.row.loginId)
-      toast.success(CONFIRM_TEXT[confirm.kind].done)
+      if (confirm.kind === 'role') {
+        await roleMutation.mutateAsync({ loginId: confirm.row.loginId, role: confirm.role })
+      } else {
+        const mutation = { disable: disableMutation, enable: enableMutation, unlock: unlockMutation }[confirm.kind]
+        await mutation.mutateAsync(confirm.row.loginId)
+      }
+      toast.success(confirmText(confirm).done)
     } catch {
       // 오류 토스트(U002 등)는 QueryClient 전역 onError 가 처리
     }
@@ -244,8 +269,8 @@ export default function UserAdminPage() {
       <ConfirmDialog
         open={confirm != null}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={confirm ? `${CONFIRM_TEXT[confirm.kind].title}: ${confirm.row.loginId}` : ''}
-        description={confirm ? CONFIRM_TEXT[confirm.kind].description : undefined}
+        title={confirm ? `${confirmText(confirm).title}: ${confirm.row.loginId}` : ''}
+        description={confirm ? confirmText(confirm).description : undefined}
         destructive={confirm?.kind === 'disable'}
         onConfirm={onConfirm}
       />

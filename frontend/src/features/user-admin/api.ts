@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
 import type { PageParams, PageResponse } from '@/shared/api/types'
-import type { UserCreateForm, UserRow, UserSearch } from './types'
+import type { UserCreateForm, UserRole, UserRow, UserSearch } from './types'
 
 /** 사용자 관리 (ADMIN) - 모든 변경 후 목록을 다시 읽는다 */
 export const userAdminKeys = {
@@ -52,4 +52,11 @@ export function useEnableUser() {
 
 export function useUnlockUser() {
   return useUserMutation((loginId: string) => api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/unlock`))
+}
+
+/** 권한 변경 - 대상은 다시 로그인해야 새 권한이 반영된다 (백엔드가 refresh token 폐기) */
+export function useChangeUserRole() {
+  return useUserMutation(({ loginId, role }: { loginId: string; role: UserRole }) =>
+    api.patch<void>(`${BASE}/${encodeURIComponent(loginId)}/role`, { role }),
+  )
 }

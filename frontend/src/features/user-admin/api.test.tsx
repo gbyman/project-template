@@ -7,6 +7,7 @@ import type { PageResponse } from '@/shared/api/types'
 import { createTestQueryClient } from '@/test/render'
 import { ok, server } from '@/test/server'
 import {
+  useChangeUserRole,
   useCreateUser,
   useDisableUser,
   useEnableUser,
@@ -85,5 +86,30 @@ describe('user admin mutations', () => {
     for (const [arg] of invalidate.mock.calls) {
       expect(arg).toEqual({ queryKey: userAdminKeys.all })
     }
+  })
+})
+
+describe('useChangeUserRole', () => {
+  it('sends PATCH with role and invalidates the list', async () => {
+    let body: unknown
+    let loginId: string | undefined
+    server.use(
+      http.patch('/api/admin/users/:loginId/role', async ({ request, params }) => {
+        loginId = params.loginId as string
+        body = await request.json()
+        return ok(null)
+      }),
+    )
+    const { client, wrapper } = wrapperWith()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useChangeUserRole(), { wrapper })
+
+    await act(async () => {
+      await result.current.mutateAsync({ loginId: 'kim.01', role: 'ADMIN' })
+    })
+
+    expect(loginId).toBe('kim.01')
+    expect(body).toEqual({ role: 'ADMIN' })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: userAdminKeys.all })
   })
 })
