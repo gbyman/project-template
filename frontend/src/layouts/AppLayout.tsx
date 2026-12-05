@@ -1,5 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router'
-import { House, LogOut } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { House, KeyRound, LogOut } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
@@ -55,6 +55,11 @@ export function AppLayout() {
             {user?.name} <span className="text-muted-foreground">({user?.loginId})</span>
           </span>
           {user?.role === 'ADMIN' && <Badge>ADMIN</Badge>}
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/password">
+              <KeyRound /> 비밀번호 변경
+            </Link>
+          </Button>
           <Button variant="ghost" size="sm" onClick={onLogout}>
             <LogOut /> 로그아웃
           </Button>

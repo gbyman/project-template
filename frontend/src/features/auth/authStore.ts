@@ -5,6 +5,8 @@ export interface AuthUser {
   loginId: string
   name: string
   role: 'USER' | 'ADMIN' | string
+  /** 관리자가 등록·초기화한 비밀번호 → /password 에서 바꾸기 전에는 다른 화면·API 사용 불가 (백엔드 A103) */
+  passwordChangeRequired: boolean
 }
 
 type AuthStatus = 'initializing' | 'authenticated' | 'anonymous'
@@ -16,6 +18,8 @@ interface AuthState {
   status: AuthStatus
   setSession: (accessToken: string, user: AuthUser) => void
   clear: () => void
+  /** 서버가 A103(비밀번호 변경 필요)을 주면 표시 → ProtectedRoute 가 /password 로 보낸다 */
+  requirePasswordChange: () => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -24,6 +28,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   status: 'initializing',
   setSession: (accessToken, user) => set({ accessToken, user, status: 'authenticated' }),
   clear: () => set({ accessToken: null, user: null, status: 'anonymous' }),
+  requirePasswordChange: () => set((s) => (s.user ? { user: { ...s.user, passwordChangeRequired: true } } : {})),
 }))
 
 export const isAdmin = (user: AuthUser | null) => user?.role === 'ADMIN'

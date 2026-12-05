@@ -207,3 +207,22 @@ describe('http error normalization', () => {
     await expect(api.get('/api/down')).rejects.toMatchObject({ code: 'NETWORK', status: 0 })
   })
 })
+
+describe('password change required (A103)', () => {
+  it('marks the session as needing a password change on A103', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    server.use(mock.get('/api/x', () => fail(403, 'A103', '비밀번호를 변경해야 합니다.')))
+
+    await expect(api.get('/api/x')).rejects.toMatchObject({ code: 'A103' })
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(true)
+    expect(useAuthStore.getState().accessToken).toBe('tok')
+  })
+
+  it('leaves the session alone on other 403 errors', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    server.use(mock.get('/api/x', () => fail(403, 'A100', '접근 권한이 없습니다.')))
+
+    await expect(api.get('/api/x')).rejects.toMatchObject({ code: 'A100' })
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(false)
+  })
+})

@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, type MemoryRouterProps } from 'react-router'
 import type { AuthUser } from '@/features/auth/authStore'
 
 /** 테스트마다 새 QueryClient (캐시 공유 방지, 재시도 없음) */
@@ -15,8 +15,11 @@ export function createTestQueryClient() {
   })
 }
 
+/** '/path' 또는 { pathname, state } (location.state 가 필요한 화면) */
+type Route = NonNullable<MemoryRouterProps['initialEntries']>[number]
+
 interface Options extends Omit<RenderOptions, 'wrapper'> {
-  route?: string
+  route?: Route
   queryClient?: QueryClient
 }
 
@@ -33,5 +36,11 @@ export function renderWithProviders(ui: ReactElement, { route = '/', queryClient
   return { user: userEvent.setup(), queryClient: client, ...render(ui, { wrapper: Wrapper, ...options }) }
 }
 
-export const testUser: AuthUser = { id: 1, loginId: 'user', name: '사용자', role: 'USER' }
-export const testAdmin: AuthUser = { id: 2, loginId: 'admin', name: '관리자', role: 'ADMIN' }
+export const testUser: AuthUser = { id: 1, loginId: 'user', name: '사용자', role: 'USER', passwordChangeRequired: false }
+export const testAdmin: AuthUser = {
+  id: 2,
+  loginId: 'admin',
+  name: '관리자',
+  role: 'ADMIN',
+  passwordChangeRequired: false,
+}

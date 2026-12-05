@@ -5,6 +5,11 @@ import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { useAuthStore } from './authStore'
 import { ProtectedRoute } from './ProtectedRoute'
 
+function PasswordProbe() {
+  const state = useLocation().state as { from?: string } | null
+  return <p>password page (from: {state?.from})</p>
+}
+
 function LoginProbe() {
   const state = useLocation().state as { from?: string } | null
   return <p>login page (from: {state?.from})</p>
@@ -17,6 +22,7 @@ function renderRoutes(route: string) {
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<p>home</p>} />
         <Route path="/items" element={<p>items</p>} />
+        <Route path="/password" element={<PasswordProbe />} />
       </Route>
       <Route element={<ProtectedRoute requireAdmin />}>
         <Route path="/admin" element={<p>admin area</p>} />
@@ -55,5 +61,23 @@ describe('ProtectedRoute', () => {
     useAuthStore.getState().setSession('tok', testAdmin)
     renderRoutes('/admin')
     expect(screen.getByText('admin area')).toBeInTheDocument()
+  })
+
+  it('sends users who must change their password to /password, remembering the path', () => {
+    useAuthStore.getState().setSession('tok', { ...testUser, passwordChangeRequired: true })
+    renderRoutes('/items?keyword=a')
+    expect(screen.getByText('password page (from: /items?keyword=a)')).toBeInTheDocument()
+  })
+
+  it('lets users who must change their password stay on /password', () => {
+    useAuthStore.getState().setSession('tok', { ...testUser, passwordChangeRequired: true })
+    renderRoutes('/password')
+    expect(screen.getByText('password page (from: )')).toBeInTheDocument()
+  })
+
+  it('sends admins who must change their password to /password from admin routes too', () => {
+    useAuthStore.getState().setSession('tok', { ...testAdmin, passwordChangeRequired: true })
+    renderRoutes('/admin')
+    expect(screen.getByText('password page (from: /admin)')).toBeInTheDocument()
   })
 })

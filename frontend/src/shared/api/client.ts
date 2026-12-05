@@ -10,6 +10,7 @@ import { ApiError, type ApiResponse } from './types'
  *  2) Authorization: Bearer {accessToken}
  *  3) 401 → refresh token(cookie)으로 1회 재발급 후 원요청 재시도 (동시 요청은 refresh 1번만)
  *  4) 모든 실패를 ApiError 로 정규화
+ *  5) 403 A103(비밀번호 변경 필요) → 세션에 표시 → ProtectedRoute 가 /password 로 이동
  */
 export const http = axios.create({
   baseURL: env.apiBaseUrl,
@@ -27,6 +28,8 @@ interface TokenResponse {
 }
 
 const AUTH_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout']
+/** 백엔드 CommonErrorCode.PASSWORD_CHANGE_REQUIRED */
+const PASSWORD_CHANGE_REQUIRED = 'A103'
 
 http.interceptors.request.use((config) => {
   config.headers.set('X-Trace-Id', newTraceId())
@@ -81,7 +84,12 @@ http.interceptors.response.use(
         return Promise.reject(refreshError)
       }
     }
-    return Promise.reject(await toApiErrorAsync(error))
+    const apiError = await toApiErrorAsync(error)
+    if (apiError.status === 403 && apiError.code === PASSWORD_CHANGE_REQUIRED) {
+      // 다른 탭에서 받은 토큰 등 - 화면 이동은 ProtectedRoute 가 store 변화를 보고 처리
+      useAuthStore.getState().requirePasswordChange()
+    }
+    return Promise.reject(apiError)
   },
 )
 
