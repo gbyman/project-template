@@ -40,6 +40,22 @@ describe('useBatchExecutions', () => {
   })
 })
 
+describe('polling after a run', () => {
+  it('keeps polling for a while even before the new execution appears', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/admin/batch/executions', () => {
+        calls += 1
+        return ok(emptyPage)
+      }),
+    )
+    const { wrapper } = wrapperWith()
+    renderHook(() => useBatchExecutions({}, { page: 0, size: 20 }, Date.now() + 5000), { wrapper })
+
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2), { timeout: 3000 })
+  })
+})
+
 describe('batch mutations', () => {
   it('runs a batch with values as query params and invalidates batch queries', async () => {
     let url: URL | undefined

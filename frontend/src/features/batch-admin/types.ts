@@ -50,6 +50,9 @@ export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = {
   UNKNOWN: '알 수 없음',
 }
 
+/** 서버가 붙이는 실행 값 - 다시 실행할 때 보내지 않는다 (백엔드 BatchParams.RESERVED) */
+export const RESERVED_PARAMS: readonly string[] = ['requestedAt', 'requestedBy']
+
 /** 실행 중으로 보는 상태 (백엔드 BatchAdminService.RUNNING_STATUSES) */
 export const RUNNING_STATUSES: readonly BatchStatus[] = ['STARTING', 'STARTED', 'STOPPING']
 

@@ -105,4 +105,35 @@ describe('BatchRunDialog', () => {
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(Object.fromEntries(calls[0].searchParams)).toEqual({ count: '5', baseDate: '2026-11-30' })
   })
+
+  it('re-runs a job without declared inputs with the previous values as they were', async () => {
+    const calls = captureRun()
+    const legacy: BatchJobInfo = { ...job, name: 'test-legacy', label: '기존 방식 배치', parameters: [] }
+    const user = userEvent.setup()
+    renderWithProviders(
+      <BatchRunDialog
+        job={legacy}
+        initial={{ legacy: 'x', baseDate: '2026-11-30', requestedBy: 'admin', requestedAt: '2026-12-05T10:00:00' }}
+        onOpenChange={() => {}}
+      />,
+    )
+
+    expect(screen.getByText('이전 실행 값으로 실행합니다: legacy=x, baseDate=2026-11-30')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '실행' }))
+
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(Object.fromEntries(calls[0].searchParams)).toEqual({ legacy: 'x', baseDate: '2026-11-30' })
+  })
+
+  it('runs a job without declared inputs and no previous values with nothing', async () => {
+    const calls = captureRun()
+    const user = userEvent.setup()
+    renderWithProviders(<BatchRunDialog job={{ ...job, parameters: [] }} onOpenChange={() => {}} />)
+
+    expect(screen.getByText('입력값 없이 실행합니다.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '실행' }))
+
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(Object.fromEntries(calls[0].searchParams)).toEqual({})
+  })
 })

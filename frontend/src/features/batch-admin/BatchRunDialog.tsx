@@ -8,8 +8,9 @@ import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
 import { isApiError } from '@/shared/api/types'
 import { useRunBatch } from './api'
+import { formatParams } from './format'
 import { buildParamSchema, initialValues } from './paramSchema'
-import type { BatchJobInfo, BatchParamType } from './types'
+import { RESERVED_PARAMS, type BatchJobInfo, type BatchParamType } from './types'
 
 const INPUT_TYPE: Record<BatchParamType, string> = { LONG: 'number', DATE: 'date', STRING: 'text' }
 
@@ -19,12 +20,25 @@ interface Props {
   /** "같은 값으로 다시 실행" 의 이전 실행 값 (선언된 이름만 쓴다) */
   initial?: Record<string, string>
   onOpenChange: (open: boolean) => void
+  /** 실행 요청이 받아들여진 뒤 (화면이 이력을 잠깐 촘촘히 다시 읽게) */
+  onStarted?: () => void
 }
 
 /** 배치 실행 폼 - 배치가 선언한 입력값으로 만든다. 실행은 비동기 (결과는 이력에서 확인) */
-export function BatchRunDialog({ job, initial, onOpenChange }: Props) {
+export function BatchRunDialog({ job, initial, onOpenChange, onStarted }: Props) {
   const params = useMemo(() => job?.parameters ?? [], [job])
   const schema = useMemo(() => buildParamSchema(params), [params])
+  /**
+   * 입력값을 선언하지 않은 배치(parameters() 직접 구현)는 폼이 없으므로, 다시 실행할 때 이전 값을 그대로 보낸다
+   * (그 배치가 직접 해석한다). 예약 값은 뺀다.
+   */
+  const passthrough = useMemo(
+    () =>
+      params.length === 0 && initial
+        ? Object.fromEntries(Object.entries(initial).filter(([k]) => !RESERVED_PARAMS.includes(k)))
+        : {},
+    [params, initial],
+  )
   const runMutation = useRunBatch()
   const {
     register,
@@ -41,7 +55,8 @@ export function BatchRunDialog({ job, initial, onOpenChange }: Props) {
   const onSubmit = async (values: Record<string, string>) => {
     if (!job) return
     try {
-      await runMutation.mutateAsync({ name: job.name, values })
+      await runMutation.mutateAsync({ name: job.name, values: params.length === 0 ? passthrough : values })
+      onStarted?.()
       toast.success('배치를 실행했습니다. 결과는 실행 이력에서 확인하세요.')
       onOpenChange(false)
     } catch (e) {
@@ -60,7 +75,13 @@ export function BatchRunDialog({ job, initial, onOpenChange }: Props) {
         </DialogHeader>
 
         <form id="batch-run-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-          {params.length === 0 && <p className="text-sm text-muted-foreground">입력값 없이 실행합니다.</p>}
+          {params.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {Object.keys(passthrough).length > 0
+                ? `이전 실행 값으로 실행합니다: ${formatParams(passthrough)}`
+                : '입력값 없이 실행합니다.'}
+            </p>
+          )}
           {params.map((p) => {
             const id = `batch-param-${p.name}`
             const error = errors[p.name]?.message

@@ -12,7 +12,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
-import { useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
+import { AFTER_RUN_POLL_MS, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
 import { BatchExecutionDialog } from './BatchExecutionDialog'
 import { BatchRunDialog } from './BatchRunDialog'
 import { formatElapsed, formatParams } from './format'
@@ -38,10 +38,12 @@ export default function BatchAdminPage() {
   const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20 })
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
+  /** 실행 직후 잠깐 이력·실행 중 표시를 촘촘히 다시 읽는다 (비동기 실행이라 응답 직후에는 기록이 아직 없을 수 있다) */
+  const [pollUntil, setPollUntil] = useState<number | undefined>()
 
-  const { data: jobs, isPending: jobsPending } = useBatchJobs()
+  const { data: jobs, isPending: jobsPending } = useBatchJobs(pollUntil)
   const { data: jobNames } = useBatchJobNames()
-  const { data, isFetching } = useBatchExecutions(search, pageParams)
+  const { data, isFetching } = useBatchExecutions(search, pageParams, pollUntil)
 
   const rerun = useCallback(
     (row: BatchExecutionRow) => {
@@ -214,7 +216,12 @@ export default function BatchAdminPage() {
         onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
       />
 
-      <BatchRunDialog job={runTarget?.job ?? null} initial={runTarget?.initial} onOpenChange={(open) => !open && setRunTarget(null)} />
+      <BatchRunDialog
+        job={runTarget?.job ?? null}
+        initial={runTarget?.initial}
+        onOpenChange={(open) => !open && setRunTarget(null)}
+        onStarted={() => setPollUntil(Date.now() + AFTER_RUN_POLL_MS)}
+      />
       <BatchExecutionDialog executionId={detailId} onOpenChange={(open) => !open && setDetailId(null)} onRerun={rerun} />
     </div>
   )
