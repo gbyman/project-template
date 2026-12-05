@@ -72,4 +72,51 @@ public class TestBatchJobConfig {
             }
         };
     }
+
+    /** TestBatchGate 가 열릴 때까지 실행 중으로 남는 배치 - 중복 실행 409 확인용 */
+    @Bean
+    public Job testBlockJob(JobRepository jobRepository, PlatformTransactionManager transactionManager) {
+        return new JobBuilder("testBlockJob", jobRepository)
+                .start(new StepBuilder("testBlockStep", jobRepository)
+                        .tasklet((contribution, context) -> {
+                            TestBatchGate.await();
+                            return RepeatStatus.FINISHED;
+                        }, transactionManager)
+                        .build())
+                .build();
+    }
+
+    @Bean
+    public ManualBatchJob testBlockManualJob(Job testBlockJob) {
+        return manual("test-block", testBlockJob);
+    }
+
+    /** 멈춘 실행 정리 테스트 전용 (다른 테스트와 실행 중 상태를 공유하지 않도록 Job 을 따로 둔다) */
+    @Bean
+    public Job testRecoverJob(JobRepository jobRepository, PlatformTransactionManager transactionManager) {
+        return new JobBuilder("testRecoverJob", jobRepository)
+                .start(new StepBuilder("testRecoverStep", jobRepository)
+                        .tasklet((contribution, context) -> RepeatStatus.FINISHED, transactionManager)
+                        .build())
+                .build();
+    }
+
+    @Bean
+    public ManualBatchJob testRecoverManualJob(Job testRecoverJob) {
+        return manual("test-recover", testRecoverJob);
+    }
+
+    private static ManualBatchJob manual(String name, Job job) {
+        return new ManualBatchJob() {
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public Job job() {
+                return job;
+            }
+        };
+    }
 }

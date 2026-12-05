@@ -2,16 +2,19 @@ package com.fde.template.batch;
 
 import static com.fde.template.common.api.ApiResponse.ok;
 
+import java.util.List;
 import java.util.Map;
 
+import com.fde.template.batch.BatchAdminService.Prepared;
 import com.fde.template.batch.BatchJobRunner.BatchResult;
+import com.fde.template.batch.dto.BatchDtos.BatchJobInfo;
 import com.fde.template.common.api.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 관리자 수동 배치 실행 (/api/admin/** = ADMIN 전용, SecurityConfig).
  * 운영 중 "지금 한 번 돌려주세요" 요청 대응용. {@link ManualBatchJob} 빈으로 등록한 Job 만 이름으로 실행한다.
+ * 실행·정리는 요청자를 DB 에서 다시 확인하고, 같은 배치가 실행 중이면 409 B001.
  */
 @Tag(name = "Admin - Batch", description = "배치 수동 실행 (ADMIN)")
 @RestController
@@ -29,33 +33,45 @@ import org.springframework.web.bind.annotation.RestController;
 public class BatchAdminController {
 
     private final BatchJobRunner runner;
-    private final ManualBatchJobRegistry registry;
+    private final BatchAdminService batchAdminService;
     private final AsyncTaskExecutor taskExecutor;
 
     public BatchAdminController(BatchJobRunner runner,
-                                ManualBatchJobRegistry registry,
+                                BatchAdminService batchAdminService,
                                 @Qualifier("applicationTaskExecutor") AsyncTaskExecutor taskExecutor) {
         this.runner = runner;
-        this.registry = registry;
+        this.batchAdminService = batchAdminService;
         this.taskExecutor = taskExecutor;
+    }
+
+    @Operation(summary = "실행 가능한 배치 목록 (입력값 선언·실행 중 여부)")
+    @GetMapping("/jobs")
+    public ApiResponse<List<BatchJobInfo>> jobs() {
+        return ok(batchAdminService.jobs());
     }
 
     @Operation(summary = "등록된 배치 동기 실행 (결과 반환). 파라미터는 query string")
     @PostMapping("/{name}")
     public ApiResponse<BatchResult> run(@PathVariable String name, @RequestParam Map<String, String> query) {
-        ManualBatchJob job = registry.get(name);
-        return ok(runner.run(job.job(), new JobParametersBuilder(job.parameters(query))));
+        Prepared prepared = batchAdminService.prepare(name, query);
+        return ok(runner.run(prepared.job(), prepared.params()));
     }
 
     @Operation(summary = "등록된 배치 비동기 실행 (즉시 202 반환, 결과는 로그/배치 메타테이블 확인)")
     @PostMapping("/{name}/async")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<Void> runAsync(@PathVariable String name, @RequestParam Map<String, String> query) {
-        // 이름·파라미터 검증은 요청 스레드에서 먼저 (잘못된 요청에 202 를 주지 않는다)
-        ManualBatchJob job = registry.get(name);
-        JobParametersBuilder params = new JobParametersBuilder(job.parameters(query));
+        // 권한·이름·파라미터·중복 실행 검사는 요청 스레드에서 먼저 (잘못된 요청에 202 를 주지 않는다)
+        Prepared prepared = batchAdminService.prepare(name, query);
         // applicationTaskExecutor 는 MdcTaskDecorator 가 적용되어 traceId 가 배치 로그까지 이어진다
-        taskExecutor.execute(() -> runner.run(job.job(), params));
+        taskExecutor.execute(() -> runner.run(prepared.job(), prepared.params()));
+        return ok();
+    }
+
+    @Operation(summary = "멈춘 실행 정리", description = "서버가 도중에 멈춰 실행 중으로 남은 실행을 FAILED 로 정리한다. 끝난 실행은 409 B002")
+    @PostMapping("/executions/{id}/recover")
+    public ApiResponse<Void> recover(@PathVariable long id) {
+        batchAdminService.recover(id);
         return ok();
     }
 }

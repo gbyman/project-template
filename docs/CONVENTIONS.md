@@ -90,6 +90,9 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
     백엔드 `BatchParams` 가 같은 규칙으로 검사한다 (위반 → 400 `C001` + `fieldErrors`, 선언하지 않은 키도 400). 표시 이름·설명은 `label()`·`description()`
   - `requestedAt`·`requestedBy` 는 예약 이름. 잘못된 선언(중복·예약 이름·규칙에 맞지 않는 기본값)은 기동 실패
   - `parameters()` 를 직접 구현한 기존 방식도 동작하지만 화면에 입력 칸이 나오지 않는다
+  - 실행·정리는 요청자를 DB 에서 다시 확인한다 (강등·사용 중지된 관리자의 남은 토큰 → 403). 같은 Job 이 실행 중이면 409 `B001`
+  - 수동 실행에는 요청자 아이디가 비식별 파라미터 `requestedBy` 로 남는다 (정기 실행에는 없음)
+  - 서버가 도중에 멈춰 실행 중으로 남은 실행은 화면의 '멈춘 실행 정리'(`POST /api/admin/batch/executions/{id}/recover`)로 FAILED 처리한다
 - cron 은 `application.yml` 의 `app.batch.*` → 환경변수로 고객사별 조정, `zone = "Asia/Seoul"` 명시
 - Batch 6: `chunk(size).transactionManager(tm)`, `taskExecutor()` 로 아이템 병렬 처리 시 processor 는 stateless
 <!-- >>> sample -->
