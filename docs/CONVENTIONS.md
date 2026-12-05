@@ -103,6 +103,14 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 
 - Access Token: 메모리 보관(30분). Refresh Token: HttpOnly + SameSite=Strict cookie, DB 에 해시만, 사용 시 회전
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
+  - 규칙: 10~100자, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
+    프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`
+  - 관리자가 등록·초기화한 계정은 `password_change_required` → access token claim `pwc`. 이 토큰은 공개 API ·
+    `GET /api/auth/me` · `POST /api/auth/password` 외에는 403 `A103` (`PasswordChangeRequiredFilter`). 프론트는 `/password` 로 이동
+  - 관리자 변경 API(사용자 등록·초기화·사용 중지·재사용·잠금 해제)는 요청자를 DB 에서 다시 읽어 사용 가능한 ADMIN 인지 확인한다
+    (사용 중지된 관리자의 남은 access token 차단). 사용 중지·초기화는 그 사용자의 refresh token 을 폐기하지만
+    이미 발급된 access token 은 만료(기본 30분)까지 유효하다
+  - 최초 관리자·관리자 비밀번호 복구는 명령 모드 (`make prod-create-admin` / `prod-reset-admin-password`, docs/DEPLOY.md)
 - 비밀값(JWT_SECRET, AES_KEY, DB 비번)은 환경변수/K8s Secret/Key Vault. 코드·yml 커밋 금지 (local 샘플 키 제외)
 - 인증/인가는 **백엔드에서 강제**한다. 프론트 `ProtectedRoute` 는 화면 이동용일 뿐 보안 장치가 아니다
   - 모든 API 는 기본 로그인 필수(`anyRequest().authenticated()`), 관리자 API 는 `/api/admin/**` 또는 `@PreAuthorize("hasRole('ADMIN')")`
@@ -122,7 +130,8 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   - 비워두면 `X-Forwarded-For` 를 무시한다 (헤더 위조로 우회 불가)
   - 이 nginx 를 거치지 않는 배포(K8s ingress 직결 등)는 ingress 에서 같은 제한 설정 (예: `nginx.ingress.kubernetes.io/limit-rps`)
   - 설정 변경 후 `cd frontend && ./nginx/test-nginx.sh` 로 확인 (Docker 필요, CI 에서도 실행)
-- 보안 회귀 테스트: `SecurityIntegrationTest`(401/403 · 위조/만료 토큰 · refresh 회전), `FileAccessIntegrationTest`, `LoginLockIntegrationTest`.
+- 보안 회귀 테스트: `SecurityIntegrationTest`(401/403 · 위조/만료 토큰 · refresh 회전), `FileAccessIntegrationTest`, `LoginLockIntegrationTest`,
+  `PasswordChangeIntegrationTest`(pwc 강제 · 본인 변경), `UserAdminIntegrationTest`(사용자 관리 권한).
   SecurityConfig 를 고치면 반드시 이 테스트가 통과하는지 확인. 새 API 의 권한 테스트는 `ApiIntegrationTestBase`(`createUser`, `bearer`) 로 작성
 
 ## 9. 프론트엔드

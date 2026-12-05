@@ -84,10 +84,13 @@ cd frontend && npm install && npm run dev
 - 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, path traversal 차단)
 - 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`
 - 배치: `BatchJobRunner`, 스케줄러 + ShedLock, 관리자 수동 실행 API
+- 사용자 관리 API (목록·등록·비밀번호 초기화·사용 중지/재사용·잠금 해제), 첫 로그인 비밀번호 변경 강제(`pwc` claim), 공통 비밀번호 규칙
+- 운영 최초 관리자 명령 `make prod-create-admin` / 분실 복구 `make prod-reset-admin-password` (비밀번호는 입력으로만)
 - Flyway (local 전용 seed 분리), Actuator health probes(K8s), Swagger(prod 기본 off)
 
 **Frontend**
 - axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화
+- 사용자 관리 화면(`/admin/users`, ADMIN 메뉴), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
 - 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
 - `DataTable` (서버 페이징/정렬, 번호형 페이지네이션), `VirtualTable` (5만 행 가상 스크롤)
 - shadcn 방식 UI: Button, Input, Select, Dialog, ConfirmDialog, Checkbox, Badge, Card, Table, Skeleton

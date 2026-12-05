@@ -7,7 +7,7 @@
 # 개발자 PC 의 .env/.env.prod 나 셸 환경변수는 읽지 않는다 (Docker 연결 변수만 전달).
 #   1) 외부 DB 에 연결하지 못하는 경우: prod-up 이 실패하고, 안내한 로그 명령이 동작하는지
 #   2) 내장 DB(COMPOSE_PROFILES=db): 기동, nginx 경유 응답, Swagger 꺼짐, 포트 비공개,
-#      DEPLOY.md 의 최초 관리자 등록, 재빌드 없는 갱신(PROD_BUILD=), prod-down 이 DB 까지 내리는지
+#      make prod-create-admin / prod-reset-admin-password, 재빌드 없는 갱신(PROD_BUILD=), prod-down 이 DB 까지 내리는지
 # =========================================================
 set -uo pipefail
 
@@ -86,6 +86,20 @@ write_env() {
   } > "$1"
 }
 
+# ---------- 0) 비밀번호 입력 (Docker 불필요) ----------
+# 터미널이 아니면 표준입력 첫 줄을 그대로 넘긴다 (자동화·테스트용). 터미널 입력(두 번 확인)은 수동 확인
+pw="$(printf 'Secret12345\nnext\n' | ./scripts/read-password.sh 2>/dev/null)"
+if [[ $? -eq 0 && "$pw" == "Secret12345" ]]; then
+  pass "read-password takes the first stdin line"
+else
+  fail "read-password takes the first stdin line" "got: '$pw'"
+fi
+if printf '' | ./scripts/read-password.sh >/dev/null 2>&1; then
+  fail "read-password refuses empty stdin" "exit 0"
+else
+  pass "read-password refuses empty stdin"
+fi
+
 # ---------- 1) 외부 DB 연결 실패 ----------
 EXT_ENV="$TMP/external.env"
 write_env "$EXT_ENV" "$ID-ext" "jdbc:postgresql://no-such-db-host:5432/app" ""
@@ -159,17 +173,44 @@ else
   fail "backend and db ports are not published" "backend: '$backend_port', postgres: '$db_port'"
 fi
 
-# DEPLOY.md '최초 관리자 계정' 과 같은 명령 (해시는 변수로 넘겨 셸이 '$2b$..' 를 풀지 않게)
-HASH='$2b$10$WXPBoKIGAxke5tPiMhIJGu1lSceXk5AlGakjidQFOmysS.Hno1AhS'   # Admin1234! (local 시드와 같은 해시)
-compose "$ENV_FILE" exec -T postgres \
-  psql -U app -d app -c "INSERT INTO users (login_id, password, name, role) VALUES ('admin', '{bcrypt}$HASH', '관리자', 'ADMIN');" \
-  > "$TMP/psql" 2>&1
-code="$(curl -s --max-time 10 -o "$TMP/admin" -w '%{http_code}' -X POST "$BASE/api/auth/login" \
-  -H 'Content-Type: application/json' --data '{"loginId":"admin","password":"Admin1234!"}')"
-if [[ "$code" == 200 ]]; then
-  pass "first admin from DEPLOY.md can log in"
+# DEPLOY.md '최초 관리자 계정': make prod-create-admin (비밀번호는 표준입력, 이름에 공백)
+login_code() {
+  curl -s --max-time 10 -o "$TMP/admin" -w '%{http_code}' -X POST "$BASE/api/auth/login" \
+    -H 'Content-Type: application/json' --data "{\"loginId\":\"$1\",\"password\":\"$2\"}"
+}
+run_make prod-create-admin "$ENV_FILE" LOGIN_ID=admin "NAME=운영 관리자" <<<'Admin1234!'
+if [[ $STATUS -eq 0 && "$OUT" == *"✔ 관리자 생성 완료: admin"* && "$OUT" != *"Admin1234!"* ]]; then
+  pass "prod-create-admin creates the first admin"
 else
-  fail "first admin from DEPLOY.md can log in" "psql: $(head -c 200 "$TMP/psql"). login HTTP $code: $(head -c 200 "$TMP/admin")"
+  fail "prod-create-admin creates the first admin" "exit $STATUS. $(printf '%s' "$OUT" | tail -5)"
+fi
+code="$(login_code admin 'Admin1234!')"
+if [[ "$code" == 200 && "$(cat "$TMP/admin")" == *'"passwordChangeRequired":false'* ]]; then
+  pass "first admin can log in"
+else
+  fail "first admin can log in" "login HTTP $code: $(head -c 200 "$TMP/admin")"
+fi
+name="$(compose "$ENV_FILE" exec -T postgres psql -U app -d app -tA -c "SELECT name FROM users WHERE login_id = 'admin'" 2>&1)"
+if [[ "$name" == "운영 관리자" ]]; then
+  pass "admin name with space is stored intact"
+else
+  fail "admin name with space is stored intact" "got: '$name'"
+fi
+
+run_make prod-create-admin "$ENV_FILE" LOGIN_ID=admin2 NAME=x <<<'Admin1234!'
+if [[ $STATUS -ne 0 && "$OUT" == *"이미 사용 가능한 관리자가 있습니다"* ]]; then
+  pass "second prod-create-admin is refused"
+else
+  fail "second prod-create-admin is refused" "exit $STATUS. $(printf '%s' "$OUT" | tail -3)"
+fi
+
+run_make prod-reset-admin-password "$ENV_FILE" LOGIN_ID=admin <<<'Reset5678!'
+new_code="$(login_code admin 'Reset5678!')"
+old_code="$(login_code admin 'Admin1234!')"
+if [[ $STATUS -eq 0 && "$new_code" == 200 && "$old_code" == 401 && "$OUT" != *"Reset5678!"* ]]; then
+  pass "prod-reset-admin-password sets a new password"
+else
+  fail "prod-reset-admin-password sets a new password" "exit $STATUS, new $new_code, old $old_code. $(printf '%s' "$OUT" | tail -3)"
 fi
 
 # 사내 registry 이미지로 갱신하는 경로: 재빌드하지 않는다

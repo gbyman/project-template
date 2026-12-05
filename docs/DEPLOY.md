@@ -89,18 +89,33 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 - 첨부파일 볼륨 `backend-files`
 
 ## 최초 관리자 계정
-운영(prod)에는 시드 계정이 없고, 아직 관리자 생성 도구도 없다 (후속 과제). 그동안은 DB 에 직접 넣는다.
-비밀번호는 bcrypt 해시(`{bcrypt}` 접두사)로 저장한다. 해시에는 `$` 가 들어 있으므로 **붙여넣지 말고 변수로** 넘긴다
-(큰따옴표 안에 붙여넣으면 셸이 `$2y`, `$10` 을 변수로 풀어 깨진 해시가 저장되고 로그인이 실패한다).
+운영(prod)에는 시드 계정이 없다. 배포 후 **최초 관리자 1명**을 명령으로 만들고, 나머지 사용자는 그 관리자가 화면에서 등록한다.
 
 ```bash
-# bcrypt 해시 만들기 (httpd 이미지의 htpasswd. 폐쇄망이면 AIRGAP.md 대로 이미지를 반입하거나 apache2-utils 의 htpasswd 사용)
-HASH=$(docker run --rm httpd:2.4-alpine htpasswd -bnBC 10 "" '새비밀번호' | tr -d ':\n')
-# 내장 DB 예시 (<DB_USERNAME>, <DB_NAME> 은 .env.prod 의 값. 외부 DB 면 그 DB 에서 같은 SQL 실행)
-docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres \
-  psql -U <DB_USERNAME> -d <DB_NAME> -c "INSERT INTO users (login_id, password, name, role) VALUES ('admin', '{bcrypt}$HASH', '관리자', 'ADMIN');"
+make prod-up                                       # 내장 DB(COMPOSE_PROFILES=db)면 DB 가 떠 있어야 한다
+make prod-create-admin LOGIN_ID=admin NAME=관리자   # 비밀번호를 화면에 보이지 않게 두 번 입력
 ```
-(`scripts/test-prod-compose.sh` 가 같은 명령으로 등록한 계정의 로그인을 확인한다)
+- 같은 backend 이미지를 웹 서버 없이 한 번 실행한다 (`docker compose run --rm backend create-admin ...`). 외부 DB 도 같은 명령
+- 비밀번호는 표준입력으로만 넘긴다 (명령 인자·환경변수·셸 히스토리·로그·`docker inspect` 에 남지 않음).
+  터미널이 아니면 표준입력 첫 줄을 읽는다 (자동화: `make prod-create-admin ... <<<"$PW"`)
+- 비밀번호 규칙: 10~100자, 영문·숫자·특수문자 중 2종류 이상, 아이디와 다를 것
+- 사용 가능한 관리자가 이미 있으면 거부한다 (두 번 실행해도 관리자가 늘지 않음)
+
+**관리자 비밀번호를 잊었거나 잠겼을 때** (ADMIN 계정만, 일반 사용자는 관리자 화면에서 초기화)
+```bash
+make prod-reset-admin-password LOGIN_ID=admin      # 새 비밀번호 입력 → 잠금·사용 중지 해제, 기존 로그인 세션 폐기
+```
+
+**K8s**: 같은 이미지·인자로 일회성 Pod 를 띄우고 첫 줄에 비밀번호를 입력한다 (매니페스트는 프로젝트에 맞게)
+```bash
+kubectl run create-admin --rm -i --restart=Never --image=<backend 이미지> \
+  --overrides='<backend Deployment 와 같은 env/envFrom (Secret · ConfigMap)>' \
+  -- create-admin --login-id=admin --name=관리자
+```
+
+**이후 사용자**: 관리자가 화면 '사용자 관리'(`/admin/users`)에서 등록 → 사용자는 첫 로그인 때 비밀번호를 바꿔야 다른 화면을 쓸 수 있다.
+비밀번호 초기화·사용 중지는 그 사용자의 로그인 세션(refresh token)을 끊지만, 이미 발급된 access token 은 만료(기본 30분)까지 유효하다.
+(`scripts/test-prod-compose.sh` 가 이 명령들로 생성·중복 거부·복구 후 로그인을 확인한다)
 
 ## K8s 로 옮길 때
 - 환경변수 이름은 그대로: 필수값은 Secret, 나머지는 ConfigMap
