@@ -19,48 +19,61 @@ Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) �
 
 ## 빠른 시작
 
+요구 사항: Docker(Compose v2.20+), Java 25(백엔드 로컬 실행 시), Node.js 22.12+(프론트 로컬 실행 시)
+
+### 0) 고객사 프로젝트로 초기화
+
 ```bash
-# 0) 고객사 프로젝트로 초기화 (패키지/이름 일괄 변경)
 make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털" DRY_RUN=1   # 바뀔 내용만 미리보기
 make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"             # 커밋된 깨끗한 git 작업 트리에서 한 번만 (재실행은 거부)
+```
 
+### 1-A) 전체 스택 한 번에 실행 (Docker Compose)
+
+```bash
+make up          # postgres + backend + frontend 빌드·기동, 모두 healthy 될 때까지 대기 (최대 5분)
+make smoke       # nginx 경유 화면 · /healthz · 로그인 · 사용자 조회(DB) 확인
+make down        # 전체 중지
+```
+
+- 접속: http://localhost:3000 (로컬 계정 `admin / Admin1234!`, `user / User1234!`)
+- `make up` 은 백엔드 준비(`/actuator/health/readiness`)와 프론트 응답(`/healthz`)까지 기다린 뒤 종료한다
+- 로컬 compose 는 포트를 `127.0.0.1` 에만 연다 (다른 PC 에서 접속하려면 `.env` 의 `BIND_ADDRESS=0.0.0.0`)
+- 운영 배포는 `docker-compose.prod.yml` + `.env.prod` → `make prod-config` → `make prod-up` ([docs/DEPLOY.md](docs/DEPLOY.md))
+
+### 1-B) 서비스별 로컬 실행 (개발용)
+
+```bash
 # 1) DB
-make db                     # postgres:17 (localhost:5432, fde/fde)
+make db                     # postgres:17 (127.0.0.1:5432, fde/fde)
 
 # 2) Backend  → http://localhost:8080/swagger-ui.html
 make be                     # local profile: 로컬 계정/데이터 자동 seed
 
 # 3) Frontend → http://localhost:5173
-cd frontend && npm install && npm run dev
+cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
 ```
-
-로컬 계정: `admin / Admin1234!` (ADMIN), `user / User1234!` (USER)
-
-전체 스택을 컨테이너로: `make up` → http://localhost:3000
-- `make up` 은 백엔드 준비(`/actuator/health/readiness`)와 프론트 응답까지 기다린 뒤 끝난다 (최대 5분, 실패 시 로그 보는 법 안내)
-- 로컬 compose 는 포트를 `127.0.0.1` 에만 연다 (다른 PC 에서 접속하려면 `.env` 의 `BIND_ADDRESS=0.0.0.0`)
-- 배포는 `docker-compose.prod.yml` + `.env.prod` → `make prod-up` ([docs/DEPLOY.md](docs/DEPLOY.md))
-- `make smoke` 로 nginx 를 거친 화면 · 로그인 · 로그인 사용자 조회(DB)를 확인한다 (CI 도 `make init` → `make up` → `make smoke` 실행)
 
 ## 디렉터리
 
 ```
 ├── backend/                 Spring Boot
 │   └── src/main/java/com/project/template
-│       ├── common/          공통 (api 응답, 예외, logging, masking, crypto, excel, file, util)
+│       ├── common/          공통 (api 응답·SSE, 감사 로그, 예외, logging, masking, crypto, excel, file, util)
 │       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI
 │       ├── security/        JWT, 401/403 처리, SecurityUtils
-│       ├── auth/ user/      로그인 · 토큰 재발급 · 사용자
+│       ├── auth/ user/      로그인 · 토큰 재발급 · 사용자 관리 · 운영 관리자 명령
 │       └── batch/           Spring Batch 공통 실행기 (ManualBatchJob = 관리자 수동 실행)
 ├── frontend/                React + Vite
 │   └── src
 │       ├── app/             App, router, queryClient
-│       ├── shared/          api client, ui(shadcn 방식), DataTable, lib, hooks
-│       ├── features/        auth / home / 업무 도메인별 폴더
+│       ├── shared/          api client(axios/SSE), ui(shadcn 방식), DataTable, lib, hooks
+│       ├── features/        auth / home / user-admin / batch-admin / audit-log / 업무 도메인
 │       └── layouts/
-├── docs/                    아키텍처 · 컨벤션 · 폐쇄망 · FDE 체크리스트
-├── scripts/                 init-project.sh, gen-secrets.sh
-├── docker-compose.yml
+├── docs/                    아키텍처 · 컨벤션 · 배포 · 폐쇄망 · FDE 체크리스트
+├── scripts/                 init-project.sh, smoke-test.sh, gen-secrets.sh 및 검증 스크립트
+├── docker-compose.yml       로컬 개발 / 데모용
+├── docker-compose.prod.yml  운영 배포용 (docs/DEPLOY.md)
 ├── Makefile
 └── CLAUDE.md                AI 코딩 도구용 프로젝트 규칙
 ```
@@ -75,7 +88,7 @@ cd frontend && npm install && npm run dev
 ## 포함된 공통 기능
 
 **Backend**
-- `ApiResponse<T>` 공통 응답 + `GlobalExceptionHandler` (Security 401/403 포함 동일 포맷)
+- `ApiResponse<T>` 공통 응답 + `GlobalExceptionHandler` (Security 401/403 포함 동일 포맷), SSE 스트림 응답(`SseStream`)
 - `ErrorCode` 인터페이스 + 도메인별 enum
 - 로그: traceId(FE→BE→로그→응답) · userId MDC, 요청/응답 access 로그, slow request 경고, **개인정보 자동 마스킹**(텍스트/JSON 로그 모두), prod JSON 로그
 - Virtual Thread executor + MDC 전파(`MdcTaskDecorator`), `ParallelUtils.mapConcurrently` (동시성 제한 + 실패 전파)
@@ -87,10 +100,10 @@ cd frontend && npm install && npm run dev
 - 사용자 관리 API (목록·등록·권한 변경·비밀번호 초기화·사용 중지/재사용·잠금 해제), 첫 로그인 비밀번호 변경 강제(`pwc` claim), 공통 비밀번호 규칙
 - 운영 최초 관리자 명령 `make prod-create-admin` / 분실 복구 `make prod-reset-admin-password` (비밀번호는 입력으로만)
 - 감사 로그(개인정보 접속기록): `@AuditLog` 선언으로 행위자·IP·대상·결과 기록, 개인정보 다운로드 사유 필수, 추가 전용 테이블 + HMAC 체인 무결성 확인
-- Flyway (local 전용 seed 분리), Actuator health probes(K8s), Swagger(prod 기본 off)
+- Flyway (local 전용 seed 분리), Actuator health probes(K8s/Docker), Swagger(prod 기본 off)
 
 **Frontend**
-- axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화
+- axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화; SSE 스트림 클라이언트(`streamSse` / `useSseStream`)
 - 감사 로그 화면(`/admin/audit-logs`: 검색·무결성 확인), 개인정보 다운로드 사유 입력(`AccessReasonDialog`)
 - 사용자 관리 화면(`/admin/users`, ADMIN 메뉴, 사유 입력 후 엑셀), 배치 관리 화면(`/admin/batch`: 실행 폼·이력·상세·다시 실행·멈춘 실행 정리), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
 - 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
@@ -100,10 +113,21 @@ cd frontend && npm install && npm run dev
 - 전역 에러 토스트(문의코드=traceId), ErrorBoundary, 인증 라우트 가드, lazy route
 - 엑셀 다운로드(blob + `Content-Disposition` 한글 파일명)
 
-## 검증 상태
+## 검증 및 CI
 
-- Frontend: `tsc` / `eslint` / `vitest` / `vite build` 통과, mock API 로 로그인→목록→상세→등록(서버 검증 오류 표시)→대시보드→가상 그리드 E2E 확인
-- Backend: 작성 환경에서 Maven Central 접근이 막혀 **컴파일을 직접 돌리지 못함**. Spring Boot 4.2 / Batch 6.1 / Security 7.2 / Jackson 3 소스와 API 를 대조해 작성했으므로, 받은 후 첫 단계로 `cd backend && ./gradlew build` 실행 권장.
+로컬 검증 명령:
+- Backend: `make be-test` (단위 + Testcontainers PostgreSQL 통합 테스트, Docker 없으면 `make be-test-unit`)
+- Frontend: `make fe-check` (`typecheck` · `lint` · `vitest`) 및 `cd frontend && npm run build`
+
+CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 검증 범위:
+- `backend`: `./gradlew build` (단위 테스트 + Testcontainers PostgreSQL 통합 테스트)
+- `frontend`: `typecheck` · `lint` · `vitest` · `build` + nginx 요청 제한/실제 IP 테스트(`frontend/nginx/test-nginx.sh`)
+- `init-script`: `scripts/test-init-project.sh` (초기화 안전장치·결과)
+<!-- >>> sample -->
+- `init-script` / `remove-samples`: `scripts/test-remove-samples.sh` 및 `make remove-samples` 적용 후 백엔드·프론트 전체 빌드·테스트
+<!-- <<< sample -->
+- `stack-smoke`: `make init` → `make up` → `make smoke` (nginx 경유 화면·로그인·사용자 조회)
+- `prod-compose`: `scripts/test-compose-config.sh` (필수 변수·포트·Swagger) + `scripts/test-prod-compose.sh` (내장 DB 실제 기동·최초 관리자 생성/복구)
 
 ## 문서
 
