@@ -152,21 +152,10 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
     @Nested
     class RefreshToken {
 
-        private MvcResult login(String loginId, String password) throws Exception {
-            return mvc.perform(post("/api/auth/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(loginId, password)))
-                    .andReturn();
-        }
-
-        private static Cookie refreshCookie(MvcResult result) {
-            return new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
-        }
-
         @Test
         void loginIssuesHttpOnlyStrictCookie_andNoRefreshTokenInBody() throws Exception {
             User user = createUser(UserRole.USER);
-            MvcResult result = login(user.getLoginId(), DEFAULT_PASSWORD);
+            MvcResult result = login(user.getLoginId(), DEFAULT_PASSWORD).andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(200);
             String setCookie = result.getResponse().getHeader(SET_COOKIE);
@@ -177,8 +166,8 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         @Test
         void wrongPasswordAndUnknownUser_lookIdentical() throws Exception {
             User user = createUser(UserRole.USER);
-            String wrongPassword = login(user.getLoginId(), "wrong-password").getResponse().getContentAsString();
-            String unknownUser = login("no-such-user-" + UUID.randomUUID(), "wrong-password").getResponse().getContentAsString();
+            String wrongPassword = login(user.getLoginId(), "wrong-password").andReturn().getResponse().getContentAsString();
+            String unknownUser = login("no-such-user-" + UUID.randomUUID(), "wrong-password").andReturn().getResponse().getContentAsString();
 
             assertThat(wrongPassword).contains("\"code\":\"A003\"");
             assertThat(unknownUser).contains("\"code\":\"A003\"");
@@ -187,7 +176,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         @Test
         void refreshTokenRotates_andOldTokenCannotBeReused() throws Exception {
             User user = createUser(UserRole.USER);
-            Cookie first = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+            Cookie first = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
 
             MvcResult rotated = mvc.perform(post("/api/auth/refresh").cookie(first))
                     .andExpect(status().isOk())
@@ -204,7 +193,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         @Test
         void logoutRevokesRefreshToken() throws Exception {
             User user = createUser(UserRole.USER);
-            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
 
             mvc.perform(post("/api/auth/logout").cookie(cookie)).andExpect(status().isOk());
             mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
@@ -213,7 +202,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         @Test
         void disabledUserCannotRefresh() throws Exception {
             User user = createUser(UserRole.USER);
-            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD));
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
 
             user.disable();
             userRepository.save(user);

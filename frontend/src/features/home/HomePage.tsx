@@ -1,7 +1,7 @@
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Card, CardContent } from '@/shared/ui/card'
 import { env } from '@/shared/config/env'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 
 /** 로그인 후 첫 화면. 업무 대시보드가 생기면 이 화면을 바꾸거나 index 라우트를 옮긴다 */
 export default function HomePage() {

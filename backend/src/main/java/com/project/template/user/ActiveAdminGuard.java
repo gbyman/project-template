@@ -21,9 +21,7 @@ public class ActiveAdminGuard {
     /** 사용 가능한 ADMIN 이면 그 사용자, 아니면 403 A100 (로그인 정보 없으면 401) */
     @Transactional(readOnly = true)
     public User require() {
-        Long userId = SecurityUtils.currentUserId()
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-        return userRepository.findById(userId)
+        return userRepository.findById(SecurityUtils.requireUserId())
                 .filter(u -> u.isEnabled() && u.getRole() == UserRole.ADMIN)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
     }

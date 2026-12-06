@@ -44,25 +44,6 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
         return userRepository.save(user);
     }
 
-    private User userWithPassword(String loginId, String rawPassword) {
-        return userRepository.save(new User(loginId, passwordEncoder.encode(rawPassword), "테스트", null, null,
-                UserRole.USER));
-    }
-
-    private ResultActions login(String loginId, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(loginId, password)));
-    }
-
-    private static Cookie refreshCookie(MvcResult result) {
-        return new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
-    }
-
-    private static String accessToken(MvcResult result) throws Exception {
-        return JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
-    }
-
     private ResultActions changePassword(String bearer, String current, String next) throws Exception {
         return mvc.perform(post("/api/auth/password")
                 .header(AUTHORIZATION, bearer)
@@ -210,7 +191,7 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void newPasswordSameAsCurrentIs400() throws Exception {
         String current = "Current1234!";
-        User user = userWithPassword("same-" + UUID.randomUUID().toString().substring(0, 8), current);
+        User user = createUser(uniqueId("same-"), UserRole.USER, current);
 
         changePassword(bearer(user), current, current)
                 .andExpect(status().isBadRequest())
@@ -232,7 +213,7 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void newPasswordEqualToLoginIdIs400() throws Exception {
         String loginId = "login1" + UUID.randomUUID().toString().substring(0, 8);
-        User user = userWithPassword(loginId, "Current1234!");
+        User user = createUser(loginId, UserRole.USER, "Current1234!");
 
         changePassword(bearer(user), "Current1234!", loginId)
                 .andExpect(status().isBadRequest())

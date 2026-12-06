@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import type { ColumnDef, SortingState } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { Download, Pin, Plus, RotateCcw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/shared/ui/badge'
@@ -9,16 +9,17 @@ import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { ALL, toSorting, withSorting } from '@/shared/components/data-table/sorting'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { isApiError, type PageParams } from '@/shared/api/types'
+import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
+import { errorMessage } from '@/shared/lib/form'
 import { formatNumber } from '@/shared/lib/utils'
 import { downloadNoticeExcel, useNoticeList } from './api'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
 import { NoticeFormDialog } from './NoticeFormDialog'
 import { CATEGORY_LABEL, NOTICE_CATEGORIES, type NoticeCategory, type NoticeDetail, type NoticeRow, type NoticeSearch } from './types'
 
-const ALL = '__ALL__'
 const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, fromDate: '', toDate: '' }
 
 /**
@@ -38,7 +39,7 @@ export default function NoticeListPage() {
 
   const { data, isFetching } = useNoticeList(search, pageParams)
 
-  const sorting: SortingState = pageParams.sort ? [{ id: pageParams.sort, desc: pageParams.direction === 'DESC' }] : []
+  const sorting = toSorting(pageParams)
 
   const columns = useMemo<ColumnDef<NoticeRow, unknown>[]>(
     () => [
@@ -94,7 +95,7 @@ export default function NoticeListPage() {
     try {
       await downloadNoticeExcel(search)
     } catch (e) {
-      toast.error(isApiError(e) ? e.displayMessage : '다운로드에 실패했습니다.')
+      toast.error(errorMessage(e, '다운로드에 실패했습니다.'))
     } finally {
       setDownloading(false)
     }
@@ -195,14 +196,7 @@ export default function NoticeListPage() {
         onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
         onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
         sorting={sorting}
-        onSortingChange={(s) =>
-          setPageParams((p) => ({
-            ...p,
-            page: 0,
-            sort: s[0]?.id ?? 'createdAt',
-            direction: s[0] ? (s[0].desc ? 'DESC' : 'ASC') : 'DESC',
-          }))
-        }
+        onSortingChange={(s) => setPageParams((p) => withSorting(p, s, 'createdAt'))}
       />
 
       <NoticeDetailDialog

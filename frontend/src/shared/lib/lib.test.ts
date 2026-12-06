@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useDebounce } from '@/shared/hooks/useDebounce'
-import { daysAgo, formatDate, formatDateTime, today } from './date'
-import { cn, formatNumber, newTraceId } from './utils'
+import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
+import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, toExclusiveDate, today } from './date'
+import { cleanParams, cn, formatNumber, newTraceId } from './utils'
 
 describe('utils', () => {
   it('newTraceId matches backend TraceIdFilter rule and is unique', () => {
@@ -61,5 +62,35 @@ describe('useDebounce', () => {
 
     act(() => vi.advanceTimersByTime(100))
     expect(result.current).toBe('abc')
+  })
+})
+
+describe('shared query helpers', () => {
+  it('cleanParams drops empty string and nullish but keeps false and 0', () => {
+    expect(cleanParams({ a: '', b: undefined, c: null, d: false, e: 0, f: 'x' })).toEqual({ d: false, e: 0, f: 'x' })
+  })
+
+  it('toExclusiveDate turns an inclusive end date into the next day', () => {
+    expect(toExclusiveDate('2026-12-31')).toBe('2027-01-01')
+    expect(toExclusiveDate('')).toBeUndefined()
+    expect(toExclusiveDate(undefined)).toBeUndefined()
+  })
+
+  it('formatDateTimeSeconds keeps seconds', () => {
+    expect(formatDateTimeSeconds('2026-03-05T09:07:08.123456')).toBe('2026-03-05 09:07:08')
+    expect(formatDateTimeSeconds(null)).toBe('-')
+  })
+
+  it('toSorting / withSorting map DataTable sorting to server page params', () => {
+    const page = { page: 3, size: 20, sort: 'createdAt', direction: 'DESC' as const }
+    expect(toSorting(page)).toEqual([{ id: 'createdAt', desc: true }])
+    expect(toSorting({ page: 0, size: 20 })).toEqual([])
+    expect(withSorting(page, [{ id: 'title', desc: false }], 'createdAt')).toEqual({
+      page: 0,
+      size: 20,
+      sort: 'title',
+      direction: 'ASC',
+    })
+    expect(withSorting(page, [], 'createdAt')).toEqual({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC' })
   })
 })

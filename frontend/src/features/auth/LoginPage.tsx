@@ -10,7 +10,7 @@ import { FormField } from '@/shared/components/FormField'
 import { env } from '@/shared/config/env'
 import { isApiError } from '@/shared/api/types'
 import { login } from './api'
-import { useAuthStore } from './authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 
 const schema = z.object({
   loginId: z.string().trim().min(1, '아이디를 입력하세요.'),

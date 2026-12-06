@@ -3,6 +3,7 @@ package com.project.template.common.exception;
 import java.util.List;
 
 import com.project.template.common.api.ApiResponse.FieldErrorDetail;
+import org.slf4j.Logger;
 
 /**
  * 예상 가능한 비즈니스 예외. GlobalExceptionHandler 가 ErrorCode 의 status/code 로 응답한다.
@@ -50,5 +51,14 @@ public class BusinessException extends RuntimeException {
 
     public ErrorCode getErrorCode() {
         return errorCode;
+    }
+
+    /** 로그 정책: 4xx → WARN (스택 없음), 5xx → ERROR (스택 포함). REST(GlobalExceptionHandler)·SSE(SseStream) 공통 */
+    public void log(Logger logger, String label) {
+        if (errorCode.status().is5xxServerError()) {
+            logger.error("{} code={} message={}", label, errorCode.code(), getMessage(), this);
+        } else {
+            logger.warn("{} code={} message={}", label, errorCode.code(), getMessage());
+        }
     }
 }

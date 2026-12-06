@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
-import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import { passwordSchema, PASSWORD_SAME_AS_LOGIN_ID_MESSAGE } from '@/shared/lib/password'
 import { useResetUserPassword } from './api'
 
@@ -44,9 +44,7 @@ export function ResetPasswordDialog({ loginId, onOpenChange }: Props) {
       toast.success('비밀번호를 초기화했습니다. 다음 로그인 때 변경해야 합니다.')
       onOpenChange(false)
     } catch (e) {
-      if (isApiError(e)) {
-        e.fieldErrors.forEach((fe) => setError(fe.field as keyof FormValues, { message: fe.reason }))
-      }
+      applyFieldErrors(e, setError)
     }
   }
 

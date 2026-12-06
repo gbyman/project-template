@@ -151,7 +151,7 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   @AuditLog(action = AuditActions.USER_DISABLE, targetType = "USER", target = "loginId")   // 경로 변수가 대상
   @PostMapping("/{loginId}/disable")
   ```
-  - 목록처럼 대상이 결과에서 나오면 컨트롤러에서 `AuditContext.targets("USER", loginIds)` (건수 = 대상 수, `AuditContext.count(n)` 으로 바꿀 수 있음)
+  - 목록처럼 대상이 결과에서 나오면 컨트롤러에서 `AuditContext.targets(loginIds)` (타입은 `@AuditLog(targetType)`) (건수 = 대상 수, `AuditContext.count(n)` 으로 바꿀 수 있음)
   - 대상은 **식별자만** (아이디·id). 이름·연락처 값은 넣지 않는다. 상세(`AuditContext.detail`)를 안 주면 쿼리 문자열이 마스킹되어 남는다
   - 인증 전 요청(로그인)의 행위자는 `AuditContext.actor(loginId)`
   - 비동기 응답(SSE `stream(...)`, `Callable`)은 응답이 끝날 때 기록된다. `AuditContext` 는 **비동기로 넘기기 전에**(컨트롤러 본문에서) 호출한다 — 스트림 작업 스레드 안의 호출은 무시된다

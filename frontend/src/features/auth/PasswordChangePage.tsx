@@ -9,14 +9,14 @@ import { Input } from '@/shared/ui/input'
 import { Card, CardContent } from '@/shared/ui/card'
 import { FormField } from '@/shared/components/FormField'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import {
   passwordSchema,
   PASSWORD_SAME_AS_CURRENT_MESSAGE,
   PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
 } from '@/shared/lib/password'
 import { changePassword } from './api'
-import { useAuthStore } from './authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 
 /** 아이디와 같은지·현재와 같은지는 백엔드 AuthService.changePassword 도 검사한다 */
 function buildSchema(loginId: string) {
@@ -65,9 +65,7 @@ export default function PasswordChangePage() {
       navigate(from, { replace: true })
     } catch (e) {
       // 서버 필드 오류(A104 현재 비밀번호 · 규칙 위반)를 폼 필드에 매핑. 그 외 토스트는 전역 처리
-      if (isApiError(e)) {
-        e.fieldErrors.forEach((fe) => setError(fe.field as keyof FormValues, { message: fe.reason }))
-      }
+      applyFieldErrors(e, setError)
     }
   }
 

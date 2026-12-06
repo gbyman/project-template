@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { server } from './server'
 
 // jsdom 에 없는 브라우저 API (Radix UI 의 Checkbox/Select/Popover 가 사용)

@@ -1,11 +1,11 @@
 package com.project.template.common.exception;
 
 import java.util.List;
-import java.util.Locale;
 
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.api.ApiResponse.FieldErrorDetail;
 import com.project.template.common.audit.AuditLogInterceptor;
+import com.project.template.common.masking.MaskingUtils;
 import com.project.template.security.PasswordChangeRequiredException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -44,13 +44,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
-        ErrorCode code = e.getErrorCode();
-        if (code.status().is5xxServerError()) {
-            log.error("[BusinessException] code={} message={}", code.code(), e.getMessage(), e);
-        } else {
-            log.warn("[BusinessException] code={} message={}", code.code(), e.getMessage());
-        }
-        return respond(code, e.getMessage(), e.getFieldErrors().isEmpty() ? null : e.getFieldErrors());
+        e.log(log, "[BusinessException]");
+        return respond(e.getErrorCode(), e.getMessage(), e.getFieldErrors().isEmpty() ? null : e.getFieldErrors());
     }
 
     /** @RequestBody @Valid 검증 실패 + @ModelAttribute 바인딩 실패 */
@@ -61,7 +56,7 @@ public class GlobalExceptionHandler {
                         fe.getDefaultMessage()))
                 .toList();
         log.warn("[Validation] {}", errors);
-        return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
+        return respond(CommonErrorCode.INVALID_INPUT, errors);
     }
 
     /** 메서드 파라미터(@RequestParam @Min 등) 검증 실패 (Spring 6.1+) */
@@ -74,7 +69,7 @@ public class GlobalExceptionHandler {
                                 err.getDefaultMessage())))
                 .toList();
         log.warn("[Validation] {}", errors);
-        return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
+        return respond(CommonErrorCode.INVALID_INPUT, errors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -84,7 +79,7 @@ public class GlobalExceptionHandler {
                         safeValue(v.getPropertyPath().toString(), v.getInvalidValue()), v.getMessage()))
                 .toList();
         log.warn("[Validation] {}", errors);
-        return respond(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), errors);
+        return respond(CommonErrorCode.INVALID_INPUT, errors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -104,25 +99,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
         log.warn("[NotReadable] {}", e.getMostSpecificCause().getMessage());
-        return respond(CommonErrorCode.UNREADABLE_BODY, CommonErrorCode.UNREADABLE_BODY.message(), null);
+        return respond(CommonErrorCode.UNREADABLE_BODY);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         log.warn("[MethodNotAllowed] {}", e.getMethod());
-        return respond(CommonErrorCode.METHOD_NOT_ALLOWED, CommonErrorCode.METHOD_NOT_ALLOWED.message(), null);
+        return respond(CommonErrorCode.METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException e) {
         log.warn("[NotFound] {}", e.getResourcePath());
-        return respond(CommonErrorCode.NOT_FOUND, CommonErrorCode.NOT_FOUND.message(), null);
+        return respond(CommonErrorCode.NOT_FOUND);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleMaxUpload(MaxUploadSizeExceededException e) {
         log.warn("[UploadTooLarge] {}", e.getMessage());
-        return respond(CommonErrorCode.PAYLOAD_TOO_LARGE, CommonErrorCode.PAYLOAD_TOO_LARGE.message(), null);
+        return respond(CommonErrorCode.PAYLOAD_TOO_LARGE);
     }
 
     // ---------- 비동기 응답 (SSE 스트림) ----------
@@ -142,7 +137,7 @@ public class GlobalExceptionHandler {
                                                                 HttpServletResponse response) {
         log.warn("[AsyncTimeout] committed={}", response.isCommitted());
         return response.isCommitted() ? null
-                : respond(CommonErrorCode.STREAM_TIMEOUT, CommonErrorCode.STREAM_TIMEOUT.message(), null);
+                : respond(CommonErrorCode.STREAM_TIMEOUT);
     }
 
     // ---------- Security ----------
@@ -152,20 +147,20 @@ public class GlobalExceptionHandler {
         CommonErrorCode code = isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED
                 : (e instanceof DisabledException ? CommonErrorCode.DISABLED_USER : CommonErrorCode.UNAUTHORIZED);
         log.warn("[Authentication] code={} message={}", code.code(), e.getMessage());
-        return respond(code, code.message(), null);
+        return respond(code);
     }
 
     /** pwc 토큰으로 허용 API 외 호출 (PasswordChangeRequiredFilter) */
     @ExceptionHandler(PasswordChangeRequiredException.class)
     public ResponseEntity<ApiResponse<Void>> handlePasswordChangeRequired(PasswordChangeRequiredException e) {
         log.warn("[AccessDenied] password change required");
-        return respond(CommonErrorCode.PASSWORD_CHANGE_REQUIRED, CommonErrorCode.PASSWORD_CHANGE_REQUIRED.message(), null);
+        return respond(CommonErrorCode.PASSWORD_CHANGE_REQUIRED);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
         log.warn("[AccessDenied] {}", e.getMessage());
-        return respond(CommonErrorCode.FORBIDDEN, CommonErrorCode.FORBIDDEN.message(), null);
+        return respond(CommonErrorCode.FORBIDDEN);
     }
 
     // ---------- Fallback ----------
@@ -177,18 +172,26 @@ public class GlobalExceptionHandler {
             log.warn("[ClientError] status={} {}", er.getStatusCode().value(), e.getMessage());
             rememberForAudit(CommonErrorCode.INVALID_INPUT);
             return ResponseEntity.status(er.getStatusCode())
-                    .body(ApiResponse.fail(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), null));
+                    .body(ApiResponse.fail(CommonErrorCode.INVALID_INPUT));
         }
         log.error("[UnexpectedException] {}", e.getMessage(), e);
-        return respond(CommonErrorCode.INTERNAL_ERROR, CommonErrorCode.INTERNAL_ERROR.message(), null);
+        return respond(CommonErrorCode.INTERNAL_ERROR);
     }
 
     /**
-     * 비밀번호 필드의 거부된 값은 로그·응답에 남기지 않는다 (규칙 위반 값은 실제 비밀번호와 비슷한 경우가 많다).
-     * 마스킹(MaskingUtils)은 "password=" 형태만 잡으므로 FieldErrorDetail 의 rejectedValue 는 여기서 지운다.
+     * 비밀번호·토큰 같은 필드의 거부된 값은 로그·응답에 남기지 않는다 (규칙 위반 값은 실제 값과 비슷한 경우가 많다).
+     * 텍스트 마스킹(maskAll)은 FieldErrorDetail 의 rejectedValue 를 거치지 않으므로 여기서 지운다.
      */
     private static Object safeValue(String field, Object value) {
-        return field != null && field.toLowerCase(Locale.ROOT).contains("password") ? null : value;
+        return MaskingUtils.isSecretName(field) ? null : value;
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code) {
+        return respond(code, code.message(), null);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code, List<FieldErrorDetail> errors) {
+        return respond(code, code.message(), errors);
     }
 
     private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code, String message,

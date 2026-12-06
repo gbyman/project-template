@@ -23,12 +23,6 @@ class LoginLockIntegrationTest extends ApiIntegrationTestBase {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
-    private ResultActions login(User user, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(user.getLoginId(), password)));
-    }
-
     private void failTimes(User user, int times) throws Exception {
         for (int i = 0; i < times; i++) {
             login(user, "wrong-password").andExpect(jsonPath("$.error.code").value("A003"));

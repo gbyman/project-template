@@ -8,9 +8,10 @@ import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { ALL } from '@/shared/components/data-table/sorting'
 import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
-import { daysAgo, dayjs, today } from '@/shared/lib/date'
+import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
 import { useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
 import {
   actionLabel,
@@ -21,8 +22,6 @@ import {
   type AuditLogSearch,
   type AuditResult,
 } from './types'
-
-const ALL = '__ALL__'
 
 function initialSearch(): AuditLogSearch {
   return { from: daysAgo(6), to: today(), actor: '', action: undefined, result: undefined, target: '' }
@@ -48,7 +47,7 @@ export default function AuditLogPage() {
         accessorKey: 'occurredAt',
         header: '일시',
         meta: { className: 'tabular-nums text-muted-foreground whitespace-nowrap' },
-        cell: ({ row }) => dayjs(row.original.occurredAt).format('YYYY-MM-DD HH:mm:ss'),
+        cell: ({ row }) => formatDateTimeSeconds(row.original.occurredAt),
       },
       { accessorKey: 'actorLoginId', header: '아이디', meta: { className: 'font-medium' } },
       { accessorKey: 'actorRole', header: '역할', cell: ({ row }) => row.original.actorRole ?? '-' },

@@ -85,7 +85,8 @@
                a.target_ids, a.target_count, a.reason, a.result, a.error_code, a.detail
           FROM audit_log a
         <include refid="searchWhere"/>
-         ORDER BY a.id DESC
+         <!-- id 순서 = 시간 순서(AuditLogWriter 가 잠금 안에서 시각을 찍는다). occurred_at 을 앞에 두어 (…, occurred_at) 인덱스가 정렬·LIMIT 를 처리 -->
+         ORDER BY a.occurred_at DESC, a.id DESC
          LIMIT #{limit} OFFSET #{offset}
     </select>
 
@@ -94,12 +95,16 @@
         <include refid="searchWhere"/>
     </select>
 
-    <select id="minIdFrom" resultType="long">
-        SELECT MIN(id) FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
-    </select>
+    <resultMap id="idRangeMap" type="com.project.template.common.audit.mapper.AuditLogMapper$IdRange">
+        <constructor>
+            <arg column="min_id" javaType="java.lang.Long"/>
+            <arg column="max_id" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
 
-    <select id="maxIdBefore" resultType="long">
-        SELECT MAX(id) FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
+    <select id="idRange" resultMap="idRangeMap">
+        SELECT MIN(id) AS min_id, MAX(id) AS max_id
+          FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
     </select>
 
     <select id="hashBefore" resultType="string">

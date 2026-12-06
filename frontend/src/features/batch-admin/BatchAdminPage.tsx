@@ -9,6 +9,7 @@ import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { ALL } from '@/shared/components/data-table/sorting'
 import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
@@ -26,7 +27,6 @@ import {
   type BatchStatus,
 } from './types'
 
-const ALL = '__ALL__'
 const INITIAL_SEARCH: BatchExecutionSearch = { jobName: undefined, status: undefined, from: '', to: '' }
 
 type RunTarget = { job: BatchJobInfo; initial?: Record<string, string> }

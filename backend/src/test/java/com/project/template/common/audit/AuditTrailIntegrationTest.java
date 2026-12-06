@@ -35,11 +35,6 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         return row;
     }
 
-    private ResultActions login(String loginId, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(loginId, password)));
-    }
-
     private ResultActions adminPost(User admin, String path, String body) throws Exception {
         return mvc.perform(post("/api/admin/users" + path).header(AUTHORIZATION, bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
@@ -81,7 +76,7 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
     void logoutRecordsTokenOwner() throws Exception {
         User user = createUser(UserRole.USER);
         var result = login(user.getLoginId(), DEFAULT_PASSWORD).andExpect(status().isOk()).andReturn();
-        Cookie cookie = new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
+        Cookie cookie = refreshCookie(result);
 
         mvc.perform(post("/api/auth/logout").cookie(cookie)).andExpect(status().isOk());
         assertThat(latest(AuditActions.LOGOUT, user.getLoginId())).containsEntry("result", "SUCCESS");
@@ -102,7 +97,7 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
     void refreshAndMeAreNotRecorded() throws Exception {
         User user = createUser(UserRole.USER);
         var result = login(user.getLoginId(), DEFAULT_PASSWORD).andExpect(status().isOk()).andReturn();
-        Cookie cookie = new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
+        Cookie cookie = refreshCookie(result);
         long before = AuditRows.count(jdbc);
 
         mvc.perform(get("/api/auth/me").header(AUTHORIZATION, bearer(user))).andExpect(status().isOk());
@@ -205,8 +200,7 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         String loginId = "pwc-" + UUID.randomUUID().toString().substring(0, 8);
         adminPost(admin, "", "{\"loginId\":\"%s\",\"name\":\"신규\",\"role\":\"USER\",\"password\":\"Create-1234!\"}"
                 .formatted(loginId)).andExpect(status().isCreated());
-        String json = login(loginId, "Create-1234!").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String token = "Bearer " + com.jayway.jsonpath.JsonPath.read(json, "$.data.accessToken");
+        String token = "Bearer " + accessToken(login(loginId, "Create-1234!").andExpect(status().isOk()).andReturn());
 
         mvc.perform(get("/api/test/items").header(AUTHORIZATION, token)).andExpect(status().isForbidden());
         assertThat(AuditRows.latest(jdbc, AuditActions.ACCESS_DENIED, loginId)).isNull();

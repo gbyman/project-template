@@ -42,8 +42,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class BatchAdminService {
 
-    /** 실행 중으로 보는 상태 (중복 실행 판정·정리 가능 판정) */
-    static final Set<BatchStatus> RUNNING_STATUSES = EnumSet.of(BatchStatus.STARTING, BatchStatus.STARTED, BatchStatus.STOPPING);
+    /** 실행 중으로 보는 상태 (정리 가능 판정. 목록의 실행 중 표시는 BatchQueryMapper#findRunningJobNames) */
+    private static final Set<BatchStatus> RUNNING_STATUSES = EnumSet.of(BatchStatus.STARTING, BatchStatus.STARTED, BatchStatus.STOPPING);
 
     private final ManualBatchJobRegistry registry;
     private final ActiveAdminGuard activeAdminGuard;
@@ -56,9 +56,10 @@ public class BatchAdminService {
     }
 
     public List<BatchJobInfo> jobs() {
+        Set<String> running = batchQueryMapper.findRunningJobNames();
         return registry.all().stream()
                 .map(j -> new BatchJobInfo(j.name(), j.label(), j.description(), j.job().getName(),
-                        j.parameterSpecs(), isRunning(j.job().getName())))
+                        j.parameterSpecs(), running.contains(j.job().getName())))
                 .toList();
     }
 
@@ -114,27 +115,27 @@ public class BatchAdminService {
         return batchQueryMapper.findJobNames();
     }
 
+    /** 실행별 파라미터 전체 (예약 이름 requestedAt·requestedBy 포함 - toRow 가 나눈다) */
     private Map<Long, Map<String, String>> params(List<Long> executionIds) {
         if (executionIds.isEmpty()) {
             return Map.of();
         }
         return batchQueryMapper.findParams(executionIds).stream()
-                .filter(p -> !BatchParams.RESERVED.contains(p.name()))
                 .collect(Collectors.groupingBy(ParamRecord::executionId,
                         Collectors.toMap(ParamRecord::name, p -> p.value() == null ? "" : p.value(),
                                 (a, b) -> b, LinkedHashMap::new)));
     }
 
-    private BatchExecutionRow toRow(ExecutionRecord r, Map<String, String> params) {
+    private BatchExecutionRow toRow(ExecutionRecord r, Map<String, String> allParams) {
+        String requestedBy = allParams.get(BatchParams.REQUESTED_BY);
+        Map<String, String> params = new LinkedHashMap<>(allParams);
+        params.keySet().removeAll(BatchParams.RESERVED);
         String manualName = registry.findByJobName(r.jobName()).map(ManualBatchJob::name).orElse(null);
         Long elapsedMs = r.startTime() != null && r.endTime() != null
                 ? Duration.between(r.startTime(), r.endTime()).toMillis()
                 : null;
         return new BatchExecutionRow(r.id(), r.jobName(), manualName, r.status(), r.exitCode(), r.createTime(),
-                r.startTime(), r.endTime(), elapsedMs, r.requestedBy(), params);
+                r.startTime(), r.endTime(), elapsedMs, requestedBy, params);
     }
 
-    private boolean isRunning(String jobName) {
-        return !jobRepository.findRunningJobExecutions(jobName).isEmpty();
-    }
 }

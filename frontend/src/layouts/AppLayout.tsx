@@ -6,7 +6,7 @@ import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
 import { logout } from '@/features/auth/api'
-import { isAdmin, useAuthStore } from '@/features/auth/authStore'
+import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 import { sampleMenus } from '@/features/sample' // @sample
 import type { MenuItem } from './menu'
 

@@ -3,13 +3,12 @@ package com.project.template.sample.notice.web;
 import static com.project.template.common.api.ApiResponse.ok;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.api.PageQuery;
 import com.project.template.common.api.PageResponse;
-import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.excel.ExcelExporter;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeCategoryStat;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeCreateRequest;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeDetail;
@@ -22,8 +21,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -49,8 +46,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class NoticeController {
 
-    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
     private final NoticeService noticeService;
 
     @Operation(summary = "목록 검색 (MyBatis 동적 SQL + 서버 페이징)")
@@ -70,11 +65,7 @@ public class NoticeController {
     @GetMapping("/excel")
     public void excel(@Valid @ModelAttribute NoticeSearchCondition cond, HttpServletResponse response)
             throws IOException {
-        String filename = "공지사항_" + DateTimeUtils.now().format(DateTimeUtils.DATE_TIME_COMPACT) + ".xlsx";
-        response.setContentType(XLSX);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString());
-        noticeService.exportExcel(cond, response.getOutputStream());
+        noticeService.exportExcel(cond, ExcelExporter.attachment(response, "공지사항"));
     }
 
     @Operation(summary = "상세 (JPA, 조회수 증가)")

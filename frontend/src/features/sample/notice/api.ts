@@ -1,14 +1,16 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
 import type { PageParams, PageResponse } from '@/shared/api/types'
+import { useInvalidatingMutation } from '@/shared/api/query'
 import { downloadFile } from '@/shared/lib/download'
+import { cleanParams } from '@/shared/lib/utils'
 import type { NoticeCategoryStat, NoticeDetail, NoticeForm, NoticeRow, NoticeSearch } from './types'
 
 /*
  * TanStack Query 패턴
  *  - query key 는 factory 로 관리 → invalidate 범위를 명확하게
  *  - 목록은 keepPreviousData 로 페이지 이동 시 깜빡임 방지
- *  - mutation 성공 시 관련 key invalidate
+ *  - mutation 성공 시 관련 key invalidate (useInvalidatingMutation)
  */
 export const noticeKeys = {
   all: ['notices'] as const,
@@ -17,15 +19,11 @@ export const noticeKeys = {
   stats: () => [...noticeKeys.all, 'stats'] as const,
 }
 
-/** 빈 문자열 파라미터는 보내지 않는다 (BE 에서 "" 를 조건으로 인식하지 않도록) */
-function clean<T extends object>(params: T): Partial<T> {
-  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null)) as Partial<T>
-}
 
 export function useNoticeList(search: NoticeSearch, page: PageParams) {
   return useQuery({
     queryKey: noticeKeys.list(search, page),
-    queryFn: () => api.get<PageResponse<NoticeRow>>('/api/notices', { params: clean({ ...search, ...page }) }),
+    queryFn: () => api.get<PageResponse<NoticeRow>>('/api/notices', { params: cleanParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
   })
 }
@@ -46,29 +44,27 @@ export function useNoticeStats() {
 }
 
 export function useCreateNotice() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (form: NoticeForm) => api.post<number>('/api/notices', form),
-    onSuccess: () => qc.invalidateQueries({ queryKey: noticeKeys.all }),
-  })
+  return useInvalidatingMutation(noticeKeys.all, (form: NoticeForm) => api.post<number>('/api/notices', form))
 }
 
 export function useUpdateNotice() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, form }: { id: number; form: NoticeForm }) => api.put<void>(`/api/notices/${id}`, form),
-    onSuccess: () => qc.invalidateQueries({ queryKey: noticeKeys.all }),
-  })
+  return useInvalidatingMutation(noticeKeys.all, ({ id, form }: { id: number; form: NoticeForm }) =>
+    api.put<void>(`/api/notices/${id}`, form),
+  )
 }
 
+/** 삭제한 공지의 상세는 다시 읽지 않는다 (열려 있는 상세 대화상자가 404 를 받지 않도록) */
 export function useDeleteNotice() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => api.delete<void>(`/api/notices/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: noticeKeys.all }),
+    onSuccess: (_data, id) => {
+      const deleted = hashKey(noticeKeys.detail(id))
+      return qc.invalidateQueries({ queryKey: noticeKeys.all, predicate: (q) => q.queryHash !== deleted })
+    },
   })
 }
 
 export function downloadNoticeExcel(search: NoticeSearch) {
-  return downloadFile('/api/notices/excel', clean(search), 'notices.xlsx')
+  return downloadFile('/api/notices/excel', cleanParams(search), 'notices.xlsx')
 }

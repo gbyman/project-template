@@ -77,10 +77,6 @@ public class User extends BaseTimeEntity {
         this.enabled = true;
     }
 
-    public void changePassword(String encodedPassword) {
-        this.password = encodedPassword;
-    }
-
     public boolean isLocked(LocalDateTime now) {
         return lockedUntil != null && lockedUntil.isAfter(now);
     }

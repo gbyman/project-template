@@ -2,13 +2,15 @@ package com.project.template.common.excel;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.DateTimeUtils;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -19,6 +21,9 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import org.apache.ibatis.cursor.Cursor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 
 /**
  * 대용량 엑셀 다운로드 (Apache POI SXSSF 스트리밍).
@@ -27,8 +32,11 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
  * 데이터는 Iterable 로 받으므로 MyBatis {@code Cursor} 를 그대로 넘기면 DB → 엑셀까지 스트리밍된다.
  *
  * <pre>
+ * // 컨트롤러: 응답 헤더(파일명_yyyyMMddHHmmss.xlsx) 설정 후 출력 스트림
+ * OutputStream out = ExcelExporter.attachment(response, "주문");
+ * // 서비스
  * try (Cursor&lt;OrderRow&gt; cursor = mapper.streamForExcel(cond)) {
- *     ExcelExporter.write(out, "주문", columns, cursor);
+ *     int written = ExcelExporter.write(out, "주문", columns, cursor);
  * }
  * </pre>
  * 화면 그리드의 "엑셀 다운로드"는 프론트가 아니라 이 서버 방식으로 처리한다 (조회조건 기준 전체 데이터).
@@ -38,11 +46,31 @@ public final class ExcelExporter {
     private static final int WINDOW_SIZE = 500;
     /** 엑셀 시트 최대 행(1,048,576) 보다 여유 있게 제한 */
     private static final int MAX_ROWS = 1_000_000;
+    private static final String CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private ExcelExporter() {
     }
 
-    public static <T> void write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Iterable<T> rows) {
+    /** xlsx 다운로드 응답 헤더 (파일명 "{baseName}_yyyyMMddHHmmss.xlsx", UTF-8) 를 설정하고 출력 스트림을 돌려준다 */
+    public static OutputStream attachment(HttpServletResponse response, String baseName) throws IOException {
+        String filename = baseName + "_" + DateTimeUtils.now().format(DateTimeUtils.DATE_TIME_COMPACT) + ".xlsx";
+        response.setContentType(CONTENT_TYPE);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString());
+        return response.getOutputStream();
+    }
+
+    /** DB Cursor 를 끝까지 쓰고 닫는다 (닫기 실패도 FILE_IO_ERROR). @return 쓴 데이터 행 수 */
+    public static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Cursor<T> rows) {
+        try (rows) {
+            return write(out, sheetName, columns, (Iterable<T>) rows);
+        } catch (IOException e) {
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
+    }
+
+    /** @return 쓴 데이터 행 수 (머리글 제외, 최대 {@value #MAX_ROWS}) */
+    public static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Iterable<T> rows) {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(WINDOW_SIZE)) {
             workbook.setCompressTempFiles(true);
             Sheet sheet = workbook.createSheet(sheetName);
@@ -69,6 +97,7 @@ public final class ExcelExporter {
             }
             workbook.write(out);
             out.flush();
+            return rowIdx - 1;
         } catch (IOException e) {
             throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
         }
@@ -78,7 +107,6 @@ public final class ExcelExporter {
         cell.setCellStyle(styles.body);
         switch (value) {
             case null -> cell.setBlank();
-            case BigDecimal bd -> cell.setCellValue(bd.doubleValue());
             case Number n -> cell.setCellValue(n.doubleValue());
             case Boolean b -> cell.setCellValue(b ? "Y" : "N");
             case LocalDateTime dt -> {

@@ -6,8 +6,6 @@ import java.util.Map;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
-import com.project.template.common.exception.ErrorCode;
-import com.project.template.common.logging.MdcKeys;
 import com.project.template.common.logging.MdcUtils;
 import com.project.template.config.properties.AppProperties;
 import jakarta.servlet.http.HttpServletResponse;
@@ -82,7 +80,7 @@ public final class SseStream {
         // 타임아웃(C408)은 watch() 가 보낸다. 컨테이너 타임아웃은 그보다 늦게 두는 안전장치일 뿐:
         // Spring 7.1 SseEmitter 는 onTimeout 콜백 전에 이미 완료 처리되어 그 안에서 이벤트를 보낼 수 없다.
         SseEmitter emitter = new SseEmitter(s.timeout().plus(s.heartbeat()).plus(CONTAINER_TIMEOUT_MARGIN).toMillis());
-        SseStreamSession session = new SseStreamSession(new EmitterSink(emitter), MDC.get(MdcKeys.TRACE_ID));
+        SseStreamSession session = new SseStreamSession(new EmitterSink(emitter), MdcUtils.currentTraceId());
         // 컨테이너 콜백은 요청 필터 밖(컨테이너 스레드)에서 돈다 → 요청의 traceId/userId 를 다시 넣고 로그
         Map<String, String> requestMdc = MDC.getCopyOfContextMap();
         emitter.onTimeout(() -> MdcUtils.runWith(requestMdc, () -> {
@@ -109,18 +107,13 @@ public final class SseStream {
         } catch (AccessDeniedException e) {
             // 작업 안의 권한 검사(@PreAuthorize 등) 실패 - 일반 요청의 403 과 같은 코드, 4xx 이므로 WARN
             log.warn("[Stream] access denied: {}", e.getMessage());
-            session.fail(CommonErrorCode.FORBIDDEN, CommonErrorCode.FORBIDDEN.message());
+            session.fail(CommonErrorCode.FORBIDDEN);
         } catch (BusinessException e) {
-            ErrorCode code = e.getErrorCode();
-            if (code.status().is5xxServerError()) {
-                log.error("[Stream] business error code={} message={}", code.code(), e.getMessage(), e);
-            } else {
-                log.warn("[Stream] business error code={} message={}", code.code(), e.getMessage());
-            }
-            session.fail(code, e.getMessage());
+            e.log(log, "[Stream] business error");
+            session.fail(e.getErrorCode(), e.getMessage());
         } catch (Exception e) {
             log.error("[Stream] unexpected error", e);
-            session.fail(CommonErrorCode.INTERNAL_ERROR, CommonErrorCode.INTERNAL_ERROR.message());
+            session.fail(CommonErrorCode.INTERNAL_ERROR);
         }
     }
 

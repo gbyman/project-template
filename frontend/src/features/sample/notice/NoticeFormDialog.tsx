@@ -10,7 +10,7 @@ import { Input, Textarea } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { FormField } from '@/shared/components/FormField'
-import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import { useCreateNotice, useUpdateNotice } from './api'
 import { CATEGORY_LABEL, NOTICE_CATEGORIES, type NoticeDetail } from './types'
 
@@ -64,9 +64,7 @@ export function NoticeFormDialog({ open, onOpenChange, target }: Props) {
       onOpenChange(false)
     } catch (e) {
       // 서버 필드 검증 오류를 폼 필드에 매핑
-      if (isApiError(e) && e.fieldErrors.length > 0) {
-        e.fieldErrors.forEach((fe) => setError(fe.field as keyof FormValues, { message: fe.reason }))
-      }
+      applyFieldErrors(e, setError)
       // 그 외 오류 토스트는 QueryClient 전역 onError 가 처리
     }
   }

@@ -1,8 +1,8 @@
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { refreshAccessToken } from './client'
-import { ApiError, type ApiResponse } from './types'
+import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER } from './types'
 
 /**
  * 스트림 응답(SSE) 클라이언트 - 백엔드 `SseStream.stream(...)` 과 짝.
@@ -108,7 +108,7 @@ async function send(path: string, body: unknown, signal?: AbortSignal): Promise<
         'Content-Type': 'application/json',
         // 시작 전 에러(400/401)는 JSON ApiResponse 로 오므로 함께 허용
         Accept: 'text/event-stream, application/json',
-        'X-Trace-Id': newTraceId(),
+        [TRACE_ID_HEADER]: newTraceId(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
@@ -117,7 +117,7 @@ async function send(path: string, body: unknown, signal?: AbortSignal): Promise<
   } catch (e) {
     signal?.throwIfAborted()
     if (isAbortError(e)) throw e
-    throw new ApiError({ status: 0, code: 'NETWORK', message: '서버에 연결할 수 없습니다.' })
+    throw new ApiError({ status: 0, code: 'NETWORK', message: NETWORK_ERROR_MESSAGE })
   }
 }
 
@@ -132,27 +132,9 @@ function apiUrl(path: string): URL {
 }
 
 async function errorFromResponse(res: Response): Promise<ApiError> {
-  const headerTraceId = res.headers.get('x-trace-id') ?? undefined
-  try {
-    const body = (await res.json()) as ApiResponse<unknown>
-    if (body.error) {
-      return new ApiError({
-        status: res.status,
-        code: body.error.code,
-        message: body.error.message,
-        traceId: body.traceId ?? headerTraceId,
-        fieldErrors: body.error.fieldErrors,
-      })
-    }
-  } catch {
-    /* JSON 이 아님 (프록시 502 HTML 등) */
-  }
-  return new ApiError({
-    status: res.status,
-    code: `HTTP_${res.status}`,
-    message: '요청 처리 중 오류가 발생했습니다.',
-    traceId: headerTraceId,
-  })
+  // JSON 이 아니면(프록시 502 HTML 등) body 없이 HTTP 상태로
+  const body: unknown = await res.json().catch(() => undefined)
+  return apiErrorFromBody(res.status, body, res.headers.get(TRACE_ID_HEADER) ?? undefined)
 }
 
 const LINE_BREAK = /\r\n|\r|\n/

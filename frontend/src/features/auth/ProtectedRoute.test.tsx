@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
-import { useAuthStore } from './authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { ProtectedRoute } from './ProtectedRoute'
 
 function PasswordProbe() {

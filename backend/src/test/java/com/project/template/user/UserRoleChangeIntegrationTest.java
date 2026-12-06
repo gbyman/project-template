@@ -35,12 +35,7 @@ class UserRoleChangeIntegrationTest extends ApiIntegrationTestBase {
     }
 
     private Cookie loginRefreshCookie(User user) throws Exception {
-        var result = mvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(user.getLoginId(), DEFAULT_PASSWORD)))
-                .andExpect(status().isOk())
-                .andReturn();
-        return new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
+        return refreshCookie(login(user, DEFAULT_PASSWORD).andExpect(status().isOk()).andReturn());
     }
 
     @Test

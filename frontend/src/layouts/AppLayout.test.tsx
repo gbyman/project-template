@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { AppLayout } from './AppLayout'
 

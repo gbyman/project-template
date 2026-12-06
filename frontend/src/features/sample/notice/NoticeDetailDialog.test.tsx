@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { useAuthStore, type AuthUser } from '@/features/auth/authStore'
+import { useAuthStore, type AuthUser } from '@/shared/auth/authStore'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { ok, server } from '@/test/server'
 import { NoticeDetailDialog } from './NoticeDetailDialog'

@@ -44,17 +44,13 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
         jdbcTemplate.update("UPDATE users SET enabled = false WHERE role = 'ADMIN'");
     }
 
-    private static String uniqueId() {
-        return "adm" + UUID.randomUUID().toString().substring(0, 8);
-    }
-
     private User saveUser(String loginId, UserRole role) {
         return userRepository.save(new User(loginId, passwordEncoder.encode("Old12345678!"), "기존", null, null, role));
     }
 
     @Test
     void createsFirstAdminWithoutForcedChange() {
-        String loginId = uniqueId();
+        String loginId = uniqueId("adm");
 
         service.createFirstAdmin(loginId, "관리자", PASSWORD);
 
@@ -68,8 +64,8 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     void refusesWhenEnabledAdminExists() {
-        service.createFirstAdmin(uniqueId(), "관리자", PASSWORD);
-        String second = uniqueId();
+        service.createFirstAdmin(uniqueId("adm"), "관리자", PASSWORD);
+        String second = uniqueId("adm");
 
         assertThatThrownBy(() -> service.createFirstAdmin(second, "관리자2", PASSWORD))
                 .isInstanceOf(AdminCommandException.class)
@@ -79,7 +75,7 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     void refusesDuplicateLoginId() {
-        String loginId = uniqueId();
+        String loginId = uniqueId("adm");
         saveUser(loginId, UserRole.USER);
 
         assertThatThrownBy(() -> service.createFirstAdmin(loginId, "관리자", PASSWORD))
@@ -89,7 +85,7 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     void resetRecoversLockedDisabledForcedAdmin() {
-        User admin = saveUser(uniqueId(), UserRole.ADMIN);
+        User admin = saveUser(uniqueId("adm"), UserRole.ADMIN);
         admin.requirePasswordChange();
         admin.disable();
         userRepository.save(admin);
@@ -112,7 +108,7 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     void resetRefusesUserAccount() {
-        User user = saveUser(uniqueId(), UserRole.USER);
+        User user = saveUser(uniqueId("adm"), UserRole.USER);
 
         assertThatThrownBy(() -> service.resetAdminPassword(user.getLoginId(), PASSWORD))
                 .isInstanceOf(AdminCommandException.class)

@@ -11,7 +11,7 @@ import org.springframework.web.context.request.RequestContextHolder;
  * 감사 기록에 넣을 값 (요청 단위). {@code @AuditLog} 가 붙은 요청에서만 동작하고, 그 밖에서는 아무것도 하지 않는다.
  * <pre>
  * PageResponse&lt;UserRow&gt; page = service.search(cond, query);
- * AuditContext.targets("USER", page.content().stream().map(UserRow::loginId).toList());   // 건수 = 대상 수
+ * AuditContext.targets(page.content().stream().map(UserRow::loginId).toList());   // 타입은 @AuditLog(targetType), 건수 = 대상 수
  * AuditContext.actor(request.loginId());   // 로그인처럼 인증 전 요청의 행위자
  * </pre>
  */
@@ -32,7 +32,12 @@ public final class AuditContext {
     private AuditContext() {
     }
 
-    /** 대상 식별자 (건수는 기본으로 ids 수) */
+    /** 대상 식별자 - 타입은 {@code @AuditLog(targetType)} (건수는 기본으로 ids 수) */
+    public static void targets(Collection<?> ids) {
+        targets(null, ids);
+    }
+
+    /** 대상 식별자 + 타입 (같은 API 에서 타입이 상황마다 다를 때). type 이 null 이면 {@code @AuditLog(targetType)} */
     public static void targets(String type, Collection<?> ids) {
         current(ctx -> {
             ctx.targetType = type;

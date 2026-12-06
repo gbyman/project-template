@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
-import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import { useRunBatch } from './api'
 import { formatParams } from './format'
 import { buildParamSchema, initialValues } from './paramSchema'
@@ -60,9 +60,7 @@ export function BatchRunDialog({ job, initial, onOpenChange, onStarted }: Props)
       toast.success('배치를 실행했습니다. 결과는 실행 이력에서 확인하세요.')
       onOpenChange(false)
     } catch (e) {
-      if (isApiError(e)) {
-        e.fieldErrors.forEach((fe) => setError(fe.field, { message: fe.reason }))
-      }
+      applyFieldErrors(e, setError)
     }
   }
 

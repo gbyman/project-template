@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.DateTimeUtils;
 import com.project.template.config.properties.AppProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
@@ -49,7 +50,7 @@ public class LocalFileStorage implements FileStorage {
         if (!props.allowedExtensions().contains(ext)) {
             throw new BusinessException(CommonErrorCode.FILE_EXTENSION_NOT_ALLOWED);
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = DateTimeUtils.today();
         String key = "%d/%02d/%02d/%s.%s".formatted(
                 today.getYear(), today.getMonthValue(), today.getDayOfMonth(), UUID.randomUUID(), ext);
         Path target = resolveSafely(key);

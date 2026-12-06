@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { http as mock, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { fail, ok, server } from '@/test/server'
 import { testUser } from '@/test/render'
 import { api, http, refreshAccessToken, toApiError } from './client'

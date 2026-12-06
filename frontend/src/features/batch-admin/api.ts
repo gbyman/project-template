@@ -1,7 +1,9 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
 import type { PageParams, PageResponse } from '@/shared/api/types'
-import { dayjs } from '@/shared/lib/date'
+import { useInvalidatingMutation } from '@/shared/api/query'
+import { toExclusiveDate } from '@/shared/lib/date'
+import { cleanParams } from '@/shared/lib/utils'
 import { toQueryParams } from './paramSchema'
 import {
   isRunning,
@@ -33,10 +35,6 @@ function refetchMs(running: boolean, pollUntil?: number): number | false {
   return running ? RUNNING_REFETCH_MS : false
 }
 
-/** 빈 문자열·undefined 파라미터는 보내지 않는다 */
-function clean<T extends object>(params: T): Partial<T> {
-  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null)) as Partial<T>
-}
 
 /** pollUntil: 실행 직후 이 시각(ms)까지는 실행 중 표시가 없어도 다시 읽는다 */
 export function useBatchJobs(pollUntil?: number) {
@@ -57,12 +55,12 @@ export function useBatchJobNames() {
 /** 기간은 [from, to] 를 [from, to+1일) 로 보낸다. pollUntil: 실행 직후 이 시각(ms)까지는 새 행이 없어도 다시 읽는다 */
 export function useBatchExecutions(search: BatchExecutionSearch, page: PageParams, pollUntil?: number) {
   const { to, ...rest } = search
-  const toExclusive = to ? dayjs(to).add(1, 'day').format('YYYY-MM-DD') : undefined
+  const toExclusive = toExclusiveDate(to)
   return useQuery({
     queryKey: batchAdminKeys.executions(search, page),
     queryFn: () =>
       api.get<PageResponse<BatchExecutionRow>>(`${BASE}/executions`, {
-        params: clean({ ...rest, toExclusive, page: page.page, size: page.size }),
+        params: cleanParams({ ...rest, toExclusive, page: page.page, size: page.size }),
       }),
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
@@ -79,21 +77,13 @@ export function useBatchExecution(id: number | null) {
   })
 }
 
-function useBatchMutation<TVariables>(mutationFn: (variables: TVariables) => Promise<unknown>) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: batchAdminKeys.all }),
-  })
-}
-
 /** 비동기 실행 (202) - 결과는 실행 이력에서 확인 */
 export function useRunBatch() {
-  return useBatchMutation(({ name, values }: { name: string; values: Record<string, string> }) =>
+  return useInvalidatingMutation(batchAdminKeys.all, ({ name, values }: { name: string; values: Record<string, string> }) =>
     api.post<void>(`${BASE}/${encodeURIComponent(name)}/async`, undefined, { params: toQueryParams(values) }),
   )
 }
 
 export function useRecoverExecution() {
-  return useBatchMutation((id: number) => api.post<void>(`${BASE}/executions/${id}/recover`))
+  return useInvalidatingMutation(batchAdminKeys.all, (id: number) => api.post<void>(`${BASE}/executions/${id}/recover`))
 }

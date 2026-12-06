@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, type MemoryRouterProps } from 'react-router'
-import type { AuthUser } from '@/features/auth/authStore'
+import type { AuthUser } from '@/shared/auth/authStore'
 
 /** 테스트마다 새 QueryClient (캐시 공유 방지, 재시도 없음) */
 export function createTestQueryClient() {

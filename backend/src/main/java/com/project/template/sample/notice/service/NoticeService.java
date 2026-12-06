@@ -1,6 +1,5 @@
 package com.project.template.sample.notice.service;
 
-import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +9,6 @@ import com.project.template.common.api.PageResponse;
 import com.project.template.common.excel.ExcelColumn;
 import com.project.template.common.excel.ExcelExporter;
 import com.project.template.common.exception.BusinessException;
-import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.sample.notice.domain.Notice;
 import com.project.template.sample.notice.domain.NoticeErrorCode;
 import com.project.template.sample.notice.domain.NoticeRepository;
@@ -22,7 +20,6 @@ import com.project.template.sample.notice.dto.NoticeDtos.NoticeSearchCondition;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeUpdateRequest;
 import com.project.template.sample.notice.mapper.NoticeQueryMapper;
 import com.project.template.security.SecurityUtils;
-import com.project.template.user.UserRole;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.cursor.Cursor;
@@ -73,11 +70,7 @@ public class NoticeService {
 
     /** 대용량 엑셀: DB Cursor → SXSSF 스트리밍 (메모리에 전체 목록을 올리지 않음) */
     public void exportExcel(NoticeSearchCondition cond, OutputStream out) {
-        try (Cursor<NoticeRow> cursor = noticeQueryMapper.streamForExcel(cond)) {
-            ExcelExporter.write(out, "공지사항", EXCEL_COLUMNS, cursor);
-        } catch (IOException e) {
-            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
-        }
+        ExcelExporter.write(out, "공지사항", EXCEL_COLUMNS, noticeQueryMapper.streamForExcel(cond));
     }
 
     // ---------------- 단건/CUD: JPA ----------------
@@ -100,8 +93,7 @@ public class NoticeService {
     @Transactional
     public void update(Long id, NoticeUpdateRequest req) {
         Notice notice = findOrThrow(id);
-        boolean isAuthor = SecurityUtils.currentLoginId().map(notice::isWrittenBy).orElse(false);
-        if (!isAuthor && !SecurityUtils.hasRole(UserRole.ADMIN.name())) {
+        if (!SecurityUtils.isOwnerOrAdmin(notice.getCreatedBy())) {
             throw new BusinessException(NoticeErrorCode.NOTICE_FORBIDDEN);
         }
         if (notice.isArchived()) {

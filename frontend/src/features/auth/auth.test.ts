@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fail, ok, server } from '@/test/server'
 import { testAdmin, testUser } from '@/test/render'
 import { login, logout, restoreSession } from './api'
-import { isAdmin, useAuthStore } from './authStore'
+import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 
 describe('auth api', () => {
   it('login stores access token and user', async () => {

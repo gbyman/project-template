@@ -2,7 +2,6 @@ package com.project.template.common.audit;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import com.project.template.common.api.PageQuery;
@@ -12,6 +11,7 @@ import com.project.template.common.audit.dto.AuditLogDtos.AuditLogRow;
 import com.project.template.common.audit.dto.AuditLogDtos.AuditLogSearch;
 import com.project.template.common.audit.dto.AuditLogDtos.AuditVerifyResult;
 import com.project.template.common.audit.mapper.AuditLogMapper;
+import com.project.template.common.audit.mapper.AuditLogMapper.IdRange;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
@@ -35,7 +35,7 @@ public class AuditLogQueryService {
 
     public PageResponse<AuditLogRow> search(AuditLogSearch cond, PageQuery page) {
         AuditLogQuery query = new AuditLogQuery(
-                fromOrDefault(cond.from()).atStartOfDay(), toOrDefault(cond.toExclusive()).atStartOfDay(),
+                DateTimeUtils.startOfDay(fromOrDefault(cond.from())), DateTimeUtils.startOfDay(toOrDefault(cond.toExclusive())),
                 blankToNull(cond.actor()), blankToNull(cond.action()),
                 cond.result() == null ? null : cond.result().name(), likePattern(cond.target()));
         List<AuditLogRow> rows = mapper.search(query, page.offset(), page.size());
@@ -49,18 +49,17 @@ public class AuditLogQueryService {
     public AuditVerifyResult verify(LocalDate from, LocalDate toExclusive) {
         LocalDate start = fromOrDefault(from);
         LocalDate end = toOrDefault(toExclusive);
-        if (ChronoUnit.DAYS.between(start, end) > MAX_VERIFY_DAYS) {
+        if (DateTimeUtils.daysBetween(start, end) > MAX_VERIFY_DAYS) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, "무결성 확인 기간은 31일 이내여야 합니다.");
         }
-        Long minId = mapper.minIdFrom(start.atStartOfDay(), end.atStartOfDay());
-        Long maxId = mapper.maxIdBefore(start.atStartOfDay(), end.atStartOfDay());
-        if (minId == null || maxId == null) {
+        IdRange range = mapper.idRange(DateTimeUtils.startOfDay(start), DateTimeUtils.startOfDay(end));
+        if (range == null || range.minId() == null) {
             return new AuditVerifyResult(0, true, null);
         }
-        String before = mapper.hashBefore(minId);
+        String before = mapper.hashBefore(range.minId());
         String expectedPrev = before == null ? AuditChain.GENESIS : before;
         long checked = 0;
-        try (Cursor<AuditLogEntry> rows = mapper.streamRange(minId, maxId)) {
+        try (Cursor<AuditLogEntry> rows = mapper.streamRange(range.minId(), range.maxId())) {
             for (AuditLogEntry row : rows) {
                 checked++;
                 if (!expectedPrev.equals(row.prevHash()) || !chain.hash(row).equals(row.hash())) {

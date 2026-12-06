@@ -8,6 +8,7 @@ import com.project.template.auth.dto.AuthDtos.UserInfo;
 import com.project.template.common.crypto.HashUtils;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.DateTimeUtils;
 import com.project.template.config.properties.AppProperties;
 import com.project.template.security.JwtTokenProvider;
 import com.project.template.security.JwtTokenProvider.IssuedToken;
@@ -50,15 +51,13 @@ public class AuthService {
         User user = userRepository.findByLoginId(loginId)
                 // 계정 존재 여부를 노출하지 않도록 동일한 메시지
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_CREDENTIALS));
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = DateTimeUtils.now();
         if (user.isLocked(now)) {
             log.warn("[Login] locked loginId={} until={}", loginId, user.getLockedUntil());
             throw new BusinessException(CommonErrorCode.LOGIN_LOCKED);
         }
-        if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
+        if (!matchesOrRecordFailure(user, rawPassword, now)) {
             log.warn("[Login] password mismatch loginId={}", loginId);
-            userRepository.recordLoginFailure(user.getId(), loginProps.maxFailures(),
-                    now.plus(loginProps.lockDuration()));
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         if (!user.isEnabled()) {
@@ -122,20 +121,16 @@ public class AuthService {
         if (!user.isEnabled()) {
             throw new BusinessException(CommonErrorCode.DISABLED_USER);
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = DateTimeUtils.now();
         if (user.isLocked(now)) {
             throw new BusinessException(CommonErrorCode.LOGIN_LOCKED);
         }
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+        if (!matchesOrRecordFailure(user, currentPassword, now)) {
             log.warn("[User] password change: current password mismatch loginId={}", user.getLoginId());
-            userRepository.recordLoginFailure(user.getId(), loginProps.maxFailures(),
-                    now.plus(loginProps.lockDuration()));
             throw new BusinessException(CommonErrorCode.INVALID_CURRENT_PASSWORD, "currentPassword",
                     CommonErrorCode.INVALID_CURRENT_PASSWORD.message());
         }
-        PasswordPolicy.violation(newPassword, user.getLoginId()).ifPresent(reason -> {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "newPassword", reason);
-        });
+        PasswordPolicy.require(newPassword, user.getLoginId(), "newPassword");
         if (passwordEncoder.matches(newPassword, user.getPassword())) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, "newPassword",
                     PasswordPolicy.SAME_AS_CURRENT_MESSAGE);
@@ -149,14 +144,23 @@ public class AuthService {
     /** 만료된 refresh token 정리 (RefreshTokenCleanupScheduler 에서 호출) */
     @Transactional
     public int deleteExpiredRefreshTokens() {
-        return refreshTokenRepository.deleteExpired(LocalDateTime.now());
+        return refreshTokenRepository.deleteExpired(DateTimeUtils.now());
+    }
+
+    /** 비밀번호가 틀리면 로그인 실패 횟수를 올린다 (max-failures 에 닿으면 lock-duration 동안 잠금) */
+    private boolean matchesOrRecordFailure(User user, String rawPassword, LocalDateTime now) {
+        if (passwordEncoder.matches(rawPassword, user.getPassword())) {
+            return true;
+        }
+        userRepository.recordLoginFailure(user.getId(), loginProps.maxFailures(), now.plus(loginProps.lockDuration()));
+        return false;
     }
 
     private TokenResult issueTokens(User user) {
         IssuedToken access = jwtTokenProvider.createAccessToken(user);
         String rawRefresh = HashUtils.randomToken(32);
         refreshTokenRepository.save(new RefreshToken(user.getId(), HashUtils.sha256Hex(rawRefresh),
-                LocalDateTime.now().plus(jwtProps.refreshTokenTtl())));
+                DateTimeUtils.now().plus(jwtProps.refreshTokenTtl())));
         return new TokenResult(access.value(), access.expiresInSeconds(), rawRefresh, UserInfo.from(user));
     }
 }

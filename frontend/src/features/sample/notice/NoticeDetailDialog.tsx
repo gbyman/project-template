@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from '@/shared/ui/skeleton'
 import { formatDateTime } from '@/shared/lib/date'
 import { formatNumber } from '@/shared/lib/utils'
-import { isAdmin, useAuthStore } from '@/features/auth/authStore'
+import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 import { useDeleteNotice, useNoticeDetail } from './api'
 import { CATEGORY_LABEL, type NoticeDetail } from './types'
 

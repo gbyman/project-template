@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { Spinner } from '@/shared/ui/skeleton'
-import { isAdmin, useAuthStore } from './authStore'
+import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 
 const PASSWORD_PATH = '/password'
 

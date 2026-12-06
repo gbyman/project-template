@@ -28,14 +28,12 @@ export default function AssistantPage() {
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { prompt: '' } })
   const streaming = status === 'streaming'
-  // 서버 필드 검증 오류(시작 전 400) 중 폼 필드에 표시할 것. 그 외 에러는 아래 알림으로
-  const promptErrors = error?.fieldErrors.filter((fe) => fe.field === 'prompt') ?? []
+  // 서버 필드 검증 오류(시작 전 400) 중 폼 필드에 표시할 것 (여럿이면 마지막). 그 외 에러는 아래 알림으로
+  const promptError = error?.fieldErrors.findLast((fe) => fe.field === 'prompt')
 
   useEffect(() => {
-    error?.fieldErrors
-      .filter((fe) => fe.field === 'prompt')
-      .forEach((fe) => setError('prompt', { message: fe.reason }))
-  }, [error, setError])
+    if (promptError) setError('prompt', { message: promptError.reason })
+  }, [promptError, setError])
 
   const onSubmit = (values: FormValues) => {
     void start(CHAT_PATH, { prompt: values.prompt })
@@ -84,7 +82,7 @@ export default function AssistantPage() {
               </p>
             )}
             {status === 'stopped' && <p className="mt-3 text-xs text-muted-foreground">답변 생성을 중지했습니다.</p>}
-            {error && promptErrors.length === 0 && (
+            {error && !promptError && (
               <p role="alert" className="mt-3 text-sm text-destructive">
                 {error.displayMessage}
               </p>

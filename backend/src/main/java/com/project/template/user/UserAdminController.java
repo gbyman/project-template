@@ -3,7 +3,6 @@ package com.project.template.user;
 import static com.project.template.common.api.ApiResponse.ok;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.project.template.common.api.ApiResponse;
@@ -12,7 +11,7 @@ import com.project.template.common.api.PageResponse;
 import com.project.template.common.audit.AuditActions;
 import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditLog;
-import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.excel.ExcelExporter;
 import com.project.template.user.dto.UserAdminDtos.PasswordResetRequest;
 import com.project.template.user.dto.UserAdminDtos.RoleChangeRequest;
 import com.project.template.user.dto.UserAdminDtos.UserCreateRequest;
@@ -23,8 +22,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -43,7 +40,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserAdminController {
 
     private static final String TARGET_USER = "USER";
-    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final UserAdminService userAdminService;
 
@@ -54,7 +50,7 @@ public class UserAdminController {
                                                       @ModelAttribute PageQuery page) {
         PageResponse<UserRow> result = userAdminService.search(cond, page);
         // 화면에 이름·이메일이 보인 정보주체 = 이 페이지의 사용자
-        AuditContext.targets(TARGET_USER, result.content().stream().map(UserRow::loginId).toList());
+        AuditContext.targets(result.content().stream().map(UserRow::loginId).toList());
         return ok(result);
     }
 
@@ -63,11 +59,7 @@ public class UserAdminController {
     @AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, targetType = TARGET_USER, requireReason = true)
     @GetMapping("/excel")
     public void excel(@Valid @ModelAttribute UserSearchCondition cond, HttpServletResponse response) throws IOException {
-        String filename = "사용자_" + DateTimeUtils.now().format(DateTimeUtils.DATE_TIME_COMPACT) + ".xlsx";
-        response.setContentType(XLSX);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString());
-        AuditContext.count(userAdminService.exportExcel(cond, response.getOutputStream()));
+        AuditContext.count(userAdminService.exportExcel(cond, ExcelExporter.attachment(response, "사용자")));
     }
 
     @Operation(summary = "사용자 등록", description = "첫 로그인 때 비밀번호 변경을 강제한다")
@@ -75,7 +67,7 @@ public class UserAdminController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Long> create(@Valid @RequestBody UserCreateRequest request) {
-        AuditContext.targets(TARGET_USER, List.of(request.loginId()));
+        AuditContext.targets(List.of(request.loginId()));
         return ok(userAdminService.create(request));
     }
 

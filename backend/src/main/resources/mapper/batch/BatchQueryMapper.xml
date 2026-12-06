@@ -12,7 +12,6 @@
             <arg column="create_time" javaType="java.time.LocalDateTime"/>
             <arg column="start_time" javaType="java.time.LocalDateTime"/>
             <arg column="end_time" javaType="java.time.LocalDateTime"/>
-            <arg column="requested_by" javaType="java.lang.String"/>
             <arg column="exit_message" javaType="java.lang.String"/>
             <arg column="last_updated" javaType="java.time.LocalDateTime"/>
         </constructor>
@@ -44,10 +43,7 @@
 
     <sql id="executionColumns">
         e.JOB_EXECUTION_ID AS id, i.JOB_NAME AS job_name, e.STATUS AS status, e.EXIT_CODE AS exit_code,
-        e.CREATE_TIME AS create_time, e.START_TIME AS start_time, e.END_TIME AS end_time,
-        (SELECT p.PARAMETER_VALUE FROM BATCH_JOB_EXECUTION_PARAMS p
-          WHERE p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID AND p.PARAMETER_NAME = 'requestedBy'
-          LIMIT 1) AS requested_by
+        e.CREATE_TIME AS create_time, e.START_TIME AS start_time, e.END_TIME AS end_time
     </sql>
 
     <sql id="searchWhere">
@@ -116,5 +112,12 @@
 
     <select id="findJobNames" resultType="string">
         SELECT DISTINCT i.JOB_NAME FROM BATCH_JOB_INSTANCE i ORDER BY i.JOB_NAME
+    </select>
+
+    <select id="findRunningJobNames" resultType="string">
+        SELECT DISTINCT i.JOB_NAME
+          FROM BATCH_JOB_EXECUTION e
+          JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+         WHERE e.STATUS IN ('STARTING', 'STARTED', 'STOPPING')
     </select>
 </mapper>

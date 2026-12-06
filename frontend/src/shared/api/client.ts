@@ -1,8 +1,8 @@
 import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
-import { useAuthStore, type AuthUser } from '@/features/auth/authStore'
-import { ApiError, type ApiResponse } from './types'
+import { useAuthStore, type TokenResponse } from '@/shared/auth/authStore'
+import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER, type ApiResponse } from './types'
 
 /**
  * 공통 axios 인스턴스
@@ -21,18 +21,12 @@ export const http = axios.create({
 // 인터셉터를 거치지 않는 refresh 전용 인스턴스 (무한루프 방지)
 const authHttp = axios.create({ baseURL: env.apiBaseUrl, timeout: 10_000, withCredentials: true })
 
-interface TokenResponse {
-  accessToken: string
-  expiresIn: number
-  user: AuthUser
-}
-
 const AUTH_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout']
 /** 백엔드 CommonErrorCode.PASSWORD_CHANGE_REQUIRED */
 const PASSWORD_CHANGE_REQUIRED = 'A103'
 
 http.interceptors.request.use((config) => {
-  config.headers.set('X-Trace-Id', newTraceId())
+  config.headers.set(TRACE_ID_HEADER, newTraceId())
   const token = useAuthStore.getState().accessToken
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
@@ -47,7 +41,7 @@ export function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = authHttp
       .post<ApiResponse<TokenResponse>>('/api/auth/refresh', null, {
-        headers: { 'X-Trace-Id': newTraceId() },
+        headers: { [TRACE_ID_HEADER]: newTraceId() },
       })
       .then((res) => {
         const data = res.data.data!
@@ -75,14 +69,10 @@ http.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
       original._retry = true
-      try {
-        const token = await refreshAccessToken()
-        original.headers.set('Authorization', `Bearer ${token}`)
-        return http(original)
-      } catch (refreshError) {
-        // refresh 실패 → 로그인 화면으로 (ProtectedRoute 가 status 변화를 감지해 이동)
-        return Promise.reject(refreshError)
-      }
+      // refresh 실패 → 그 에러로 reject, 로그인 화면으로 (ProtectedRoute 가 status 변화를 감지해 이동)
+      const token = await refreshAccessToken()
+      original.headers.set('Authorization', `Bearer ${token}`)
+      return http(original)
     }
     const apiError = await toApiErrorAsync(error)
     if (apiError.status === 403 && apiError.code === PASSWORD_CHANGE_REQUIRED) {
@@ -97,16 +87,10 @@ http.interceptors.response.use(
 async function toApiErrorAsync(error: unknown): Promise<ApiError> {
   if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
-      const text = await error.response.data.text()
-      const body = JSON.parse(text) as ApiResponse<unknown>
-      return new ApiError({
-        status: error.response.status,
-        code: body.error?.code ?? 'UNKNOWN',
-        message: body.error?.message ?? '요청 처리 중 오류가 발생했습니다.',
-        traceId: body.traceId,
-      })
+      const body: unknown = JSON.parse(await error.response.data.text())
+      return apiErrorFromBody(error.response.status, body, headerTraceId(error))
     } catch {
-      /* fallthrough */
+      /* JSON 아님 → 아래에서 HTTP 상태로 */
     }
   }
   return toApiError(error)
@@ -115,45 +99,34 @@ async function toApiErrorAsync(error: unknown): Promise<ApiError> {
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error
   if (axios.isAxiosError(error)) {
-    const body = error.response?.data as ApiResponse<unknown> | undefined
-    if (body?.error) {
-      return new ApiError({
-        status: error.response!.status,
-        code: body.error.code,
-        message: body.error.message,
-        traceId: body.traceId ?? error.response?.headers['x-trace-id'],
-        fieldErrors: body.error.fieldErrors,
-      })
+    if (error.response) {
+      return apiErrorFromBody(error.response.status, error.response.data, headerTraceId(error))
     }
     if (error.code === 'ECONNABORTED') {
       return new ApiError({ status: 0, code: 'TIMEOUT', message: '요청 시간이 초과되었습니다.' })
     }
-    if (!error.response) {
-      return new ApiError({ status: 0, code: 'NETWORK', message: '서버에 연결할 수 없습니다.' })
-    }
-    return new ApiError({
-      status: error.response.status,
-      code: `HTTP_${error.response.status}`,
-      message: '요청 처리 중 오류가 발생했습니다.',
-      traceId: error.response.headers['x-trace-id'],
-    })
+    return new ApiError({ status: 0, code: 'NETWORK', message: NETWORK_ERROR_MESSAGE })
   }
   return new ApiError({ status: 0, code: 'UNKNOWN', message: (error as Error)?.message ?? '알 수 없는 오류' })
+}
+
+function headerTraceId(error: AxiosError): string | undefined {
+  return error.response?.headers[TRACE_ID_HEADER.toLowerCase()]
 }
 
 // ---------------------------------------------------------------------------
 // 얇은 헬퍼: ApiResponse 를 벗겨서 data 만 반환
 // ---------------------------------------------------------------------------
 
+const unwrap = <T>(res: { data: ApiResponse<T> }) => res.data.data as T
+
 export const api = {
-  get: async <T>(url: string, config?: AxiosRequestConfig) =>
-    (await http.get<ApiResponse<T>>(url, config)).data.data as T,
-  post: async <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
-    (await http.post<ApiResponse<T>>(url, body, config)).data.data as T,
-  put: async <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
-    (await http.put<ApiResponse<T>>(url, body, config)).data.data as T,
-  patch: async <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
-    (await http.patch<ApiResponse<T>>(url, body, config)).data.data as T,
-  delete: async <T>(url: string, config?: AxiosRequestConfig) =>
-    (await http.delete<ApiResponse<T>>(url, config)).data.data as T,
+  get: <T>(url: string, config?: AxiosRequestConfig) => http.get<ApiResponse<T>>(url, config).then(unwrap<T>),
+  post: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    http.post<ApiResponse<T>>(url, body, config).then(unwrap<T>),
+  put: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    http.put<ApiResponse<T>>(url, body, config).then(unwrap<T>),
+  patch: <T>(url: string, body?: unknown, config?: AxiosRequestConfig) =>
+    http.patch<ApiResponse<T>>(url, body, config).then(unwrap<T>),
+  delete: <T>(url: string, config?: AxiosRequestConfig) => http.delete<ApiResponse<T>>(url, config).then(unwrap<T>),
 }

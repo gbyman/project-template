@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { renderWithProviders, testUser } from '@/test/render'
 import { fail, ok, server } from '@/test/server'
-import { useAuthStore } from './authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import LoginPage from './LoginPage'
 
 function renderLogin(state?: { from: string }) {

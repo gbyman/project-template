@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
 import { isApiError } from '@/shared/api/types'
+import { errorMessage } from '@/shared/lib/form'
 import { ACCESS_REASON_MAX, accessReasonSchema } from '@/shared/lib/accessReason'
 
 interface Props {
@@ -49,7 +50,7 @@ export function AccessReasonDialog({ open, onOpenChange, title = '개인정보 �
       if (reasonError) {
         setError('reason', { message: reasonError.reason })
       } else {
-        toast.error(isApiError(e) ? e.displayMessage : '다운로드에 실패했습니다.')
+        toast.error(errorMessage(e, '다운로드에 실패했습니다.'))
       }
     }
   }

@@ -3,11 +3,12 @@ package com.project.template.batch;
 import com.project.template.common.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
-/** 배치 관리 에러 코드 (B = Batch. 실행 실패 B500 은 CommonErrorCode.BATCH_LAUNCH_FAILED) */
+/** 배치 관리 에러 코드 (B = Batch) */
 public enum BatchErrorCode implements ErrorCode {
 
     ALREADY_RUNNING(HttpStatus.CONFLICT, "B001", "이미 실행 중인 배치입니다."),
-    NOT_RUNNING(HttpStatus.CONFLICT, "B002", "실행 중 상태가 아니라 정리할 수 없습니다.");
+    NOT_RUNNING(HttpStatus.CONFLICT, "B002", "실행 중 상태가 아니라 정리할 수 없습니다."),
+    LAUNCH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "B500", "배치 실행에 실패했습니다.");
 
     private final HttpStatus status;
     private final String code;

@@ -1,7 +1,7 @@
 import { http as mock, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { waitFor } from '@testing-library/react'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { env } from '@/shared/config/env'
 import { testUser } from '@/test/render'
 import { fail, ok, server } from '@/test/server'

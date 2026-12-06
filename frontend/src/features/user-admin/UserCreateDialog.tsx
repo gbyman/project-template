@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { FormField } from '@/shared/components/FormField'
-import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import { passwordSchema, PASSWORD_SAME_AS_LOGIN_ID_MESSAGE } from '@/shared/lib/password'
 import { useCreateUser } from './api'
 import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN, ROLE_LABEL, USER_ROLES } from './types'
@@ -54,9 +54,7 @@ export function UserCreateDialog({ open, onOpenChange }: Props) {
       toast.success('등록했습니다. 첫 로그인 때 비밀번호를 바꾸도록 안내하세요.')
       onOpenChange(false)
     } catch (e) {
-      if (isApiError(e)) {
-        e.fieldErrors.forEach((fe) => setError(fe.field as keyof FormValues, { message: fe.reason }))
-      }
+      applyFieldErrors(e, setError)
     }
   }
 

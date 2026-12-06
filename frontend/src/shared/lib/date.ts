@@ -8,6 +8,11 @@ export function formatDateTime(value?: string | null): string {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-'
 }
 
+/** 감사 기록처럼 초까지 필요한 곳 */
+export function formatDateTimeSeconds(value?: string | null): string {
+  return value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '-'
+}
+
 export function formatDate(value?: string | null): string {
   return value ? dayjs(value).format('YYYY-MM-DD') : '-'
 }
@@ -19,6 +24,11 @@ export function today(): string {
 
 export function daysAgo(days: number): string {
   return dayjs().subtract(days, 'day').format('YYYY-MM-DD')
+}
+
+/** 기간 검색 [from, to] 의 끝 날짜 → 백엔드 규칙 [from, toExclusive) 의 toExclusive (다음 날). 비어 있으면 undefined */
+export function toExclusiveDate(to?: string | null): string | undefined {
+  return to ? dayjs(to).add(1, 'day').format('YYYY-MM-DD') : undefined
 }
 
 export { dayjs }

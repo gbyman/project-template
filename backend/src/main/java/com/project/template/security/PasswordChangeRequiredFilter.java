@@ -6,9 +6,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -39,8 +36,8 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
     }
 
     private static boolean passwordChangeRequired() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth instanceof JwtAuthenticationToken token
-                && Boolean.TRUE.equals(token.getToken().getClaimAsBoolean(JwtTokenProvider.CLAIM_PASSWORD_CHANGE_REQUIRED));
+        return SecurityUtils.currentJwt()
+                .map(jwt -> jwt.getClaimAsBoolean(JwtTokenProvider.CLAIM_PASSWORD_CHANGE_REQUIRED))
+                .orElse(false);
     }
 }

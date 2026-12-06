@@ -39,33 +39,15 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     @Autowired
     TransactionTemplate transactionTemplate;
 
-    private static String uniqueId(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 8);
-    }
-
     private User userWithLoginId(String loginId, UserRole role) {
         return userRepository.save(new User(loginId, passwordEncoder.encode(DEFAULT_PASSWORD), "이름",
                 null, "010-1234-5678", role));
-    }
-
-    private ResultActions login(String loginId, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(loginId, password)));
-    }
-
-    private ResultActions login(User user, String password) throws Exception {
-        return login(user.getLoginId(), password);
     }
 
     private void failTimes(User user, int times) throws Exception {
         for (int i = 0; i < times; i++) {
             login(user, "wrong-password");
         }
-    }
-
-    private static Cookie refreshCookie(MvcResult result) {
-        return new Cookie("refresh_token", result.getResponse().getCookie("refresh_token").getValue());
     }
 
     private ResultActions refresh(Cookie cookie) throws Exception {

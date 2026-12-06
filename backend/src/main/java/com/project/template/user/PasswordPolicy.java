@@ -4,6 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.CommonErrorCode;
+
 /**
  * 비밀번호 규칙 - 10자 이상 72바이트(UTF-8) 이하, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨.
  * 72바이트는 bcrypt 가 받을 수 있는 최대 길이다 (넘으면 해시 단계에서 예외).
@@ -48,5 +51,12 @@ public final class PasswordPolicy {
     public static Optional<String> violation(String password, String loginId) {
         return violation(password).or(() -> password.equals(loginId)
                 ? Optional.of(SAME_AS_LOGIN_ID_MESSAGE) : Optional.empty());
+    }
+
+    /** 위반이면 field 의 입력 오류(400 INVALID_INPUT)로 거부 - 프론트 폼이 해당 칸에 사유를 표시한다 */
+    public static void require(String password, String loginId, String field) {
+        violation(password, loginId).ifPresent(reason -> {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, field, reason);
+        });
     }
 }

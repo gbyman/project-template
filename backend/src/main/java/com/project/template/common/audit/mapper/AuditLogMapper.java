@@ -30,15 +30,15 @@ public interface AuditLogMapper {
 
     long count(@Param("q") AuditLogQuery query);
 
-    /** 기간 안 첫 행 id (없으면 null) */
-    Long minIdFrom(@Param("from") LocalDateTime from, @Param("toExclusive") LocalDateTime toExclusive);
-
-    /** 기간 안 마지막 행 id (없으면 null) */
-    Long maxIdBefore(@Param("from") LocalDateTime from, @Param("toExclusive") LocalDateTime toExclusive);
+    /** 기간 안 첫·마지막 행 id (행이 없으면 null) */
+    IdRange idRange(@Param("from") LocalDateTime from, @Param("toExclusive") LocalDateTime toExclusive);
 
     /** id 바로 앞 행의 hash (없으면 null) */
     String hashBefore(@Param("id") long id);
 
     /** [fromId, toId] 행을 id 순으로 (무결성 확인) */
     Cursor<AuditLogEntry> streamRange(@Param("fromId") long fromId, @Param("toId") long toId);
+
+    record IdRange(Long minId, Long maxId) {
+    }
 }

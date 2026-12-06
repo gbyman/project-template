@@ -18,6 +18,11 @@ public final class MdcUtils {
     private MdcUtils() {
     }
 
+    /** 현재 요청·작업의 traceId (없으면 null) */
+    public static String currentTraceId() {
+        return MDC.get(MdcKeys.TRACE_ID);
+    }
+
     public static String newTraceId() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }

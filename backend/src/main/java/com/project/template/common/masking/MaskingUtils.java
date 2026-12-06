@@ -29,11 +29,13 @@ public final class MaskingUtils {
     private static final Pattern CARD = Pattern.compile("(?<!\\d)(\\d{4})[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?(\\d{4})(?!\\d)");
     private static final Pattern MOBILE = Pattern.compile("(?<!\\d)(01[016789])[-.\\s]?(\\d{3,4})[-.\\s]?(\\d{4})(?!\\d)");
     private static final Pattern EMAIL = Pattern.compile("([A-Za-z0-9._%+-]{1,2})[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})");
+    /** 값을 남기면 안 되는 이름 (부분 일치: newPassword, accessToken, api_key 등). 로그·감사 로그·검증 오류가 함께 쓴다 */
+    private static final String SECRET_WORD = "(?:password|passwd|pwd|token|secret|api_?key|signature)";
+    private static final Pattern SECRET_NAME = Pattern.compile(SECRET_WORD, Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_JSON_FIELD = Pattern.compile(
-            "(\"(?:password|passwd|pwd|newPassword|currentPassword|accessToken|refreshToken|secret|apiKey)\"\\s*:\\s*\")[^\"]*(\")",
-            Pattern.CASE_INSENSITIVE);
+            "(\"\\w*" + SECRET_WORD + "\\w*\"\\s*:\\s*\")[^\"]*(\")", Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_QUERY_PARAM = Pattern.compile(
-            "((?:password|token|secret|apiKey)=)[^&\\s]*", Pattern.CASE_INSENSITIVE);
+            "(" + SECRET_WORD + "\\w*=)[^&\\s]*", Pattern.CASE_INSENSITIVE);
     private static final Pattern BEARER = Pattern.compile("(Bearer\\s+)[A-Za-z0-9._~+/=-]+");
 
     private MaskingUtils() {
@@ -47,14 +49,39 @@ public final class MaskingUtils {
         if (text == null || text.isEmpty()) {
             return text;
         }
-        String result = SECRET_JSON_FIELD.matcher(text).replaceAll("$1****$2");
-        result = SECRET_QUERY_PARAM.matcher(result).replaceAll("$1****");
-        result = BEARER.matcher(result).replaceAll("$1****");
-        result = RRN.matcher(result).replaceAll("$1-$2******");
-        result = CARD.matcher(result).replaceAll("$1-****-****-$2");
-        result = MOBILE.matcher(result).replaceAll("$1-****-$3");
-        result = EMAIL.matcher(result).replaceAll("$1***$2");
+        // 로그 이벤트의 모든 문자열 필드를 거치므로, 맞을 수 없는 패턴은 건너뛴다 (결과는 전부 돌린 것과 같다)
+        String result = text;
+        if (SECRET_NAME.matcher(text).find()) {
+            result = SECRET_JSON_FIELD.matcher(result).replaceAll("$1****$2");
+            result = SECRET_QUERY_PARAM.matcher(result).replaceAll("$1****");
+        }
+        if (text.contains("Bearer")) {
+            result = BEARER.matcher(result).replaceAll("$1****");
+        }
+        if (containsDigit(text)) {
+            result = RRN.matcher(result).replaceAll("$1-$2******");
+            result = CARD.matcher(result).replaceAll("$1-****-****-$2");
+            result = MOBILE.matcher(result).replaceAll("$1-****-$3");
+        }
+        if (text.indexOf('@') >= 0) {
+            result = EMAIL.matcher(result).replaceAll("$1***$2");
+        }
         return result;
+    }
+
+    private static boolean containsDigit(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '0' && c <= '9') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 이름만 보고 값을 숨겨야 하는지 (쿼리 파라미터·필드 이름) */
+    public static boolean isSecretName(String name) {
+        return name != null && SECRET_NAME.matcher(name).find();
     }
 
     // ------------------------------------------------------------------

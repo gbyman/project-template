@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import type { ColumnDef, SortingState } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { Download, Plus, RotateCcw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/shared/ui/badge'
@@ -11,16 +11,16 @@ import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { AccessReasonDialog } from '@/shared/components/AccessReasonDialog'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { ALL, toSorting, withSorting } from '@/shared/components/data-table/sorting'
 import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { downloadUserExcel, useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
 
-const ALL = '__ALL__'
 const INITIAL_SEARCH: UserSearch = { keyword: '', role: undefined, enabled: undefined }
 
 type ConfirmAction = { kind: 'disable' | 'enable' | 'unlock'; row: UserRow } | { kind: 'role'; row: UserRow; role: UserRole }
@@ -63,7 +63,7 @@ export default function UserAdminPage() {
   const unlockMutation = useUnlockUser()
   const roleMutation = useChangeUserRole()
 
-  const sorting: SortingState = pageParams.sort ? [{ id: pageParams.sort, desc: pageParams.direction === 'DESC' }] : []
+  const sorting = toSorting(pageParams)
 
   const columns = useMemo<ColumnDef<UserRow, unknown>[]>(
     () => [
@@ -261,14 +261,7 @@ export default function UserAdminPage() {
         onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
         onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
         sorting={sorting}
-        onSortingChange={(s) =>
-          setPageParams((p) => ({
-            ...p,
-            page: 0,
-            sort: s[0]?.id ?? 'createdAt',
-            direction: s[0] ? (s[0].desc ? 'DESC' : 'ASC') : 'DESC',
-          }))
-        }
+        onSortingChange={(s) => setPageParams((p) => withSorting(p, s, 'createdAt'))}
       />
 
       <UserCreateDialog open={createOpen} onOpenChange={setCreateOpen} />

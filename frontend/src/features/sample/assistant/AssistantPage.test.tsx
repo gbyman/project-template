@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http as mock } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useAuthStore } from '@/features/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
 import { renderWithProviders, testUser } from '@/test/render'
 import { fail, server } from '@/test/server'
 import { controlledSse, sseEvent, sseResponse } from '@/test/sse'

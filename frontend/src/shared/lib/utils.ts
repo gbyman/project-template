@@ -14,3 +14,8 @@ export function newTraceId(): string {
 export function formatNumber(value: number | null | undefined): string {
   return value == null ? '-' : value.toLocaleString('ko-KR')
 }
+
+/** 빈 문자열·null·undefined 값은 보내지 않는다 (BE 가 "" 를 조건으로 인식하지 않도록. false·0 은 조건이므로 보낸다) */
+export function cleanParams<T extends object>(params: T): Partial<T> {
+  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null)) as Partial<T>
+}

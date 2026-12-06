@@ -2,6 +2,7 @@ package com.project.template.auth;
 
 import java.time.LocalDateTime;
 
+import com.project.template.common.util.DateTimeUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -39,10 +40,10 @@ public class RefreshToken {
         this.userId = userId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = DateTimeUtils.now();
     }
 
     public boolean isExpired() {
-        return LocalDateTime.now().isAfter(expiresAt);
+        return DateTimeUtils.now().isAfter(expiresAt);
     }
 }

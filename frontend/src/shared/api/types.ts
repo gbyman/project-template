@@ -66,3 +66,26 @@ export class ApiError extends Error {
 }
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError
+
+/** 요청·응답의 추적 ID 헤더 (BE 로그와 연결) */
+export const TRACE_ID_HEADER = 'X-Trace-Id'
+export const DEFAULT_ERROR_MESSAGE = '요청 처리 중 오류가 발생했습니다.'
+export const NETWORK_ERROR_MESSAGE = '서버에 연결할 수 없습니다.'
+
+/**
+ * 실패 응답 body → ApiError (axios·blob·fetch(SSE) 공통).
+ * body 가 ApiResponse 에러가 아니면(프록시 502 HTML 등) HTTP 상태로 만든다.
+ */
+export function apiErrorFromBody(status: number, body: unknown, headerTraceId?: string): ApiError {
+  const res = body as ApiResponse<unknown> | null | undefined
+  if (res?.error) {
+    return new ApiError({
+      status,
+      code: res.error.code,
+      message: res.error.message,
+      traceId: res.traceId ?? headerTraceId,
+      fieldErrors: res.error.fieldErrors,
+    })
+  }
+  return new ApiError({ status, code: `HTTP_${status}`, message: DEFAULT_ERROR_MESSAGE, traceId: headerTraceId })
+}

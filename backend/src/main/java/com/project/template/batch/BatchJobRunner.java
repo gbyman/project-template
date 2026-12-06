@@ -4,13 +4,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.sql.DataSource;
 
 import com.project.template.common.exception.BusinessException;
-import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
 import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -74,7 +72,7 @@ public class BatchJobRunner {
      */
     private Launch register(Job job, JobParametersBuilder params) {
         JobParameters jobParameters = params
-                .addLocalDateTime("requestedAt", LocalDateTime.now())
+                .addLocalDateTime(BatchParams.REQUESTED_AT, DateTimeUtils.now())
                 .toJobParameters();
         AtomicReference<Runnable> task = new AtomicReference<>();
         TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
@@ -135,7 +133,7 @@ public class BatchJobRunner {
 
     private BusinessException launchFailed(Job job, Exception e) {
         log.error("[Batch] launch failed job={}", job.getName(), e);
-        return new BusinessException(CommonErrorCode.BATCH_LAUNCH_FAILED, e);
+        return new BusinessException(BatchErrorCode.LAUNCH_FAILED, e);
     }
 
     private record Launch(JobExecution execution, Runnable task) {

@@ -12,7 +12,6 @@ import com.project.template.common.audit.AuditLog;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.security.SecurityUtils;
-import com.project.template.user.UserRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -50,7 +49,6 @@ public class FileController {
 
     @Operation(summary = "파일 업로드")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Transactional
     public ApiResponse<UploadResponse> upload(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
             throw new BusinessException(CommonErrorCode.FILE_EMPTY);
@@ -87,10 +85,6 @@ public class FileController {
 
     /** 업로더 본인 · ADMIN · 업무 규칙({@link AttachmentAccessPolicy}) 중 하나라도 허용하면 다운로드 가능 */
     private boolean canRead(Attachment attachment) {
-        if (SecurityUtils.hasRole(UserRole.ADMIN.name())) {
-            return true;
-        }
-        boolean isOwner = SecurityUtils.currentLoginId().map(attachment.getCreatedBy()::equals).orElse(false);
-        return isOwner || accessPolicies.orderedStream().anyMatch(policy -> policy.canRead(attachment));
+        return SecurityUtils.isOwnerOrAdmin(attachment.getCreatedBy()) || accessPolicies.orderedStream().anyMatch(policy -> policy.canRead(attachment));
     }
 }

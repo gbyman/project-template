@@ -3,16 +3,15 @@ package com.project.template.common.audit;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
 import java.util.HexFormat;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.project.template.common.crypto.AesGcmCipher;
 import com.project.template.config.properties.AppProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 /**
  * 감사 로그 HMAC-SHA256 체인. 각 행의 hash = HMAC(키, 앞 행 hash + 이 행의 모든 칸).
@@ -32,15 +31,20 @@ public class AuditChain {
     private static final String ALGORITHM = "HmacSHA256";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS");
 
-    private final byte[] chainKey;
+    /**
+     * 키를 넣어 둔 Mac 원본. Mac 은 스레드 안전하지 않아 해시마다 복제해 쓴다 - 요청이 가상 스레드라 ThreadLocal 로는
+     * 재사용되지 않고, 복제는 provider 조회·키 설정을 다시 하지 않는다.
+     */
+    private final Mac prototype;
 
     @Autowired
     public AuditChain(AppProperties properties) {
-        this(decodeAesKey(properties));
+        this(AesGcmCipher.decodeKey(properties));
     }
 
     AuditChain(byte[] aesKey) {
-        this.chainKey = hmac(aesKey, "audit-log-chain".getBytes(StandardCharsets.UTF_8));
+        byte[] chainKey = newMac(aesKey).doFinal("audit-log-chain".getBytes(StandardCharsets.UTF_8));
+        this.prototype = newMac(chainKey);
     }
 
     /** 행의 hash 계산 (id·저장된 hash 는 넣지 않는다) */
@@ -61,7 +65,7 @@ public class AuditChain {
                 field(e.result()),
                 field(e.errorCode()),
                 field(e.detail()));
-        return HexFormat.of().formatHex(hmac(chainKey, canonical.getBytes(StandardCharsets.UTF_8)));
+        return HexFormat.of().formatHex(newMac().doFinal(canonical.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static String field(Object value) {
@@ -72,21 +76,21 @@ public class AuditChain {
         return s.length() + ":" + s;
     }
 
-    private static byte[] hmac(byte[] key, byte[] data) {
+    private Mac newMac() {
         try {
-            Mac mac = Mac.getInstance(ALGORITHM);
-            mac.init(new SecretKeySpec(key, ALGORITHM));
-            return mac.doFinal(data);
-        } catch (GeneralSecurityException e) {
+            return (Mac) prototype.clone();
+        } catch (CloneNotSupportedException e) {
             throw new IllegalStateException("감사 로그 해시 계산 실패", e);
         }
     }
 
-    private static byte[] decodeAesKey(AppProperties properties) {
-        String encoded = properties.crypto() == null ? null : properties.crypto().aesKey();
-        if (!StringUtils.hasText(encoded)) {
-            throw new IllegalStateException("app.crypto.aes-key (AES_KEY) 가 설정되지 않았습니다.");
+    private static Mac newMac(byte[] key) {
+        try {
+            Mac mac = Mac.getInstance(ALGORITHM);
+            mac.init(new SecretKeySpec(key, ALGORITHM));
+            return mac;
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("감사 로그 해시 계산 실패", e);
         }
-        return Base64.getDecoder().decode(encoded);
     }
 }

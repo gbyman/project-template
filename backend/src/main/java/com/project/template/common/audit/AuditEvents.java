@@ -1,9 +1,8 @@
 package com.project.template.common.audit;
 
-import com.project.template.common.logging.MdcKeys;
+import com.project.template.common.logging.MdcUtils;
 import com.project.template.security.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.MDC;
 
 /**
  * 웹 요청에서 감사 이벤트 만들기 - 행위자는 로그인 토큰 → {@link AuditContext#actor} → {@code anonymous} 순.
@@ -36,7 +35,7 @@ public final class AuditEvents {
             actorLoginId = ANONYMOUS;
             actorRole = null;
         }
-        return new AuditEvent(actorId, actorLoginId, actorRole, request.getRemoteAddr(), MDC.get(MdcKeys.TRACE_ID),
+        return new AuditEvent(actorId, actorLoginId, actorRole, request.getRemoteAddr(), MdcUtils.currentTraceId(),
                 action, targetType, targetIds, targetCount, reason, result, errorCode, detail);
     }
 }

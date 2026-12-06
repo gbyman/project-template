@@ -81,12 +81,16 @@ final class SseStreamSession implements SseStream.StreamWriter {
         terminate("done", new Done(traceId));
     }
 
+    void fail(ErrorCode code) {
+        fail(code, code.message());
+    }
+
     void fail(ErrorCode code, String message) {
         terminate("error", new ErrorEvent(code.code(), message, traceId));
     }
 
     void timeout() {
-        fail(CommonErrorCode.STREAM_TIMEOUT, CommonErrorCode.STREAM_TIMEOUT.message());
+        fail(CommonErrorCode.STREAM_TIMEOUT);
     }
 
     /** 더 보내지 않는다 (클라이언트 연결 끊김 / 컨테이너 완료 콜백) */

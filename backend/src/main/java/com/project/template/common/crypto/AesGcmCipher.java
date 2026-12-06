@@ -38,15 +38,20 @@ public class AesGcmCipher {
     private final SecureRandom random = new SecureRandom();
 
     public AesGcmCipher(AppProperties properties) {
-        String encoded = properties.crypto() == null ? null : properties.crypto().aesKey();
-        if (!StringUtils.hasText(encoded)) {
-            throw new IllegalStateException("app.crypto.aes-key (AES_KEY) 가 설정되지 않았습니다.");
-        }
-        byte[] raw = Base64.getDecoder().decode(encoded);
+        byte[] raw = decodeKey(properties);
         if (raw.length != 32) {
             throw new IllegalStateException("AES_KEY 는 Base64 인코딩된 32byte(256bit) 키여야 합니다.");
         }
         this.key = new SecretKeySpec(raw, "AES");
+    }
+
+    /** app.crypto.aes-key (Base64) 디코드. 없으면 시작 실패 (감사 로그 체인 키도 여기서 파생) */
+    public static byte[] decodeKey(AppProperties properties) {
+        String encoded = properties.crypto() == null ? null : properties.crypto().aesKey();
+        if (!StringUtils.hasText(encoded)) {
+            throw new IllegalStateException("app.crypto.aes-key (AES_KEY) 가 설정되지 않았습니다.");
+        }
+        return Base64.getDecoder().decode(encoded);
     }
 
     public String encrypt(String plainText) {

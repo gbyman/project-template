@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * [샘플 도메인] 공지사항.
@@ -21,6 +22,7 @@ import lombok.NoArgsConstructor;
  */
 @Getter
 @Entity
+@DynamicUpdate   // 조회수 증가가 content(최대 2만 자)까지 다시 쓰지 않도록 바뀐 컬럼만 UPDATE
 @Table(name = "notice")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Notice extends BaseEntity {
@@ -59,10 +61,6 @@ public class Notice extends BaseEntity {
     }
 
     /** 변경 메서드는 setter 대신 의미 있는 이름으로 (dirty checking 으로 UPDATE) */
-    public boolean isWrittenBy(String loginId) {
-        return getCreatedBy().equals(loginId);
-    }
-
     public void update(String title, String content, NoticeCategory category, boolean pinned) {
         this.title = title;
         this.content = content;

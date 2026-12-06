@@ -9,7 +9,7 @@ import {
   PASSWORD_SAME_AS_CURRENT_MESSAGE,
   PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
 } from '@/shared/lib/password'
-import { type AuthUser, useAuthStore } from './authStore'
+import { type AuthUser, useAuthStore } from '@/shared/auth/authStore'
 import PasswordChangePage from './PasswordChangePage'
 import { ProtectedRoute } from './ProtectedRoute'
 

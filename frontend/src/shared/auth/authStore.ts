@@ -9,6 +9,13 @@ export interface AuthUser {
   passwordChangeRequired: boolean
 }
 
+/** 로그인·refresh·비밀번호 변경 응답 (백엔드 AuthDtos.TokenResponse) */
+export interface TokenResponse {
+  accessToken: string
+  expiresIn: number
+  user: AuthUser
+}
+
 type AuthStatus = 'initializing' | 'authenticated' | 'anonymous'
 
 interface AuthState {

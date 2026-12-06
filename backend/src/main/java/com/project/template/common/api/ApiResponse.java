@@ -5,8 +5,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.project.template.common.exception.ErrorCode;
-import com.project.template.common.logging.MdcKeys;
-import org.slf4j.MDC;
+import com.project.template.common.logging.MdcUtils;
+import com.project.template.common.util.DateTimeUtils;
 
 /**
  * 모든 REST 응답의 공통 포맷.
@@ -26,7 +26,7 @@ public record ApiResponse<T>(
         LocalDateTime timestamp) {
 
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(true, data, null, MDC.get(MdcKeys.TRACE_ID), LocalDateTime.now());
+        return new ApiResponse<>(true, data, null, MdcUtils.currentTraceId(), DateTimeUtils.now());
     }
 
     public static ApiResponse<Void> ok() {
@@ -40,7 +40,7 @@ public record ApiResponse<T>(
     public static ApiResponse<Void> fail(ErrorCode errorCode, String message, List<FieldErrorDetail> fieldErrors) {
         return new ApiResponse<>(false, null,
                 new ErrorBody(errorCode.code(), message, fieldErrors),
-                MDC.get(MdcKeys.TRACE_ID), LocalDateTime.now());
+                MdcUtils.currentTraceId(), DateTimeUtils.now());
     }
 
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

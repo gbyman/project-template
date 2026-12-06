@@ -4,12 +4,11 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import com.project.template.common.exception.BusinessException;
+import com.project.template.common.masking.MaskingUtils;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,9 +32,6 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     public static final String ERROR_CODE_ATTRIBUTE = AuditLogInterceptor.class.getName() + ".errorCode";
 
     static final int MAX_TARGETS = 100;
-    /** 값을 남기지 않는 파라미터 이름 (부분 일치, 대소문자 무시) */
-    private static final Pattern SECRET_PARAM = Pattern.compile("password|passwd|pwd|token|secret|api_?key|signature",
-            Pattern.CASE_INSENSITIVE);
 
     private final AuditLogWriter writer;
 
@@ -102,7 +98,7 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         }
         Object vars = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
         if (vars instanceof Map<?, ?> map && map.get(audit.target()) != null) {
-            return joinTargets(List.of(map.get(audit.target())));
+            return String.valueOf(map.get(audit.target()));
         }
         return null;
     }
@@ -128,7 +124,7 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         if (eq < 0) {
             return name;
         }
-        return name + "=" + (SECRET_PARAM.matcher(name).find() ? "****" : decode(pair.substring(eq + 1)));
+        return name + "=" + (MaskingUtils.isSecretName(name) ? "****" : decode(pair.substring(eq + 1)));
     }
 
     private static String decode(String value) {

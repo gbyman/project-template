@@ -61,13 +61,9 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 
-    private static String uniqueId() {
-        return "cmd" + UUID.randomUUID().toString().substring(0, 8);
-    }
-
     @Test
     void createAdminCommandCreatesAdminAndHidesPassword(CapturedOutput output) {
-        String loginId = uniqueId();
+        String loginId = uniqueId("cmd");
 
         int exit = run("Boot1234!x\n", "create-admin", "--login-id=" + loginId, "--name=운영 관리자");
 
@@ -83,9 +79,9 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
 
     @Test
     void secondCreateAdminIsRefused() {
-        assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + uniqueId(), "--name=a")).isZero();
+        assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + uniqueId("cmd"), "--name=a")).isZero();
 
-        String second = uniqueId();
+        String second = uniqueId("cmd");
         assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + second, "--name=b")).isEqualTo(1);
         assertThat(err.toString(StandardCharsets.UTF_8)).contains("이미 사용 가능한 관리자가 있습니다");
         assertThat(userRepository.findByLoginId(second)).isEmpty();
@@ -93,7 +89,7 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
 
     @Test
     void resetAdminPasswordCommandSetsPassword() {
-        String loginId = uniqueId();
+        String loginId = uniqueId("cmd");
         assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + loginId, "--name=a")).isZero();
 
         int exit = run("Reset5678!y\n", "reset-admin-password", "--login-id=" + loginId);
@@ -106,7 +102,7 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createAdminCommandIsAudited() {
-        String loginId = uniqueId();
+        String loginId = uniqueId("cmd");
         assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + loginId, "--name=감사")).isZero();
 
         Map<String, Object> row = AuditRows.latestByTarget(jdbcTemplate, AuditActions.ADMIN_COMMAND, loginId);
@@ -119,7 +115,7 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
 
     @Test
     void failedCommandIsAudited() {
-        String loginId = uniqueId();
+        String loginId = uniqueId("cmd");
         userRepository.save(new User(loginId, passwordEncoder.encode("Boot1234!x"), "일반", null, null, UserRole.USER));
 
         assertThat(run("Reset5678!y\n", "reset-admin-password", "--login-id=" + loginId)).isEqualTo(1);

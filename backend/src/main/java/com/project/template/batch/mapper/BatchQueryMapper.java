@@ -2,6 +2,7 @@ package com.project.template.batch.mapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import com.project.template.batch.dto.BatchDtos.BatchExecutionSearch;
 import com.project.template.batch.dto.BatchDtos.BatchStepRow;
@@ -12,9 +13,9 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface BatchQueryMapper {
 
-    /** 실행 한 건 (파라미터 제외). requestedBy 는 비식별 파라미터 값 */
+    /** 실행 한 건 (파라미터 제외 - requestedBy 등은 findParams) */
     record ExecutionRecord(long id, String jobName, String status, String exitCode, LocalDateTime createTime,
-                           LocalDateTime startTime, LocalDateTime endTime, String requestedBy,
+                           LocalDateTime startTime, LocalDateTime endTime,
                            String exitMessage, LocalDateTime lastUpdated) {
     }
 
@@ -36,4 +37,7 @@ public interface BatchQueryMapper {
     List<BatchStepRow> findSteps(@Param("id") long id);
 
     List<String> findJobNames();
+
+    /** 실행 중(STARTING·STARTED·STOPPING - JobRepository#findRunningJobExecutions 와 같은 기준)인 Job 이름 */
+    Set<String> findRunningJobNames();
 }

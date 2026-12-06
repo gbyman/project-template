@@ -34,7 +34,6 @@ public enum CommonErrorCode implements ErrorCode {
     FILE_IO_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "F500", "파일 처리 중 오류가 발생했습니다."),
 
     // 500
-    BATCH_LAUNCH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "B500", "배치 실행에 실패했습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "C999", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;

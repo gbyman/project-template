@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import javax.sql.DataSource;
 
 import com.project.template.common.logging.MdcTaskDecorator;
+import com.project.template.common.util.DateTimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -82,7 +83,7 @@ public class NoticeArchiveJobConfig {
     public JdbcCursorItemReader<NoticeArchiveItem> noticeArchiveReader(
             DataSource dataSource,
             @Value("#{jobParameters['retentionDays']}") Long retentionDays) {
-        LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays == null ? 365 : retentionDays);
+        LocalDateTime cutoff = DateTimeUtils.now().minusDays(retentionDays == null ? 365 : retentionDays);
         log.info("[Batch] {} cutoff={}", JOB_NAME, cutoff);
         return new JdbcCursorItemReaderBuilder<NoticeArchiveItem>()
                 .name("noticeArchiveReader")
