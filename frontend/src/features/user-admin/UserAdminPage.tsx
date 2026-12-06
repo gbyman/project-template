@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
-import { Plus, RotateCcw, Search } from 'lucide-react'
+import { Download, Plus, RotateCcw, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -9,12 +9,13 @@ import { ConfirmDialog } from '@/shared/ui/alert-dialog'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { AccessReasonDialog } from '@/shared/components/AccessReasonDialog'
 import { DataTable } from '@/shared/components/data-table/DataTable'
 import { PageHeader } from '@/shared/components/PageHeader'
 import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/features/auth/authStore'
-import { useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
+import { downloadUserExcel, useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
@@ -52,6 +53,7 @@ export default function UserAdminPage() {
   const [search, setSearch] = useState<UserSearch>(INITIAL_SEARCH)
   const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC' })
   const [createOpen, setCreateOpen] = useState(false)
+  const [excelOpen, setExcelOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
 
@@ -178,9 +180,14 @@ export default function UserAdminPage() {
         title="사용자 관리"
         description="관리자가 등록한 사용자는 첫 로그인 때 비밀번호를 바꿔야 합니다."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus /> 등록
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setExcelOpen(true)}>
+              <Download /> 엑셀
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus /> 등록
+            </Button>
+          </div>
         }
       />
 
@@ -265,6 +272,12 @@ export default function UserAdminPage() {
       />
 
       <UserCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <AccessReasonDialog
+        open={excelOpen}
+        onOpenChange={setExcelOpen}
+        title="사용자 목록 엑셀 다운로드"
+        onConfirm={(reason) => downloadUserExcel(search, reason)}
+      />
       <ResetPasswordDialog loginId={resetTarget} onOpenChange={(open) => !open && setResetTarget(null)} />
       <ConfirmDialog
         open={confirm != null}

@@ -58,4 +58,28 @@ describe('downloadFile', () => {
     await downloadFile('/api/files/report', { keyword: '점검' })
     expect(new URLSearchParams(query).get('keyword')).toBe('점검')
   })
+
+  it('sends the access reason header encoded', async () => {
+    let header: string | null = null
+    server.use(
+      http.get('/api/files/report', ({ request }) => {
+        header = request.headers.get('x-access-reason')
+        return HttpResponse.arrayBuffer(new ArrayBuffer(1))
+      }),
+    )
+    await downloadFile('/api/files/report', undefined, 'x', { reason: '월간 점검' })
+    expect(header).toBe(encodeURIComponent('월간 점검'))
+  })
+
+  it('sends no reason header by default', async () => {
+    let header: string | null = 'unset'
+    server.use(
+      http.get('/api/files/report', ({ request }) => {
+        header = request.headers.get('x-access-reason')
+        return HttpResponse.arrayBuffer(new ArrayBuffer(1))
+      }),
+    )
+    await downloadFile('/api/files/report')
+    expect(header).toBeNull()
+  })
 })

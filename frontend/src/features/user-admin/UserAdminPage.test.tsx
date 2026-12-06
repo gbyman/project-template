@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { PageResponse } from '@/shared/api/types'
 import { renderWithProviders, testAdmin } from '@/test/render'
@@ -70,5 +70,43 @@ describe('UserAdminPage role change', () => {
     const button = await screen.findByRole('button', { name: '사용자로 변경' })
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('title', '자기 자신의 권한은 바꿀 수 없습니다.')
+  })
+})
+
+describe('UserAdminPage excel download', () => {
+  beforeEach(() => {
+    useAuthStore.getState().setSession('tok', testAdmin)
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock'), revokeObjectURL: vi.fn() }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('downloads users excel with the reason and the applied search', async () => {
+    serveUsers([row({})])
+    let keyword: string | null = null
+    let reason: string | null = null
+    server.use(
+      http.get('/api/admin/users/excel', ({ request }) => {
+        keyword = new URL(request.url).searchParams.get('keyword')
+        reason = request.headers.get('x-access-reason')
+        return HttpResponse.arrayBuffer(new ArrayBuffer(4))
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<UserAdminPage />)
+
+    await user.type(await screen.findByLabelText('검색어'), '김')
+    await user.click(screen.getByRole('button', { name: /조회/ }))
+    await user.click(screen.getByRole('button', { name: /엑셀/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/^다운로드 사유/), '감사 대응')
+    await user.click(within(dialog).getByRole('button', { name: '다운로드' }))
+
+    await waitFor(() => expect(reason).toBe(encodeURIComponent('감사 대응')))
+    expect(keyword).toBe('김')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
