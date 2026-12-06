@@ -185,6 +185,10 @@ elif [[ "$drop" != "$next_drop" || "$(tr -d '\n' < "$SANDBOX/$MIGRATION/$drop")"
 elif grep -q "notice" "$SANDBOX/backend/src/main/resources/db/seed/R__seed_local_data.sql" \
   || grep -q "sample" "$SANDBOX/$ROUTER" "$SANDBOX/$LAYOUT"; then
   fail "removes sample folders, markers and adds drop migration" "seed/router/layout still mention samples"
+elif ! grep -q "@AuditLog" "$SANDBOX/CLAUDE.md" "$SANDBOX/docs/CONVENTIONS.md" \
+  || [[ "$(grep -c "@AuditLog" "$SANDBOX/CLAUDE.md")" -eq 0 ]] \
+  || ! grep -q "감사 로그" "$SANDBOX/README.md"; then
+  fail "removes sample folders, markers and adds drop migration" "common rules removed (CLAUDE.md/README @AuditLog · 감사 로그)"
 else
   pass "removes sample folders, markers and adds drop migration"
 fi

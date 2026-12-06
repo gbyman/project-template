@@ -2,12 +2,15 @@ package com.fde.template.common.audit;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import com.fde.template.common.exception.BusinessException;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.util.StringUtils;
@@ -30,6 +33,9 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     public static final String ERROR_CODE_ATTRIBUTE = AuditLogInterceptor.class.getName() + ".errorCode";
 
     static final int MAX_TARGETS = 100;
+    /** 값을 남기지 않는 파라미터 이름 (부분 일치, 대소문자 무시) */
+    private static final Pattern SECRET_PARAM = Pattern.compile("password|passwd|pwd|token|secret|api_?key|signature",
+            Pattern.CASE_INSENSITIVE);
 
     private final AuditLogWriter writer;
 
@@ -40,7 +46,8 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         AuditLog audit = annotation(handler);
-        if (audit == null) {
+        // 비동기 응답(Callable·SSE)은 끝날 때 인터셉터가 다시 불린다 - 처음 요청에서 만든 컨텍스트(대상·사유)를 그대로 쓴다
+        if (audit == null || request.getDispatcherType() == DispatcherType.ASYNC) {
             return true;
         }
         AuditContext ctx = AuditContext.begin(request);
@@ -100,15 +107,35 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         return null;
     }
 
-    private static String queryString(HttpServletRequest request) {
+    /**
+     * 쿼리 문자열을 파라미터별로 디코드해 보기 쉽게 남긴다. 이름이 비밀값처럼 보이면(password·token·secret·key) 값을 지운다 -
+     * 통째로 디코드한 뒤 마스킹하면 값 안의 %26(&)·%20(공백) 뒤가 마스킹을 빠져나간다.
+     */
+    static String queryString(HttpServletRequest request) {
         String query = request.getQueryString();
-        if (query == null) {
+        if (query == null || query.isEmpty()) {
             return null;
         }
+        return Arrays.stream(query.split("&"))
+                .filter(pair -> !pair.isEmpty())
+                .map(AuditLogInterceptor::safePair)
+                .collect(Collectors.joining("&"));
+    }
+
+    private static String safePair(String pair) {
+        int eq = pair.indexOf('=');
+        String name = decode(eq < 0 ? pair : pair.substring(0, eq));
+        if (eq < 0) {
+            return name;
+        }
+        return name + "=" + (SECRET_PARAM.matcher(name).find() ? "****" : decode(pair.substring(eq + 1)));
+    }
+
+    private static String decode(String value) {
         try {
-            return URLDecoder.decode(query, StandardCharsets.UTF_8);
+            return URLDecoder.decode(value, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
-            return query;
+            return value;
         }
     }
 

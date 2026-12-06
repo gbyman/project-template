@@ -2,11 +2,14 @@ package com.fde.template.common.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -91,6 +94,14 @@ class AuditLogInterceptorIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void personalDataInReasonIsMasked() throws Exception {
+        mvc.perform(get("/api/test/audit/download").header(AUTHORIZATION, bearer(user))
+                        .header(AccessReason.HEADER, URLEncoder.encode("문의 010-1234-5678 확인", StandardCharsets.UTF_8).replace("+", "%20")))
+                .andExpect(status().isOk());
+        assertThat((String) latest("TEST_DOWNLOAD").get("reason")).contains("010-****-5678").doesNotContain("1234-5678");
+    }
+
+    @Test
     void contextTargetsAndCount() throws Exception {
         mvc.perform(get("/api/test/audit/list").header(AUTHORIZATION, bearer(user))).andExpect(status().isOk());
         assertThat(latest("TEST_LIST")).containsEntry("target_ids", "a,b").containsEntry("target_count", 2);
@@ -102,6 +113,30 @@ class AuditLogInterceptorIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isOk());
         assertThat((String) latest("TEST_LIST").get("detail"))
                 .contains("keyword=").contains("010-****-5678").doesNotContain("1234-5678");
+    }
+
+    @Test
+    void asyncHandlerKeepsContextAndRecordsOnce() throws Exception {
+        var started = mvc.perform(get("/api/test/audit/async").header(AUTHORIZATION, bearer(user)))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(started)).andExpect(status().isOk());
+
+        assertThat(latest("TEST_ASYNC")).containsEntry("target_ids", "x,y").containsEntry("target_count", 2)
+                .containsEntry("result", "SUCCESS");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'TEST_ASYNC' AND actor_login_id = ?",
+                Long.class, user.getLoginId())).isEqualTo(1);
+    }
+
+    @Test
+    void encodedSecretsInQueryAreFullyMasked() throws Exception {
+        // URI 로 넘겨야 MockMvc 가 % 를 다시 인코딩하지 않는다 (실제 브라우저 요청과 같은 쿼리 문자열)
+        mvc.perform(get(URI.create("/api/test/audit/list?keyword=kim&password=Sec%26LEAKA%20LEAKB&accessToken=abc%2BLEAKC%2Fd%3D"))
+                        .header(AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk());
+        assertThat((String) latest("TEST_LIST").get("detail"))
+                .contains("keyword=kim").contains("password=****")
+                .doesNotContain("LEAKA").doesNotContain("LEAKB").doesNotContain("LEAKC");
     }
 
     @Test

@@ -154,6 +154,7 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   - 목록처럼 대상이 결과에서 나오면 컨트롤러에서 `AuditContext.targets("USER", loginIds)` (건수 = 대상 수, `AuditContext.count(n)` 으로 바꿀 수 있음)
   - 대상은 **식별자만** (아이디·id). 이름·연락처 값은 넣지 않는다. 상세(`AuditContext.detail`)를 안 주면 쿼리 문자열이 마스킹되어 남는다
   - 인증 전 요청(로그인)의 행위자는 `AuditContext.actor(loginId)`
+  - 비동기 응답(SSE `stream(...)`, `Callable`)은 응답이 끝날 때 기록된다. `AuditContext` 는 **비동기로 넘기기 전에**(컨트롤러 본문에서) 호출한다 — 스트림 작업 스레드 안의 호출은 무시된다
   - 고객사 행위 코드는 문자열 상수로 추가하고 프론트 `features/audit-log/types.ts` 의 `AUDIT_ACTION_LABEL` 에 라벨을 넣는다
 - 결과는 요청이 끝난 뒤 응답 상태로 정한다 (컨트롤러는 트랜잭션 밖 → 롤백된 요청은 FAILURE + 에러 코드). 기록 실패는 ERROR 로그만 남기고 요청은 그대로
 - **개인정보 다운로드(엑셀 등)는 사유 필수**: `@AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, requireReason = true)`

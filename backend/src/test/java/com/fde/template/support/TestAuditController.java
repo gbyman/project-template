@@ -1,6 +1,8 @@
 package com.fde.template.support;
 
 import static com.fde.template.common.api.ApiResponse.ok;
+import static com.fde.template.common.api.SseStream.stream;
+import static org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 감사 기록 인터셉터 검증용 API (test 소스 전용) */
 @RestController
@@ -49,6 +52,14 @@ public class TestAuditController {
     public ApiResponse<Void> list() {
         AuditContext.targets("USER", List.of("a", "b"));
         return ok();
+    }
+
+    /** 비동기 응답 - 대상은 비동기로 넘어가기 전에 넣는다 */
+    @AuditLog(action = "TEST_ASYNC", targetType = "USER")
+    @GetMapping(value = "/async", produces = TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter async() {
+        AuditContext.targets("USER", List.of("x", "y"));
+        return stream(out -> out.delta("done"));
     }
 
     @GetMapping("/plain")

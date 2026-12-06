@@ -37,9 +37,9 @@
 - Spring Security 7.1+: `@AuthenticationPrincipal Jwt` 동작 안 함 → `SecurityUtils.currentUserId()`
 - 권한은 백엔드에서 강제(프론트 가드·버튼 숨김은 UX 용). 수정/삭제는 서비스에서 작성자 또는 ADMIN 확인. 비공개 데이터는 404, 공개 데이터는 403. 권한 테스트는 `ApiIntegrationTestBase` 로
 - 첨부 다운로드 허용 규칙은 `AttachmentAccessPolicy` bean 으로 추가 (FileController 의 권한 검사 제거 금지)
+- 개인정보를 보여주거나 내려주는 API·관리자 변경 API 는 컨트롤러에 `@AuditLog(action = AuditActions.XXX, targetType, target)`. 목록 대상은 `AuditContext.targets(...)`. 개인정보 다운로드는 `requireReason = true` (`docs/CONVENTIONS.md` 감사 로그)
 <!-- >>> sample -->
 - 권한 예: 샘플 `NoticeService#update`, `NoticeAccessIntegrationTest`
-- 개인정보를 보여주거나 내려주는 API·관리자 변경 API 는 컨트롤러에 `@AuditLog(action = AuditActions.XXX, targetType, target)`. 목록 대상은 `AuditContext.targets(...)`. 개인정보 다운로드는 `requireReason = true` (`docs/CONVENTIONS.md` 감사 로그)
 <!-- <<< sample -->
 
 ## Frontend 규칙

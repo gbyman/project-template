@@ -55,7 +55,7 @@ public class AuditLogWriter {
     private static AuditEvent sanitize(AuditEvent e) {
         return new AuditEvent(e.actorId(), cut(e.actorLoginId(), 100), cut(e.actorRole(), 20), cut(e.clientIp(), 45),
                 cut(e.traceId(), 64), e.action(), cut(e.targetType(), 50), cut(e.targetIds(), MAX_TARGET_IDS),
-                e.targetCount(), cut(e.reason(), 500), e.result(), cut(e.errorCode(), 20),
+                e.targetCount(), cut(MaskingUtils.maskAll(e.reason()), 500), e.result(), cut(e.errorCode(), 20),
                 cut(MaskingUtils.maskAll(e.detail()), MAX_DETAIL));
     }
 
