@@ -8,7 +8,7 @@
 #   배포:         docker-compose.prod.yml (docs/DEPLOY.md)
 #   헬스체크:     backend/healthcheck.sh(/actuator/health/readiness), frontend /healthz - 각 Dockerfile 의 HEALTHCHECK
 # =========================================================
-name: fde-template
+name: project-template
 
 services:
   postgres:

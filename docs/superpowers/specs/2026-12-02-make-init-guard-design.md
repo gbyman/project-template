@@ -43,7 +43,7 @@
 
 `--dry-run`: 패키지·메인 클래스·타이틀 매핑, 옮길 디렉터리, 내용이 바뀔 파일 목록(개수 포함), 이름이 바뀔 파일을 출력하고 아무것도 바꾸지 않는다.
 
-실행 후 검사: 추적 파일에 옛 이름(`com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `fde-template`, `FDE Template`)이
+실행 후 검사: 추적 파일에 옛 이름(`com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `project-template`, `FDE Template`)이
 남았거나 새 메인 클래스가 없으면 남은 위치를 출력하고 exit 1. 통과하면 "완료".
 
 안내 문구: 샘플 삭제 대상에 `sample/assistant`, `features/assistant` 도 포함.

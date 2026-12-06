@@ -83,7 +83,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
             User user = createUser(UserRole.ADMIN);
             Instant now = Instant.now();
             mvc.perform(get("/api/test/items")
-                            .header(AUTHORIZATION, token(randomKey(), user, "fde-template", now, now.plusSeconds(600))))
+                            .header(AUTHORIZATION, token(randomKey(), user, "project-template", now, now.plusSeconds(600))))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -92,7 +92,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
             User user = createUser(UserRole.USER);
             Instant past = Instant.now().minusSeconds(3600);
             mvc.perform(get("/api/test/items")
-                            .header(AUTHORIZATION, token(jwtSecretKey, user, "fde-template", past, past.plusSeconds(600))))
+                            .header(AUTHORIZATION, token(jwtSecretKey, user, "project-template", past, past.plusSeconds(600))))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("A002"));
         }
@@ -110,7 +110,7 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         void unsignedAlgNoneToken_is401() throws Exception {
             Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
             String header = b64.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
-            String payload = b64.encodeToString(("{\"sub\":\"admin\",\"iss\":\"fde-template\",\"roles\":[\"ADMIN\"],\"exp\":"
+            String payload = b64.encodeToString(("{\"sub\":\"admin\",\"iss\":\"project-template\",\"roles\":[\"ADMIN\"],\"exp\":"
                     + Instant.now().plusSeconds(600).getEpochSecond() + "}").getBytes(StandardCharsets.UTF_8));
             mvc.perform(get("/api/test/items").header(AUTHORIZATION, "Bearer " + header + "." + payload + "."))
                     .andExpect(status().isUnauthorized());

@@ -14,7 +14,7 @@
 
 - 정상 경로 `make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"` 의 결과(패키지 이동, 메인 클래스 `PortalApplication`, Gradle group `com.acme`, rootProject/compose 이름 `portal`, 화면 타이틀)는 지금과 같아야 한다.
 - 모든 사전 검사는 파일을 하나라도 바꾸기 전에 실행하고, 실패 시 이유를 stderr 에 출력하고 `exit 1`.
-- 옛 이름 패턴 5개: `com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `fde-template`, `FDE Template`.
+- 옛 이름 패턴 5개: `com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `project-template`, `FDE Template`.
 - 치환·잔존 검사에서 제외: `scripts/init-project.sh`, `scripts/test-init-project.sh` (옛 이름을 의도적으로 담고 있음).
 - macOS 기본 `/bin/bash` 3.2 에서 동작: `mapfile`, `${var,,}`, 연관 배열 금지 (기존 스크립트 주석과 같은 이유).
 - 커밋은 사용자가 요청할 때만 한다 (아래 Commit 단계는 사용자가 커밋을 요청했을 때 수행).
@@ -112,7 +112,7 @@ git commit -m "Guard make init against overlapping packages, re-runs and dirty t
 | `init renames everything` | - | `com.acme portal "ACME 포털"` | exit 0; `git grep --untracked -l -e <패턴 5개> -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh'` 결과 없음; `PortalApplication.java` 가 main 의 `com/acme/portal` 에 있음; test 쪽 `com/acme/portal` 존재; `com/fde` 디렉터리 없음; `build.gradle.kts` 에 `group = "com.acme"`; `settings.gradle.kts` 에 `rootProject.name = "portal"`; `frontend/package.json` 에 `"name": "portal-frontend"`; `frontend/src/shared/config/env.ts` 에 `ACME 포털` |
 | `prefix-only init passes the post-run check` | - | `com.fde templatex` | exit 0, `옛 이름이 남아 있습니다` 없음 |
 | `ignored files are not touched` | 사본에 `.env` (gitignore 대상) 생성, 내용 `APP_TITLE=FDE Template` | `com.acme portal` | exit 0, `.env` 내용 그대로 |
-| `leftover old name fails the run` | 사본에 NUL 바이트와 `fde-template` 을 담은 `docs/blob.bin` 추가 후 커밋 (`printf 'x\0fde-template'`) | `com.acme portal` | exit≠0, `OUT` 에 `옛 이름이 남아 있습니다`, `docs/blob.bin`, `git checkout -- . && git clean -fd` |
+| `leftover old name fails the run` | 사본에 NUL 바이트와 `project-template` 을 담은 `docs/blob.bin` 추가 후 커밋 (`printf 'x\0project-template'`) | `com.acme portal` | exit≠0, `OUT` 에 `옛 이름이 남아 있습니다`, `docs/blob.bin`, `git checkout -- . && git clean -fd` |
 
 - [ ] **Step 2: 테스트 실행 → 실패 확인**
 

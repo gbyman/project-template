@@ -24,7 +24,7 @@ public record AppProperties(
     public record Jwt(
             /* Base64 인코딩된 256bit 이상 HMAC 키 */
             String secret,
-            @DefaultValue("fde-template") String issuer,
+            @DefaultValue("project-template") String issuer,
             @DefaultValue("30m") Duration accessTokenTtl,
             @DefaultValue("14d") Duration refreshTokenTtl,
             /* refresh token cookie 의 Secure 속성 (운영: true) */

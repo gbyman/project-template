@@ -58,7 +58,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 | `COMPOSE_PROFILES` | (없음) | `db` 면 같은 VM 에 postgres 도 띄운다 (`DB_URL=jdbc:postgresql://postgres:5432/<DB_NAME>`) |
 | `DB_NAME` | `app` | 내장 DB 이름 (바꾸면 `DB_URL` 도 같이) |
 | `APP_TITLE` | 프로젝트 이름 | 화면 타이틀 |
-| `BACKEND_IMAGE` / `FRONTEND_IMAGE` | `fde-template-prod-*:latest` (VM 에서 빌드) | 사내 registry 이미지. 로컬 개발 스택의 이미지 이름과 겹치지 않게 기본값을 분리했다 |
+| `BACKEND_IMAGE` / `FRONTEND_IMAGE` | `project-template-prod-*:latest` (VM 에서 빌드) | 사내 registry 이미지. 로컬 개발 스택의 이미지 이름과 겹치지 않게 기본값을 분리했다 |
 
 값에 `$` 가 들어가면 작은따옴표로 감싼다(`DB_PASSWORD='ab$cd'`). 셸에 같은 이름의 환경변수가 export 돼 있으면 `.env.prod` 보다 우선한다.
 

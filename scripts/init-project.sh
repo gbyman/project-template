@@ -113,7 +113,7 @@ if [[ $DRY_RUN -eq 0 && -n "$(git status --porcelain --untracked-files=normal)" 
 fi
 
 # 옛 이름 (치환 대상이자 실행 후 검사 대상)
-OLD_NAMES=(-e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template")
+OLD_NAMES=(-e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "project-template" -e "FDE Template")
 # 옛 이름을 의도적으로 담고 있는 파일
 SKIP_FILES=(':!scripts/init-project.sh' ':!scripts/test-init-project.sh')
 
@@ -184,7 +184,7 @@ while IFS= read -r -d '' f; do
     s/\Q$ENV{OLD_DIR}\E/$ENV{NEW_DIR}/g;
     s/FdeTemplateApplication/$ENV{PASCAL}Application/g;
     s/FDE Template/$ENV{TITLE}/g;
-    s/fde-template/$ENV{PROJECT}/g;
+    s/project-template/$ENV{PROJECT}/g;
   ' -- "$f"
 done
 

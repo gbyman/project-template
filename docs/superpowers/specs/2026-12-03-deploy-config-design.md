@@ -45,7 +45,7 @@ B 안의 세부 선택 (Claude 결정):
 ## 설계
 1. 로컬 compose: 포트를 `"${BIND_ADDRESS:-127.0.0.1}:${PORT}:…"` 로 (postgres/backend/frontend). `SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}`
    (prod 프로필로 바꿔 시험할 때 운영과 같은 기본값). `.env.example` 에 `BIND_ADDRESS` 설명
-2. `docker-compose.prod.yml` (compose 이름 `fde-template-prod`):
+2. `docker-compose.prod.yml` (compose 이름 `project-template-prod`):
    - backend: `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`·`JWT_SECRET`·`AES_KEY`·`JWT_COOKIE_SECURE` 는 `${VAR:?안내}`,
      `SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}`, 포트 없음, 파일·로그는 named volume, `restart: unless-stopped`
    - frontend: `${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-80}:80`, backend `service_healthy` 대기, 요청 제한·`TRUSTED_PROXIES` 전달

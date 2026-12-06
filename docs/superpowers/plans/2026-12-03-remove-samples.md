@@ -23,7 +23,7 @@
 - 샘플 폴더 밖 `backend/src/main` (V1 제외, 표시 블록 제외)에 `notice` 테이블 참조가 있으면 V 파일을 만들지 않고 이유 출력
 - 샘플 URL 유지: `/notices`, `/assistant`, `/examples/virtual-table`, `POST /api/admin/batch/notice-archive?retentionDays=` (1~3650, 기본 365). 샘플 대시보드는 `/sample/dashboard`
 - 배치 수동 실행: `POST /api/admin/batch/{name}` (200, `BatchResult`), `POST /api/admin/batch/{name}/async` (202). 없는 이름 404 (`C404`), 잘못된 파라미터 400 (`C001`)
-- `remove-samples.sh`·`test-remove-samples.sh` 에 템플릿 고유 이름(`fde-template`, `com.fde.template`, `com/fde/template`) 을 쓰지 않는다 (`make init` 후에도 동작해야 하므로 패키지는 탐색)
+- `remove-samples.sh`·`test-remove-samples.sh` 에 템플릿 고유 이름(`project-template`, `com.fde.template`, `com/fde/template`) 을 쓰지 않는다 (`make init` 후에도 동작해야 하므로 패키지는 탐색)
 - 셸 스크립트는 macOS 기본 bash 3.2 호환 (`mapfile`·연관 배열 금지), 파일 편집은 perl
 - 문서: "샘플 있음/없음" 두 문장을 동시에 두지 않는다. 샘플 파일·클래스를 직접 가리키는 줄만 표시 블록으로 감싼다. 표시 주석은 표·목록·코드 블록 **밖** 독립 줄에 둔다 (렌더링 깨짐 방지)
 - 커밋은 로컬 `feature/remove-samples` 브랜치에 task 별로. push/merge 는 사용자 요청 시

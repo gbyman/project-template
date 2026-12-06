@@ -93,7 +93,7 @@ prod_config() {
 valid_prod_env > "$TMP/prod.env"
 
 prod_config "$TMP/prod.env" --profile db
-if [[ $STATUS -eq 0 && "$OUT" == *"name: fde-template-prod"* ]]; then
+if [[ $STATUS -eq 0 && "$OUT" == *"name: project-template-prod"* ]]; then
   pass "prod config is valid with all required variables"
 else
   fail "prod config is valid with all required variables" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"

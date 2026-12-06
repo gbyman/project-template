@@ -7,7 +7,7 @@
 # 로컬 개발용 docker-compose.yml 과 독립된 파일 (샘플 키·기본 비밀번호·DB/백엔드 공개 포트 없음)
 # 필수 변수가 비어 있으면 컨테이너를 만들기 전에 compose 가 실패한다 (${VAR:?...})
 # =========================================================
-name: fde-template-prod
+name: project-template-prod
 
 x-logging: &logging
   driver: json-file
@@ -40,8 +40,8 @@ services:
   backend:
     build:
       context: ./backend
-    # 기본 이름은 로컬 개발 스택(fde-template-backend)과 다르게 - 로컬 빌드가 배포 이미지를 덮어쓰지 않도록
-    image: ${BACKEND_IMAGE:-fde-template-prod-backend:latest}
+    # 기본 이름은 로컬 개발 스택(project-template-backend)과 다르게 - 로컬 빌드가 배포 이미지를 덮어쓰지 않도록
+    image: ${BACKEND_IMAGE:-project-template-prod-backend:latest}
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: ${DB_URL:?.env.prod 에 DB_URL 을 지정하세요 (docs/DEPLOY.md)}
@@ -70,7 +70,7 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: ${FRONTEND_IMAGE:-fde-template-prod-frontend:latest}
+    image: ${FRONTEND_IMAGE:-project-template-prod-frontend:latest}
     environment:
       BACKEND_URL: http://backend:8080
       APP_TITLE: ${APP_TITLE:-FDE Template}

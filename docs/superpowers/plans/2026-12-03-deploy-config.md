@@ -14,7 +14,7 @@
 
 - 로컬 compose 공개 포트: `"${BIND_ADDRESS:-127.0.0.1}:<port>:<target>"` (postgres, backend, frontend 모두)
 - 배포 compose 필수 변수(`${VAR:?…}`): `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `AES_KEY`, `JWT_COOKIE_SECURE` — 기본값 금지
-- 배포 compose: `SPRING_PROFILES_ACTIVE: prod` 고정, `SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}`, backend·postgres 에 `ports` 없음, compose 이름 `fde-template-prod`
+- 배포 compose: `SPRING_PROFILES_ACTIVE: prod` 고정, `SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}`, backend·postgres 에 `ports` 없음, compose 이름 `project-template-prod`
 - 배포 compose 에 샘플 키·기본 비밀번호 금지. `.env.prod` 는 git 에 커밋하지 않는다(`.gitignore`)
 - 로컬 흐름 유지: `make up` / `make smoke` / `make be` / `stack-smoke` CI 그대로 통과
 - 테스트는 사용자의 `.env`·실행 중인 스택에 영향받지 않게: config 검사는 `--env-file <임시 파일>`, 기동 검사는 고유 프로젝트 이름(`-p`) + 고유 포트, 끝나면 `down -v`
@@ -24,7 +24,7 @@
 ## Review Focus
 
 - 외부 DB 로 배포(`db` profile 없이)할 때 backend 의 postgres 의존이 compose 오류를 내지 않아야 한다 → Task 2 config 테스트 `prod config works without the db profile` (`depends_on.required: false`)
-- 같은 VM 에서 로컬 스택과 배포 스택이 이름·볼륨으로 충돌하지 않아야 한다 → Task 2 config 테스트가 `name: fde-template-prod` 확인
+- 같은 VM 에서 로컬 스택과 배포 스택이 이름·볼륨으로 충돌하지 않아야 한다 → Task 2 config 테스트가 `name: project-template-prod` 확인
 - 개발자 PC 의 `.env` 에 `BIND_ADDRESS=0.0.0.0` 등이 있어도 테스트 결과가 달라지지 않아야 한다 → Task 1/2 테스트가 임시 env 파일만 사용
 - 필수 변수 중 **하나만** 빠진 경우에도 그 변수 이름으로 실패해야 한다 → Task 2 테스트가 변수마다 하나씩 빼고 확인
 - `make init` 이 새 파일(`docker-compose.prod.yml`, `.env.prod.example`, `DEPLOY.md`)의 옛 이름도 치환하고 실행 후 검사를 통과해야 한다 → Task 3 에서 `scripts/test-init-project.sh` 실행
@@ -73,7 +73,7 @@ Run: `./scripts/test-compose-config.sh` → 3 PASS. 이어서 `make up && make s
 - Produces: `docker-compose.prod.yml` (서비스 `backend`, `frontend`, `postgres`[profile `db`]). 헬퍼 `prod_config <env 파일> [compose 옵션...]`. Make: `prod-config` / `prod-up` / `prod-down` 은 `docker compose -f docker-compose.prod.yml --env-file $(PROD_ENV)` (기본 `PROD_ENV=.env.prod`), `PROD_PROFILES` 로 `--profile db` 전달 가능
 
 - [ ] **Step 1: 실패하는 테스트 작성** — 유효한 테스트 env(필수 6개 + `DB_URL=jdbc:postgresql://postgres:5432/app`) 기준:
-  - `prod config is valid with all required variables` (exit 0, `name: fde-template-prod`)
+  - `prod config is valid with all required variables` (exit 0, `name: project-template-prod`)
   - `prod config fails without <VAR>`: 필수 6개 각각 하나씩 뺀 env → exit != 0, 출력에 그 변수 이름
   - `.env.prod.example as-is is rejected` (빈 필수값)
   - `prod backend and postgres publish no ports` (`--profile db` 출력에서 published 는 frontend 1개뿐)
@@ -84,7 +84,7 @@ Run: `./scripts/test-compose-config.sh` → 3 PASS. 이어서 `make up && make s
 Run: `./scripts/test-compose-config.sh` → prod 검사 FAIL (파일 없음), 로컬 3개 PASS
 
 - [ ] **Step 3: 구현**
-  - `docker-compose.prod.yml`: 머리말(용도, `make prod-up`, 문서 링크). backend: build `./backend` + `image: ${BACKEND_IMAGE:-fde-template-backend:latest}`, 필수 변수 `${VAR:?.env.prod 에 VAR 를 지정하세요 (docs/DEPLOY.md)}`, `LOGIN_*`·`CORS_ALLOWED_ORIGINS` 선택 전달, volumes `backend-files`/`backend-logs`, `depends_on: postgres: {condition: service_healthy, required: false}`, `restart: unless-stopped`. frontend: build `./frontend` + `image: ${FRONTEND_IMAGE:-fde-template-frontend:latest}`, `${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-80}:80`, `APP_TITLE`·`RATE_LIMIT_*`·`TRUSTED_PROXIES` 전달, backend `service_healthy`. postgres: `profiles: ["db"]`, `POSTGRES_DB: ${DB_NAME:-app}`, 사용자·비밀번호는 필수 변수 재사용, `pgdata` volume, healthcheck(로컬과 동일). 모든 서비스 `logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}`
+  - `docker-compose.prod.yml`: 머리말(용도, `make prod-up`, 문서 링크). backend: build `./backend` + `image: ${BACKEND_IMAGE:-project-template-backend:latest}`, 필수 변수 `${VAR:?.env.prod 에 VAR 를 지정하세요 (docs/DEPLOY.md)}`, `LOGIN_*`·`CORS_ALLOWED_ORIGINS` 선택 전달, volumes `backend-files`/`backend-logs`, `depends_on: postgres: {condition: service_healthy, required: false}`, `restart: unless-stopped`. frontend: build `./frontend` + `image: ${FRONTEND_IMAGE:-project-template-frontend:latest}`, `${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-80}:80`, `APP_TITLE`·`RATE_LIMIT_*`·`TRUSTED_PROXIES` 전달, backend `service_healthy`. postgres: `profiles: ["db"]`, `POSTGRES_DB: ${DB_NAME:-app}`, 사용자·비밀번호는 필수 변수 재사용, `pgdata` volume, healthcheck(로컬과 동일). 모든 서비스 `logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}`
   - `.env.prod.example`: 필수(빈 값)/선택(기본값) 구분, `./scripts/gen-secrets.sh` 안내, 쿠키 Secure 선택 기준(HTTPS → true, HTTP 사내망 → false: Secure 쿠키는 HTTP 로 전송되지 않아 30분 뒤 재로그인), 내장 DB 쓸 때 `DB_URL=jdbc:postgresql://postgres:5432/app` + `PROD_PROFILES=--profile db`
   - `.gitignore`: `.env.prod`
   - Makefile: `prod-config` (설정 출력), `prod-up` (`up -d --build --wait --wait-timeout 300`, 실패 시 `ps -a` + 로그 안내, `.env.prod` 없으면 "cp .env.prod.example .env.prod" 안내 후 실패), `prod-down`

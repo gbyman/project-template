@@ -148,7 +148,7 @@ expect_fail_unchanged "too many arguments are rejected" "usage:" com.acme portal
 
 new_sandbox
 (cd "$SANDBOX" && git config status.showUntrackedFiles no)
-echo "my notes about fde-template" > "$SANDBOX/docs/my-notes.md"
+echo "my notes about project-template" > "$SANDBOX/docs/my-notes.md"
 expect_fail_unchanged "untracked file is rejected even when hidden by git config" "커밋하지 않은 변경이 있습니다" com.acme portal
 
 new_sandbox
@@ -211,7 +211,7 @@ fi
 # 옛 이름(단어 경계, 바이너리 포함)이 남은 파일 - 초기화 스크립트와 이 테스트는 제외
 leftovers() {
   (cd "$SANDBOX" && git grep -l --untracked -F -w \
-    -e "com.fde.template" -e "com/fde/template" -e "FdeTemplateApplication" -e "fde-template" -e "FDE Template" \
+    -e "com.fde.template" -e "com/fde/template" -e "FdeTemplateApplication" -e "project-template" -e "FDE Template" \
     -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh')
 }
 
@@ -254,7 +254,7 @@ if expect_success "ignored files are not touched" com.acme portal; then
 fi
 
 new_sandbox
-printf 'x\0fde-template' > "$SANDBOX/docs/blob.bin"
+printf 'x\0project-template' > "$SANDBOX/docs/blob.bin"
 commit_sandbox "binary with old name"
 run_init com.acme portal
 missing=""
@@ -276,7 +276,7 @@ else
 fi
 
 new_sandbox
-printf 'notes for fde-template\n' > "$SANDBOX/-notes.md"
+printf 'notes for project-template\n' > "$SANDBOX/-notes.md"
 commit_sandbox "file name starting with a dash"
 if expect_success "file name starting with a dash is replaced" com.acme portal; then
   if [[ "$(cat "$SANDBOX/-notes.md")" == "notes for portal" ]]; then

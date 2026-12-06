@@ -5,7 +5,7 @@
 # =========================================================
 spring:
   application:
-    name: fde-template
+    name: project-template
   profiles:
     default: local
 
@@ -107,7 +107,7 @@ app:
   # <<< sample
   jwt:
     secret: ${JWT_SECRET:}
-    issuer: ${JWT_ISSUER:fde-template}
+    issuer: ${JWT_ISSUER:project-template}
     access-token-ttl: ${JWT_ACCESS_TTL:30m}
     refresh-token-ttl: ${JWT_REFRESH_TTL:14d}
     cookie-secure: ${JWT_COOKIE_SECURE:true}
