@@ -39,6 +39,7 @@
 - 첨부 다운로드 허용 규칙은 `AttachmentAccessPolicy` bean 으로 추가 (FileController 의 권한 검사 제거 금지)
 <!-- >>> sample -->
 - 권한 예: 샘플 `NoticeService#update`, `NoticeAccessIntegrationTest`
+- 개인정보를 보여주거나 내려주는 API·관리자 변경 API 는 컨트롤러에 `@AuditLog(action = AuditActions.XXX, targetType, target)`. 목록 대상은 `AuditContext.targets(...)`. 개인정보 다운로드는 `requireReason = true` (`docs/CONVENTIONS.md` 감사 로그)
 <!-- <<< sample -->
 
 ## Frontend 규칙
@@ -50,7 +51,7 @@
 - UI 는 `@/shared/ui` 컴포넌트 사용. 색상은 token class(`bg-primary`, `text-muted-foreground`)만, hex/임의 색 금지
 - 목록 화면은 `DataTable`(서버 페이징). 전체 데이터 스크롤만 `VirtualTable`
 - 폼은 react-hook-form + zod. 검증 규칙은 백엔드 Bean Validation 과 맞춘다
-- 엑셀은 서버 다운로드(`downloadFile`). 프론트에서 엑셀 생성 금지
+- 엑셀은 서버 다운로드(`downloadFile`). 프론트에서 엑셀 생성 금지. 개인정보 다운로드는 `AccessReasonDialog` 로 사유를 받아 `downloadFile(..., { reason })`
 - 타입: 가능하면 `npm run gen:api` 생성 타입(`schema.d.ts`) 사용. `any` 금지
 - 테스트: API 는 MSW(`@/test/server` 의 `ok`/`fail`)로 응답, axios mock 금지. 렌더는 `renderWithProviders`. 새 도메인은 api 훅 + 폼 Dialog 테스트 추가
 <!-- >>> sample -->

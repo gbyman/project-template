@@ -86,11 +86,13 @@ cd frontend && npm install && npm run dev
 - 배치: `BatchJobRunner`, 스케줄러 + ShedLock, 관리자 수동 실행 API (입력값 선언 `ManualBatchJob.parameterSpecs()`, 중복 실행 409, 실행 이력·멈춘 실행 정리 API)
 - 사용자 관리 API (목록·등록·권한 변경·비밀번호 초기화·사용 중지/재사용·잠금 해제), 첫 로그인 비밀번호 변경 강제(`pwc` claim), 공통 비밀번호 규칙
 - 운영 최초 관리자 명령 `make prod-create-admin` / 분실 복구 `make prod-reset-admin-password` (비밀번호는 입력으로만)
+- 감사 로그(개인정보 접속기록): `@AuditLog` 선언으로 행위자·IP·대상·결과 기록, 개인정보 다운로드 사유 필수, 추가 전용 테이블 + HMAC 체인 무결성 확인
 - Flyway (local 전용 seed 분리), Actuator health probes(K8s), Swagger(prod 기본 off)
 
 **Frontend**
 - axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화
-- 사용자 관리 화면(`/admin/users`, ADMIN 메뉴), 배치 관리 화면(`/admin/batch`: 실행 폼·이력·상세·다시 실행·멈춘 실행 정리), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
+- 감사 로그 화면(`/admin/audit-logs`: 검색·무결성 확인), 개인정보 다운로드 사유 입력(`AccessReasonDialog`)
+- 사용자 관리 화면(`/admin/users`, ADMIN 메뉴, 사유 입력 후 엑셀), 배치 관리 화면(`/admin/batch`: 실행 폼·이력·상세·다시 실행·멈춘 실행 정리), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
 - 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
 - `DataTable` (서버 페이징/정렬, 번호형 페이지네이션), `VirtualTable` (5만 행 가상 스크롤)
 - shadcn 방식 UI: Button, Input, Select, Dialog, ConfirmDialog, Checkbox, Badge, Card, Table, Skeleton

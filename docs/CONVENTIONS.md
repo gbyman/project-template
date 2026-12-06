@@ -141,6 +141,28 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   `PasswordChangeIntegrationTest`(pwc 강제 · 본인 변경), `UserAdminIntegrationTest`(사용자 관리 권한).
   SecurityConfig 를 고치면 반드시 이 테스트가 통과하는지 확인. 새 API 의 권한 테스트는 `ApiIntegrationTestBase`(`createUser`, `bearer`) 로 작성
 
+### 감사 로그 (개인정보 접속기록)
+
+개인정보 안전성 확보조치 기준의 "접속기록"(계정·일시·접속지 IP·처리한 정보주체·수행업무)을 `audit_log` 테이블에 남긴다.
+조회·무결성 확인은 관리자 화면 '감사 로그'(`/admin/audit-logs`). 운영(보관·점검·삭제)은 docs/DEPLOY.md.
+
+- **붙이는 기준**: 개인정보(이름·연락처·주민번호 등)를 **보여주거나 내려주는 API**, **관리자 변경 API**에는 컨트롤러 메서드에 `@AuditLog`
+  ```java
+  @AuditLog(action = AuditActions.USER_DISABLE, targetType = "USER", target = "loginId")   // 경로 변수가 대상
+  @PostMapping("/{loginId}/disable")
+  ```
+  - 목록처럼 대상이 결과에서 나오면 컨트롤러에서 `AuditContext.targets("USER", loginIds)` (건수 = 대상 수, `AuditContext.count(n)` 으로 바꿀 수 있음)
+  - 대상은 **식별자만** (아이디·id). 이름·연락처 값은 넣지 않는다. 상세(`AuditContext.detail`)를 안 주면 쿼리 문자열이 마스킹되어 남는다
+  - 인증 전 요청(로그인)의 행위자는 `AuditContext.actor(loginId)`
+  - 고객사 행위 코드는 문자열 상수로 추가하고 프론트 `features/audit-log/types.ts` 의 `AUDIT_ACTION_LABEL` 에 라벨을 넣는다
+- 결과는 요청이 끝난 뒤 응답 상태로 정한다 (컨트롤러는 트랜잭션 밖 → 롤백된 요청은 FAILURE + 에러 코드). 기록 실패는 ERROR 로그만 남기고 요청은 그대로
+- **개인정보 다운로드(엑셀 등)는 사유 필수**: `@AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, requireReason = true)`
+  - `X-Access-Reason` 헤더(UTF-8 percent-encoding)가 없으면 핸들러 실행 전 400 `C001`(fieldErrors `reason`) — 파일을 만들기 전에 거부되고 거부도 기록된다
+  - 프론트: `AccessReasonDialog`(사유 입력) → `downloadFile(url, params, name, { reason })`. 예: 사용자 관리 [엑셀]
+- 인증된 사용자가 권한 없는 URL(`/api/admin/**` 등)을 부르면 `ACCESS_DENIED` 로 자동 기록. 401(미인증)·토큰 재발급(`/refresh`)·`/me` 는 기록하지 않는다
+- `audit_log` 는 추가만 된다 (UPDATE·DELETE·TRUNCATE 트리거 거부). 행마다 HMAC 체인 → 화면 [무결성 확인]이 변조·삭제된 첫 행을 보여준다
+- 예: `UserAdminController`, `AuditTrailIntegrationTest`, `UserExcelIntegrationTest`
+
 ## 9. 프론트엔드
 
 - 폴더: `features/{도메인}` 에 types · api · Page · Dialog 를 모은다. 공용은 `shared/`

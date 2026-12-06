@@ -28,5 +28,7 @@
       (비밀번호 분실 시 `make prod-reset-admin-password`, 고객사 비밀번호 정책이 다르면 `PasswordPolicy` · `password.ts` 같이 수정)
 - [ ] 배포 파이프라인: 고객 CI(Jenkins/GitLab/Azure DevOps)에 `.github/workflows/ci.yml` 단계 이식
 - [ ] 백업/보관 정책: 첨부파일 저장소(PV/NAS/Blob), `AES_KEY` 백업 위치
+- [ ] 접속기록(감사 로그): 보관 기간 1년/2년 판단(정보주체 5만 명·고유식별·민감정보), 월 1회 점검 담당자, 개인정보 다운로드 사유 정책 확인
+      → 개인정보를 보여주거나 내려주는 업무 API 에 `@AuditLog` (다운로드는 `requireReason = true`), 운영은 `docs/DEPLOY.md` "감사 로그"
 - [ ] 네트워크 경로 확인: 사용자 → (LB/사내 프록시/ingress?) → frontend nginx. 앞단이 있으면 그 대역을 `TRUSTED_PROXIES` 에 지정
       (안 하면 IP 요청 제한이 전 직원을 한 IP 로 묶음). nginx 를 안 거치면 앞단에서 동일한 요청 제한 설정
