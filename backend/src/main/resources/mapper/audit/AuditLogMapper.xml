@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 감사 로그 (추가 전용). 작성 규칙은 docs/CONVENTIONS.md (값은 #{}) -->
+<mapper namespace="com.fde.template.common.audit.mapper.AuditLogMapper">
+
+    <!-- 7240011: 감사 로그 체인 전용 advisory lock 키 (다른 기능과 겹치지 않게 고정값) -->
+    <select id="lockChain" resultType="int">
+        SELECT 1 FROM (SELECT pg_advisory_xact_lock(7240011)) l
+    </select>
+
+    <select id="lastHash" resultType="string">
+        SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1
+    </select>
+
+    <insert id="insert">
+        INSERT INTO audit_log (occurred_at, actor_id, actor_login_id, actor_role, client_ip, trace_id, action,
+                               target_type, target_ids, target_count, reason, result, error_code, detail,
+                               prev_hash, hash)
+        VALUES (#{occurredAt}, #{actorId}, #{actorLoginId}, #{actorRole}, #{clientIp}, #{traceId}, #{action},
+                #{targetType}, #{targetIds}, #{targetCount}, #{reason}, #{result}, #{errorCode}, #{detail},
+                #{prevHash}, #{hash})
+    </insert>
+</mapper>
