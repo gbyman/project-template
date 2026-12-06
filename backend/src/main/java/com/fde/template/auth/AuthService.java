@@ -1,6 +1,7 @@
 package com.fde.template.auth;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import com.fde.template.auth.dto.AuthDtos.TokenResult;
 import com.fde.template.auth.dto.AuthDtos.UserInfo;
@@ -86,11 +87,18 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    /** @return 토큰 주인의 아이디 (감사 기록용, 토큰이 없거나 모르는 토큰이면 empty) */
     @Transactional
-    public void logout(String rawRefreshToken) {
-        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-            refreshTokenRepository.deleteByTokenHash(HashUtils.sha256Hex(rawRefreshToken));
+    public Optional<String> logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return Optional.empty();
         }
+        String tokenHash = HashUtils.sha256Hex(rawRefreshToken);
+        Optional<String> owner = refreshTokenRepository.findByTokenHash(tokenHash)
+                .flatMap(token -> userRepository.findById(token.getUserId()))
+                .map(User::getLoginId);
+        refreshTokenRepository.deleteByTokenHash(tokenHash);
+        return owner;
     }
 
     @Transactional(readOnly = true)

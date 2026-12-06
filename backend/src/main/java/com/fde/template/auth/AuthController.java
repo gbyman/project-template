@@ -3,6 +3,7 @@ package com.fde.template.auth;
 import static com.fde.template.common.api.ApiResponse.ok;
 
 import java.time.Duration;
+import java.util.List;
 
 import com.fde.template.auth.dto.AuthDtos.LoginRequest;
 import com.fde.template.auth.dto.AuthDtos.PasswordChangeRequest;
@@ -10,6 +11,9 @@ import com.fde.template.auth.dto.AuthDtos.TokenResponse;
 import com.fde.template.auth.dto.AuthDtos.TokenResult;
 import com.fde.template.auth.dto.AuthDtos.UserInfo;
 import com.fde.template.common.api.ApiResponse;
+import com.fde.template.common.audit.AuditActions;
+import com.fde.template.common.audit.AuditContext;
+import com.fde.template.common.audit.AuditLog;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.config.properties.AppProperties;
@@ -44,9 +48,12 @@ public class AuthController {
     }
 
     @Operation(summary = "로그인", description = "access token 은 바디, refresh token 은 HttpOnly cookie 로 발급")
+    @AuditLog(action = AuditActions.LOGIN)
     @PostMapping("/login")
     public ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+        AuditContext.actor(request.loginId());   // 실패해도 입력한 아이디로 남긴다
         TokenResult result = authService.login(request.loginId(), request.password());
+        AuditContext.actor(result.user().id(), result.user().loginId(), result.user().role());
         setRefreshCookie(response, result.refreshToken(), jwtProps.refreshTokenTtl());
         return ok(result.toResponse());
     }
@@ -67,10 +74,11 @@ public class AuthController {
     }
 
     @Operation(summary = "로그아웃")
+    @AuditLog(action = AuditActions.LOGOUT)
     @PostMapping("/logout")
     public ApiResponse<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
                                     HttpServletResponse response) {
-        authService.logout(refreshToken);
+        authService.logout(refreshToken).ifPresent(AuditContext::actor);
         setRefreshCookie(response, "", Duration.ZERO);
         return ok();
     }
@@ -85,11 +93,13 @@ public class AuthController {
 
     @Operation(summary = "내 비밀번호 변경",
             description = "성공 시 변경 강제 해제, 다른 세션의 refresh token 폐기, 새 토큰 발급 (로그인 응답과 같은 형태)")
+    @AuditLog(action = AuditActions.PASSWORD_CHANGE)
     @PostMapping("/password")
     public ApiResponse<TokenResponse> changePassword(@Valid @RequestBody PasswordChangeRequest request,
                                                      HttpServletResponse response) {
         Long userId = SecurityUtils.currentUserId()
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+        SecurityUtils.currentLoginId().ifPresent(loginId -> AuditContext.targets("USER", List.of(loginId)));
         TokenResult result = authService.changePassword(userId, request.currentPassword(), request.newPassword());
         setRefreshCookie(response, result.refreshToken(), jwtProps.refreshTokenTtl());
         return ok(result.toResponse());
