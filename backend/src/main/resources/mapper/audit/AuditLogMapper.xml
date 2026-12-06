@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 감사 로그 (추가 전용). 작성 규칙은 docs/CONVENTIONS.md (값은 #{}) -->
-<mapper namespace="com.fde.template.common.audit.mapper.AuditLogMapper">
+<mapper namespace="com.project.template.common.audit.mapper.AuditLogMapper">
 
-    <resultMap id="rowMap" type="com.fde.template.common.audit.dto.AuditLogDtos$AuditLogRow">
+    <resultMap id="rowMap" type="com.project.template.common.audit.dto.AuditLogDtos$AuditLogRow">
         <constructor>
             <arg column="id" javaType="java.lang.Long"/>
             <arg column="occurred_at" javaType="java.time.LocalDateTime"/>
@@ -22,7 +22,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="entryMap" type="com.fde.template.common.audit.AuditLogEntry">
+    <resultMap id="entryMap" type="com.project.template.common.audit.AuditLogEntry">
         <constructor>
             <arg column="id" javaType="java.lang.Long"/>
             <arg column="occurred_at" javaType="java.time.LocalDateTime"/>

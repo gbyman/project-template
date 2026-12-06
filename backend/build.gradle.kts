@@ -4,9 +4,9 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7"
 }
 
-group = "com.fde"
+group = "com.project"
 version = "0.0.1-SNAPSHOT"
-description = "FDE template - Spring Boot backend"
+description = "Project template - Spring Boot backend"
 
 java {
     toolchain {

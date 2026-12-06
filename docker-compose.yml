@@ -63,7 +63,7 @@ services:
       context: ./frontend
     environment:
       BACKEND_URL: http://backend:8080
-      APP_TITLE: ${APP_TITLE:-FDE Template}
+      APP_TITLE: ${APP_TITLE:-Project Template}
       RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-10r/m}
       RATE_LIMIT_API: ${RATE_LIMIT_API:-30r/s}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}

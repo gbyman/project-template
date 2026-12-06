@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 관리자 사용자 목록. 작성 규칙은 docs/CONVENTIONS.md (값은 #{}, ${} 는 whitelist 정렬 컬럼만) -->
-<mapper namespace="com.fde.template.user.mapper.UserQueryMapper">
+<mapper namespace="com.project.template.user.mapper.UserQueryMapper">
 
-    <resultMap id="userRowMap" type="com.fde.template.user.dto.UserAdminDtos$UserRow">
+    <resultMap id="userRowMap" type="com.project.template.user.dto.UserAdminDtos$UserRow">
         <constructor>
             <arg column="id" javaType="java.lang.Long"/>
             <arg column="login_id" javaType="java.lang.String"/>

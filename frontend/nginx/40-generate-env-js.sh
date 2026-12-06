@@ -9,9 +9,9 @@ escape() {
 
 cat > /usr/share/nginx/html/env.js <<EOF
 window.__ENV__ = {
-  APP_TITLE: '$(escape "${APP_TITLE:-FDE Template}")',
+  APP_TITLE: '$(escape "${APP_TITLE:-Project Template}")',
   API_BASE_URL: '$(escape "${API_BASE_URL:-}")',
 }
 EOF
 
-echo "[env.js] generated (APP_TITLE=${APP_TITLE:-FDE Template})"
+echo "[env.js] generated (APP_TITLE=${APP_TITLE:-Project Template})"

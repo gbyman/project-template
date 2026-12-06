@@ -36,14 +36,14 @@
 사전 검사 (모두 파일 변경 전, 실패 시 이유 출력 후 exit 1):
 1. 입력 형식 (기존 검사 유지)
 2. 저장소 루트가 git 저장소
-3. 아직 초기화되지 않음: `backend/src/main/java/com/fde/template/FdeTemplateApplication.java` 존재
-4. 새 패키지가 원본과 같거나 겹치지 않음: `com.fde.template` 와 같음 / 그 하위(`com.fde.template.x`) / 그 상위(`com.fde`, `com`) 모두 거부
+3. 아직 초기화되지 않음: `backend/src/main/java/com/project/template/ProjectTemplateApplication.java` 존재
+4. 새 패키지가 원본과 같거나 겹치지 않음: `com.project.template` 와 같음 / 그 하위(`com.project.template.x`) / 그 상위(`com.project`, `com`) 모두 거부
 5. 새 패키지 디렉터리가 main/test 에 이미 있지 않음
 6. 작업 트리가 깨끗함(`git status --porcelain` 비어 있음) - 결과를 `git diff` 로 확인하고 되돌릴 수 있게. `--dry-run` 은 예외
 
 `--dry-run`: 패키지·메인 클래스·타이틀 매핑, 옮길 디렉터리, 내용이 바뀔 파일 목록(개수 포함), 이름이 바뀔 파일을 출력하고 아무것도 바꾸지 않는다.
 
-실행 후 검사: 추적 파일에 옛 이름(`com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `project-template`, `FDE Template`)이
+실행 후 검사: 추적 파일에 옛 이름(`com.project.template`, `com/project/template`, `ProjectTemplateApplication`, `project-template`, `Project Template`)이
 남았거나 새 메인 클래스가 없으면 남은 위치를 출력하고 exit 1. 통과하면 "완료".
 
 안내 문구: 샘플 삭제 대상에 `sample/assistant`, `features/assistant` 도 포함.

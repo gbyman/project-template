@@ -13,4 +13,4 @@ springdoc:
 logging:
   level:
     root: INFO
-    com.fde.template: INFO
+    com.project.template: INFO

@@ -17,7 +17,7 @@
 ### 스트림 응답 (SSE) — AI 답변처럼 생성되는 대로 보낼 때
 
 ```java
-import static com.fde.template.common.api.SseStream.stream;
+import static com.project.template.common.api.SseStream.stream;
 
 @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {

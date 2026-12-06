@@ -50,10 +50,10 @@
 ### Task 1: 비밀번호 규칙 (백엔드·프론트)
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/user/PasswordPolicy.java`
-- Create: `backend/src/main/java/com/fde/template/user/Password.java` (제약 어노테이션), `backend/src/main/java/com/fde/template/user/PasswordValidator.java`
+- Create: `backend/src/main/java/com/project/template/user/PasswordPolicy.java`
+- Create: `backend/src/main/java/com/project/template/user/Password.java` (제약 어노테이션), `backend/src/main/java/com/project/template/user/PasswordValidator.java`
 - Create: `frontend/src/shared/lib/password.ts`
-- Test: `backend/src/test/java/com/fde/template/user/PasswordPolicyTest.java`, `frontend/src/shared/lib/password.test.ts`
+- Test: `backend/src/test/java/com/project/template/user/PasswordPolicyTest.java`, `frontend/src/shared/lib/password.test.ts`
 
 **Interfaces:**
 - Produces (Java):
@@ -94,7 +94,7 @@ Run: `cd frontend && npx vitest run src/shared/lib/password.test.ts` → FAIL (�
 - [ ] **Step 5: 커밋**
 
 ```bash
-git add backend/src/main/java/com/fde/template/user/Password*.java backend/src/test/java/com/fde/template/user/PasswordPolicyTest.java frontend/src/shared/lib/password*.ts
+git add backend/src/main/java/com/project/template/user/Password*.java backend/src/test/java/com/project/template/user/PasswordPolicyTest.java frontend/src/shared/lib/password*.ts
 git commit -m "feat: add shared password policy for backend and frontend"
 ```
 
@@ -104,13 +104,13 @@ git commit -m "feat: add shared password policy for backend and frontend"
 
 **Files:**
 - Create: `backend/src/main/resources/db/migration/V4__add_password_change_required_to_users.sql`
-- Modify: `backend/src/main/java/com/fde/template/user/User.java` (필드·메서드)
-- Modify: `backend/src/main/java/com/fde/template/security/JwtTokenProvider.java` (`pwc`)
-- Create: `backend/src/main/java/com/fde/template/security/PasswordChangeRequiredFilter.java`, `PasswordChangeRequiredException.java`
-- Modify: `backend/src/main/java/com/fde/template/security/SecurityConfig.java` (필터 등록, `PUBLIC_ENDPOINTS` 를 필터와 공유)
-- Modify: `backend/src/main/java/com/fde/template/common/exception/CommonErrorCode.java` (`A103`, `A104`), `BusinessException.java` (필드 오류), `GlobalExceptionHandler.java`
-- Modify: `backend/src/main/java/com/fde/template/auth/dto/AuthDtos.java`, `AuthService.java`, `AuthController.java`
-- Test: `backend/src/test/java/com/fde/template/auth/PasswordChangeIntegrationTest.java`
+- Modify: `backend/src/main/java/com/project/template/user/User.java` (필드·메서드)
+- Modify: `backend/src/main/java/com/project/template/security/JwtTokenProvider.java` (`pwc`)
+- Create: `backend/src/main/java/com/project/template/security/PasswordChangeRequiredFilter.java`, `PasswordChangeRequiredException.java`
+- Modify: `backend/src/main/java/com/project/template/security/SecurityConfig.java` (필터 등록, `PUBLIC_ENDPOINTS` 를 필터와 공유)
+- Modify: `backend/src/main/java/com/project/template/common/exception/CommonErrorCode.java` (`A103`, `A104`), `BusinessException.java` (필드 오류), `GlobalExceptionHandler.java`
+- Modify: `backend/src/main/java/com/project/template/auth/dto/AuthDtos.java`, `AuthService.java`, `AuthController.java`
+- Test: `backend/src/test/java/com/project/template/auth/PasswordChangeIntegrationTest.java`
 
 **Interfaces:**
 - Consumes: Task 1 `PasswordPolicy.violation(pw, loginId)`, `PasswordPolicy.SAME_AS_CURRENT_MESSAGE`, `@Password`
@@ -176,11 +176,11 @@ git commit -m "feat: force password change via pwc claim and add self password c
 ### Task 3: 관리자 사용자 관리 API
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/user/UserErrorCode.java`
-- Create: `backend/src/main/java/com/fde/template/user/dto/UserAdminDtos.java`
-- Create: `backend/src/main/java/com/fde/template/user/mapper/UserQueryMapper.java`, `backend/src/main/resources/mapper/user/UserQueryMapper.xml`
-- Modify: `backend/src/main/java/com/fde/template/user/UserRepository.java`, `UserAdminService.java`, `UserAdminController.java`
-- Test: `backend/src/test/java/com/fde/template/user/UserAdminIntegrationTest.java` (기존 파일에 추가)
+- Create: `backend/src/main/java/com/project/template/user/UserErrorCode.java`
+- Create: `backend/src/main/java/com/project/template/user/dto/UserAdminDtos.java`
+- Create: `backend/src/main/java/com/project/template/user/mapper/UserQueryMapper.java`, `backend/src/main/resources/mapper/user/UserQueryMapper.xml`
+- Modify: `backend/src/main/java/com/project/template/user/UserRepository.java`, `UserAdminService.java`, `UserAdminController.java`
+- Test: `backend/src/test/java/com/project/template/user/UserAdminIntegrationTest.java` (기존 파일에 추가)
 
 **Interfaces:**
 - Consumes: Task 1 `@Password`, `PasswordPolicy`; Task 2 `User.requirePasswordChange/resetPasswordByAdmin/enable`, `BusinessException(code, field, reason)`, `RefreshTokenRepository.deleteAllByUserId` (기존)
@@ -253,11 +253,11 @@ git commit -m "feat: add admin user management API (list, create, reset, disable
 ### Task 4: 명령 모드 `create-admin` / `reset-admin-password`
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/user/command/AdminAccountService.java`, `AdminCommandException.java`, `AdminCommandLauncher.java`
-- Modify: `backend/src/main/java/com/fde/template/FdeTemplateApplication.java` (`main` 분기)
-- Modify: `backend/src/main/java/com/fde/template/config/SchedulingConfig.java` (`@Profile("!command")`)
+- Create: `backend/src/main/java/com/project/template/user/command/AdminAccountService.java`, `AdminCommandException.java`, `AdminCommandLauncher.java`
+- Modify: `backend/src/main/java/com/project/template/ProjectTemplateApplication.java` (`main` 분기)
+- Modify: `backend/src/main/java/com/project/template/config/SchedulingConfig.java` (`@Profile("!command")`)
 - Modify: 웹 전용 빈 — 최소 `SecurityConfig#securityFilterChain`, `RestAccessDeniedHandler`, `RestAuthenticationEntryPoint` 에 `@ConditionalOnWebApplication` (Step 6 의 기동 테스트가 더 찾으면 같은 방식으로 추가하고 목록을 ledger 에 Ruling 으로)
-- Test: `backend/src/test/java/com/fde/template/user/command/AdminAccountServiceIntegrationTest.java`, `AdminCommandLauncherTest.java`, `backend/src/test/java/com/fde/template/AdminCommandIntegrationTest.java` (`IntegrationTestBase.POSTGRES` 가 package-private 이라 이 패키지)
+- Test: `backend/src/test/java/com/project/template/user/command/AdminAccountServiceIntegrationTest.java`, `AdminCommandLauncherTest.java`, `backend/src/test/java/com/project/template/AdminCommandIntegrationTest.java` (`IntegrationTestBase.POSTGRES` 가 package-private 이라 이 패키지)
 
 **Interfaces:**
 - Consumes: Task 1 `PasswordPolicy.violation(pw, loginId)`; Task 2 `User.recoverAdmin`; Task 3 `User.LOGIN_ID_REGEX`, `UserRepository.existsByLoginId`, `existsByRoleAndEnabledTrue`
@@ -288,7 +288,7 @@ void ruleViolationIsRefusedBeforeBoot()    // {"create-admin","--login-id=admin"
 void missingOptionsPrintUsage()            // {"create-admin","--login-id=admin"} (name 없음) → 1, err 에 "사용법:"
 void invalidLoginIdIsRefused()             // --login-id="a b" → 1, err 에 "아이디는 영문"
 ```
-`AdminCommandIntegrationTest extends IntegrationTestBase`, `@ExtendWith(OutputCaptureExtension.class)`, 같은 `@BeforeEach` 관리자 사용 중지. 인자에 `--spring.profiles.active=test`, `--spring.datasource.url/username/password=<POSTGRES 값>` 를 붙여 `AdminCommandLauncher.run(FdeTemplateApplication.class, ...)` 호출:
+`AdminCommandIntegrationTest extends IntegrationTestBase`, `@ExtendWith(OutputCaptureExtension.class)`, 같은 `@BeforeEach` 관리자 사용 중지. 인자에 `--spring.profiles.active=test`, `--spring.datasource.url/username/password=<POSTGRES 값>` 를 붙여 `AdminCommandLauncher.run(ProjectTemplateApplication.class, ...)` 호출:
 ```java
 void createAdminCommandCreatesAdminAndHidesPassword(CapturedOutput output)
     // stdin "Boot1234!x\n" → 0, out 에 "✔ 관리자 생성 완료: <id>", DB 에 ADMIN; output.getAll() 에 "Boot1234!x" 와 "{bcrypt}" 없음
@@ -307,7 +307,7 @@ Expected: 컴파일 실패 (`AdminAccountService` 없음)
 
 - [ ] **Step 4: `AdminCommandLauncher` 구현**
 
-순서: `DefaultApplicationArguments` 로 명령·`login-id`·`name` 파싱 (빠지면 사용법) → 아이디 형식 → `readPassword` → `PasswordPolicy.violation(pw, loginId)` → 여기까지 실패면 Spring 을 띄우지 않고 1. 통과하면 `new SpringApplicationBuilder(source).web(WebApplicationType.NONE).profiles("command").properties("spring.main.banner-mode=off", "logging.level.root=WARN", "logging.level." + source.getPackageName() + "=INFO").run(args)` 를 try-with-resources 로 열고 `AdminAccountService` 호출 → 성공 문구 0 / `AdminCommandException` 은 err 에 메시지 1. `main` 은 시간대 설정 뒤 `if (AdminCommandLauncher.isCommand(args)) System.exit(AdminCommandLauncher.run(FdeTemplateApplication.class, args, System.in, System.out, System.err));`.
+순서: `DefaultApplicationArguments` 로 명령·`login-id`·`name` 파싱 (빠지면 사용법) → 아이디 형식 → `readPassword` → `PasswordPolicy.violation(pw, loginId)` → 여기까지 실패면 Spring 을 띄우지 않고 1. 통과하면 `new SpringApplicationBuilder(source).web(WebApplicationType.NONE).profiles("command").properties("spring.main.banner-mode=off", "logging.level.root=WARN", "logging.level." + source.getPackageName() + "=INFO").run(args)` 를 try-with-resources 로 열고 `AdminAccountService` 호출 → 성공 문구 0 / `AdminCommandException` 은 err 에 메시지 1. `main` 은 시간대 설정 뒤 `if (AdminCommandLauncher.isCommand(args)) System.exit(AdminCommandLauncher.run(ProjectTemplateApplication.class, args, System.in, System.out, System.err));`.
 
 - [ ] **Step 5: 명령 프로필에서 웹 전용 빈 끄기**
 

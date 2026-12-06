@@ -25,7 +25,7 @@ RUN chmod +x /docker-entrypoint.d/25-real-ip.sh /docker-entrypoint.d/40-generate
 #  RATE_LIMIT_*  : IP 당 요청 제한 (nginx limit_req 형식 - 10r/m = 분당 10회, 30r/s = 초당 30회)
 #  TRUSTED_PROXIES: nginx 앞 LB/프록시 대역 (쉼표 구분 CIDR). 지정 시 X-Forwarded-For 의 실제 사용자 IP 기준
 ENV BACKEND_URL=http://backend:8080 \
-    APP_TITLE="FDE Template" \
+    APP_TITLE="Project Template" \
     API_BASE_URL="" \
     RATE_LIMIT_LOGIN=10r/m \
     RATE_LIMIT_LOGIN_BURST=10 \

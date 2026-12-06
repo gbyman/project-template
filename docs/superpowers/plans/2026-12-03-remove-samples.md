@@ -23,7 +23,7 @@
 - 샘플 폴더 밖 `backend/src/main` (V1 제외, 표시 블록 제외)에 `notice` 테이블 참조가 있으면 V 파일을 만들지 않고 이유 출력
 - 샘플 URL 유지: `/notices`, `/assistant`, `/examples/virtual-table`, `POST /api/admin/batch/notice-archive?retentionDays=` (1~3650, 기본 365). 샘플 대시보드는 `/sample/dashboard`
 - 배치 수동 실행: `POST /api/admin/batch/{name}` (200, `BatchResult`), `POST /api/admin/batch/{name}/async` (202). 없는 이름 404 (`C404`), 잘못된 파라미터 400 (`C001`)
-- `remove-samples.sh`·`test-remove-samples.sh` 에 템플릿 고유 이름(`project-template`, `com.fde.template`, `com/fde/template`) 을 쓰지 않는다 (`make init` 후에도 동작해야 하므로 패키지는 탐색)
+- `remove-samples.sh`·`test-remove-samples.sh` 에 템플릿 고유 이름(`project-template`, `com.project.template`, `com/project/template`) 을 쓰지 않는다 (`make init` 후에도 동작해야 하므로 패키지는 탐색)
 - 셸 스크립트는 macOS 기본 bash 3.2 호환 (`mapfile`·연관 배열 금지), 파일 편집은 perl
 - 문서: "샘플 있음/없음" 두 문장을 동시에 두지 않는다. 샘플 파일·클래스를 직접 가리키는 줄만 표시 블록으로 감싼다. 표시 주석은 표·목록·코드 블록 **밖** 독립 줄에 둔다 (렌더링 깨짐 방지)
 - 커밋은 로컬 `feature/remove-samples` 브랜치에 task 별로. push/merge 는 사용자 요청 시
@@ -41,11 +41,11 @@
 ### Task 1: 테스트 전용 API 로 보안·응답 형식 테스트 분리
 
 **Files:**
-- Create: `backend/src/test/java/com/fde/template/support/TestApiController.java`
-- Modify: `backend/src/test/java/com/fde/template/security/SecurityIntegrationTest.java` (`/api/notices` 사용 테스트)
-- Modify: `backend/src/test/java/com/fde/template/common/api/ApiResponseContractIntegrationTest.java`
-- Modify: `backend/src/test/java/com/fde/template/common/logging/RequestLoggingFilterTest.java:47,55` (경로 문자열만)
-- Modify: `backend/src/test/java/com/fde/template/ApiIntegrationTestBase.java:18` (주석 예시 경로)
+- Create: `backend/src/test/java/com/project/template/support/TestApiController.java`
+- Modify: `backend/src/test/java/com/project/template/security/SecurityIntegrationTest.java` (`/api/notices` 사용 테스트)
+- Modify: `backend/src/test/java/com/project/template/common/api/ApiResponseContractIntegrationTest.java`
+- Modify: `backend/src/test/java/com/project/template/common/logging/RequestLoggingFilterTest.java:47,55` (경로 문자열만)
+- Modify: `backend/src/test/java/com/project/template/ApiIntegrationTestBase.java:18` (주석 예시 경로)
 
 **Interfaces:**
 - Produces: `TestApiController` (`@RestController @RequestMapping("/api/test")`, test 소스에만 존재, 기본 스캔으로 모든 `@SpringBootTest` 에 등록):
@@ -81,12 +81,12 @@ Expected: PASS
 ### Task 2: SSE 공통 동작 테스트를 테스트 전용 스트림으로 이동
 
 **Files:**
-- Create: `backend/src/test/java/com/fde/template/support/TestStreamScript.java`
-- Modify: `backend/src/test/java/com/fde/template/support/TestApiController.java` (스트림 엔드포인트)
-- Create: `backend/src/test/java/com/fde/template/common/api/SseStreamIntegrationTest.java` (기존 `sample/assistant/AssistantStreamIntegrationTest` 의 공통 테스트 이동)
-- Create: `backend/src/test/java/com/fde/template/common/api/SseStreamExecutorIntegrationTest.java` (기존 `AssistantStreamExecutorIntegrationTest` 이동)
-- Modify: `backend/src/test/java/com/fde/template/sample/assistant/AssistantStreamIntegrationTest.java` (샘플 고유 동작만)
-- Delete: `backend/src/test/java/com/fde/template/sample/assistant/AssistantStreamExecutorIntegrationTest.java`
+- Create: `backend/src/test/java/com/project/template/support/TestStreamScript.java`
+- Modify: `backend/src/test/java/com/project/template/support/TestApiController.java` (스트림 엔드포인트)
+- Create: `backend/src/test/java/com/project/template/common/api/SseStreamIntegrationTest.java` (기존 `sample/assistant/AssistantStreamIntegrationTest` 의 공통 테스트 이동)
+- Create: `backend/src/test/java/com/project/template/common/api/SseStreamExecutorIntegrationTest.java` (기존 `AssistantStreamExecutorIntegrationTest` 이동)
+- Modify: `backend/src/test/java/com/project/template/sample/assistant/AssistantStreamIntegrationTest.java` (샘플 고유 동작만)
+- Delete: `backend/src/test/java/com/project/template/sample/assistant/AssistantStreamExecutorIntegrationTest.java`
 
 **Interfaces:**
 - Consumes: Task 1 `TestApiController`
@@ -116,14 +116,14 @@ Expected: PASS (SseStreamSessionTest·SseStreamWatchTest 포함)
 ### Task 3: 배치 수동 실행 API 일반화 (`ManualBatchJob`)
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/batch/ManualBatchJob.java`
-- Modify: `backend/src/main/java/com/fde/template/batch/BatchAdminController.java`
-- Create: `backend/src/main/java/com/fde/template/batch/notice/NoticeArchiveManualJob.java` (Task 4 에서 폴더째 이동)
-- Create: `backend/src/test/java/com/fde/template/support/TestBatchJobConfig.java`
-- Create: `backend/src/test/java/com/fde/template/batch/BatchAdminIntegrationTest.java`
-- Create: `backend/src/test/java/com/fde/template/batch/BatchAdminControllerTest.java` (단위)
-- Create: `backend/src/test/java/com/fde/template/sample/notice/NoticeArchiveBatchIntegrationTest.java`
-- Modify: `backend/src/test/java/com/fde/template/security/SecurityIntegrationTest.java:130` (`/api/admin/batch/test-echo`)
+- Create: `backend/src/main/java/com/project/template/batch/ManualBatchJob.java`
+- Modify: `backend/src/main/java/com/project/template/batch/BatchAdminController.java`
+- Create: `backend/src/main/java/com/project/template/batch/notice/NoticeArchiveManualJob.java` (Task 4 에서 폴더째 이동)
+- Create: `backend/src/test/java/com/project/template/support/TestBatchJobConfig.java`
+- Create: `backend/src/test/java/com/project/template/batch/BatchAdminIntegrationTest.java`
+- Create: `backend/src/test/java/com/project/template/batch/BatchAdminControllerTest.java` (단위)
+- Create: `backend/src/test/java/com/project/template/sample/notice/NoticeArchiveBatchIntegrationTest.java`
+- Modify: `backend/src/test/java/com/project/template/security/SecurityIntegrationTest.java:130` (`/api/admin/batch/test-echo`)
 - Modify: `docs/ARCHITECTURE.md:63`
 
 **Interfaces:**
@@ -172,14 +172,14 @@ Expected: PASS
 ### Task 4: 백엔드 샘플을 샘플 폴더로 모으고 표시 붙이기
 
 **Files:**
-- Move: `backend/src/main/java/com/fde/template/batch/notice/` → `backend/src/main/java/com/fde/template/sample/notice/batch/` (package 선언 수정)
+- Move: `backend/src/main/java/com/project/template/batch/notice/` → `backend/src/main/java/com/project/template/sample/notice/batch/` (package 선언 수정)
 - Create: `.../sample/notice/batch/NoticeArchiveProperties.java`, `.../sample/assistant/AssistantProperties.java`
-- Delete: `backend/src/main/java/com/fde/template/batch/AppBatchProperties.java`; `AppProperties.Assistant` record 와 그 컴포넌트
+- Delete: `backend/src/main/java/com/project/template/batch/AppBatchProperties.java`; `AppProperties.Assistant` record 와 그 컴포넌트
 - Modify: `.../sample/assistant/generator/FakeAssistantTextGenerator.java` (설정 주입 변경)
 - Move: `backend/src/main/resources/mapper/notice/` → `backend/src/main/resources/mapper/sample/notice/`
 - Modify: `backend/src/main/resources/application.yml` (`app.assistant`, `app.batch.notice-archive` 블록 표시), `application-local.yml:29` (표시)
 - Modify: `backend/src/main/resources/db/seed/R__seed_local_data.sql` (공지 INSERT 블록 14~39행 표시)
-- Create: `backend/src/test/java/com/fde/template/SampleBoundaryTest.java`
+- Create: `backend/src/test/java/com/project/template/SampleBoundaryTest.java`
 
 **Interfaces:**
 - Consumes: Task 3 `NoticeArchiveManualJob` (같이 이동)

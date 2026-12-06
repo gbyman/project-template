@@ -8,9 +8,9 @@
   - 파라미터가 record 이면 <if test> 의 OGNL 에서는 accessor 호출 형태 cond.keyword() 로 쓴다
     (#{cond.keyword} 바인딩은 MyBatis Reflector 가 record 를 지원하므로 그대로 사용)
 -->
-<mapper namespace="com.fde.template.sample.notice.mapper.NoticeQueryMapper">
+<mapper namespace="com.project.template.sample.notice.mapper.NoticeQueryMapper">
 
-    <resultMap id="noticeRowMap" type="com.fde.template.sample.notice.dto.NoticeDtos$NoticeRow">
+    <resultMap id="noticeRowMap" type="com.project.template.sample.notice.dto.NoticeDtos$NoticeRow">
         <constructor>
             <arg column="id" javaType="java.lang.Long"/>
             <arg column="title" javaType="java.lang.String"/>
@@ -22,7 +22,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="categoryStatMap" type="com.fde.template.sample.notice.dto.NoticeDtos$NoticeCategoryStat">
+    <resultMap id="categoryStatMap" type="com.project.template.sample.notice.dto.NoticeDtos$NoticeCategoryStat">
         <constructor>
             <arg column="category" javaType="java.lang.String"/>
             <arg column="total" javaType="_long"/>

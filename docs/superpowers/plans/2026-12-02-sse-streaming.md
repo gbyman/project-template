@@ -38,7 +38,7 @@
 
 ## File Structure
 
-**Backend** (`backend/src/main/java/com/fde/template/`)
+**Backend** (`backend/src/main/java/com/project/template/`)
 
 | 파일 | 역할 |
 |---|---|
@@ -56,7 +56,7 @@
 | `sample/assistant/web/AssistantController.java` (신규) | `POST /api/assistant/chat` |
 | `security/SecurityConfig.java` (조건부 수정) | async dispatch 가 막힐 때만 |
 
-**Backend 테스트** (`backend/src/test/java/com/fde/template/`): `common/api/SseStreamSessionTest.java`, `sample/assistant/generator/FakeAssistantTextGeneratorTest.java`, `sample/assistant/AssistantStreamIntegrationTest.java`, `common/logging/RequestLoggingFilterTest.java`, 수정: `common/api/ControllerResponseConventionTest.java`, `common/crypto/AesGcmCipherTest.java`
+**Backend 테스트** (`backend/src/test/java/com/project/template/`): `common/api/SseStreamSessionTest.java`, `sample/assistant/generator/FakeAssistantTextGeneratorTest.java`, `sample/assistant/AssistantStreamIntegrationTest.java`, `common/logging/RequestLoggingFilterTest.java`, 수정: `common/api/ControllerResponseConventionTest.java`, `common/crypto/AesGcmCipherTest.java`
 
 **Frontend** (`frontend/src/`)
 
@@ -76,11 +76,11 @@
 ### Task 1: 스트림 세션 (전송 상태 머신)
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/common/api/StreamCancelledException.java`
-- Create: `backend/src/main/java/com/fde/template/common/api/SseStream.java` (이 Task 에서는 인터페이스만)
-- Create: `backend/src/main/java/com/fde/template/common/api/SseStreamSession.java`
-- Modify: `backend/src/main/java/com/fde/template/common/exception/CommonErrorCode.java` (404/405/409/413 구역)
-- Test: `backend/src/test/java/com/fde/template/common/api/SseStreamSessionTest.java`
+- Create: `backend/src/main/java/com/project/template/common/api/StreamCancelledException.java`
+- Create: `backend/src/main/java/com/project/template/common/api/SseStream.java` (이 Task 에서는 인터페이스만)
+- Create: `backend/src/main/java/com/project/template/common/api/SseStreamSession.java`
+- Modify: `backend/src/main/java/com/project/template/common/exception/CommonErrorCode.java` (404/405/409/413 구역)
+- Test: `backend/src/test/java/com/project/template/common/api/SseStreamSessionTest.java`
 
 **Interfaces:**
 - Produces:
@@ -95,7 +95,7 @@
 
 `StreamCancelledException.java`:
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
 /**
  * 이미 끝난 스트림(클라이언트 연결 끊김 / 타임아웃)에 조각을 보내려 할 때 발생.
@@ -115,7 +115,7 @@ public class StreamCancelledException extends RuntimeException {
 
 `SseStream.java` (Task 2 에서 `stream()` 추가):
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
 /**
  * 스트림 응답(SSE) 작성 헬퍼. 사용법은 Task 2 에서 stream() 과 함께 문서화한다.
@@ -148,7 +148,7 @@ public final class SseStream {
 
 `SseStreamSessionTest.java`:
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -160,7 +160,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.fde.template.common.exception.CommonErrorCode;
+import com.project.template.common.exception.CommonErrorCode;
 import org.junit.jupiter.api.Test;
 
 class SseStreamSessionTest {
@@ -342,13 +342,13 @@ class SseStreamSessionTest {
 
 - [ ] **Step 3: 실패 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.api.SseStreamSessionTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.api.SseStreamSessionTest'`
 Expected: FAIL — 컴파일 에러 `cannot find symbol: class SseStreamSession`
 
 - [ ] **Step 4: `SseStreamSession` 구현**
 
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -356,8 +356,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
-import com.fde.template.common.exception.CommonErrorCode;
-import com.fde.template.common.exception.ErrorCode;
+import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.exception.ErrorCode;
 
 /**
  * 스트림 1개의 전송 상태.
@@ -475,7 +475,7 @@ final class SseStreamSession implements SseStream.StreamWriter {
 
 - [ ] **Step 5: 통과 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.api.SseStreamSessionTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.api.SseStreamSessionTest'`
 Expected: PASS (10 tests)
 
 - [ ] **Step 6: 변이 확인 (테스트가 실제로 잡는지)**
@@ -486,11 +486,11 @@ Expected: PASS (10 tests)
 - [ ] **Step 7: Commit**
 
 ```bash
-git add backend/src/main/java/com/fde/template/common/api/StreamCancelledException.java \
-        backend/src/main/java/com/fde/template/common/api/SseStream.java \
-        backend/src/main/java/com/fde/template/common/api/SseStreamSession.java \
-        backend/src/main/java/com/fde/template/common/exception/CommonErrorCode.java \
-        backend/src/test/java/com/fde/template/common/api/SseStreamSessionTest.java
+git add backend/src/main/java/com/project/template/common/api/StreamCancelledException.java \
+        backend/src/main/java/com/project/template/common/api/SseStream.java \
+        backend/src/main/java/com/project/template/common/api/SseStreamSession.java \
+        backend/src/main/java/com/project/template/common/exception/CommonErrorCode.java \
+        backend/src/test/java/com/project/template/common/api/SseStreamSessionTest.java
 git commit -m "Add SSE stream session state machine
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -501,20 +501,20 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: `stream()` 헬퍼 + 샘플 어시스턴트 API
 
 **Files:**
-- Modify: `backend/src/main/java/com/fde/template/config/properties/AppProperties.java`
+- Modify: `backend/src/main/java/com/project/template/config/properties/AppProperties.java`
 - Modify: `backend/src/main/resources/application.yml` (`app:` 아래)
-- Modify: `backend/src/test/java/com/fde/template/common/crypto/AesGcmCipherTest.java:14`
-- Modify: `backend/src/main/java/com/fde/template/common/api/SseStream.java`
-- Create: `backend/src/main/java/com/fde/template/common/api/SseStreamInitializer.java`
-- Create: `backend/src/main/java/com/fde/template/sample/assistant/generator/AssistantTextGenerator.java`
-- Create: `backend/src/main/java/com/fde/template/sample/assistant/generator/FakeAssistantTextGenerator.java`
-- Create: `backend/src/main/java/com/fde/template/sample/assistant/dto/ChatRequest.java`
-- Create: `backend/src/main/java/com/fde/template/sample/assistant/service/AssistantService.java`
-- Create: `backend/src/main/java/com/fde/template/sample/assistant/web/AssistantController.java`
-- Modify: `backend/src/test/java/com/fde/template/common/api/ControllerResponseConventionTest.java`
-- Test: `backend/src/test/java/com/fde/template/sample/assistant/generator/FakeAssistantTextGeneratorTest.java`
-- Test: `backend/src/test/java/com/fde/template/sample/assistant/AssistantStreamIntegrationTest.java`
-- (조건부) Modify: `backend/src/main/java/com/fde/template/security/SecurityConfig.java`
+- Modify: `backend/src/test/java/com/project/template/common/crypto/AesGcmCipherTest.java:14`
+- Modify: `backend/src/main/java/com/project/template/common/api/SseStream.java`
+- Create: `backend/src/main/java/com/project/template/common/api/SseStreamInitializer.java`
+- Create: `backend/src/main/java/com/project/template/sample/assistant/generator/AssistantTextGenerator.java`
+- Create: `backend/src/main/java/com/project/template/sample/assistant/generator/FakeAssistantTextGenerator.java`
+- Create: `backend/src/main/java/com/project/template/sample/assistant/dto/ChatRequest.java`
+- Create: `backend/src/main/java/com/project/template/sample/assistant/service/AssistantService.java`
+- Create: `backend/src/main/java/com/project/template/sample/assistant/web/AssistantController.java`
+- Modify: `backend/src/test/java/com/project/template/common/api/ControllerResponseConventionTest.java`
+- Test: `backend/src/test/java/com/project/template/sample/assistant/generator/FakeAssistantTextGeneratorTest.java`
+- Test: `backend/src/test/java/com/project/template/sample/assistant/AssistantStreamIntegrationTest.java`
+- (조건부) Modify: `backend/src/main/java/com/project/template/security/SecurityConfig.java`
 
 **Interfaces:**
 - Consumes: Task 1 의 `SseStream.StreamTask/StreamWriter`, `SseStreamSession`(+`Sink`, `finish/fail/timeout/ping/markClosed/awaitClosed`), `StreamCancelledException`, `CommonErrorCode.STREAM_TIMEOUT`
@@ -566,7 +566,7 @@ Expected: BUILD SUCCESSFUL
 
 `FakeAssistantTextGeneratorTest.java`:
 ```java
-package com.fde.template.sample.assistant.generator;
+package com.project.template.sample.assistant.generator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -576,7 +576,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.fde.template.common.api.StreamCancelledException;
+import com.project.template.common.api.StreamCancelledException;
 import org.junit.jupiter.api.Test;
 
 class FakeAssistantTextGeneratorTest {
@@ -616,14 +616,14 @@ class FakeAssistantTextGeneratorTest {
 }
 ```
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.sample.assistant.generator.*'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.sample.assistant.generator.*'`
 Expected: FAIL — 컴파일 에러 `cannot find symbol: class FakeAssistantTextGenerator`
 
 - [ ] **Step 3: 생성기 인터페이스 + 가짜 구현**
 
 `AssistantTextGenerator.java`:
 ```java
-package com.fde.template.sample.assistant.generator;
+package com.project.template.sample.assistant.generator;
 
 import java.util.function.Consumer;
 
@@ -644,14 +644,14 @@ public interface AssistantTextGenerator {
 
 `FakeAssistantTextGenerator.java`:
 ```java
-package com.fde.template.sample.assistant.generator;
+package com.project.template.sample.assistant.generator;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Consumer;
 
-import com.fde.template.common.api.StreamCancelledException;
-import com.fde.template.config.properties.AppProperties;
+import com.project.template.common.api.StreamCancelledException;
+import com.project.template.config.properties.AppProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -711,14 +711,14 @@ public class FakeAssistantTextGenerator implements AssistantTextGenerator {
 }
 ```
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.sample.assistant.generator.*'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.sample.assistant.generator.*'`
 Expected: PASS (3 tests)
 
 - [ ] **Step 4: 통합 테스트 작성 (엔드포인트가 없어 실패해야 함)**
 
 `AssistantStreamIntegrationTest.java`:
 ```java
-package com.fde.template.sample.assistant;
+package com.project.template.sample.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -734,14 +734,14 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import com.fde.template.ApiIntegrationTestBase;
-import com.fde.template.common.exception.BusinessException;
-import com.fde.template.common.exception.CommonErrorCode;
-import com.fde.template.common.logging.MdcKeys;
-import com.fde.template.sample.assistant.generator.AssistantTextGenerator;
-import com.fde.template.security.SecurityUtils;
-import com.fde.template.user.User;
-import com.fde.template.user.UserRole;
+import com.project.template.ApiIntegrationTestBase;
+import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.logging.MdcKeys;
+import com.project.template.sample.assistant.generator.AssistantTextGenerator;
+import com.project.template.security.SecurityUtils;
+import com.project.template.user.User;
+import com.project.template.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -935,23 +935,23 @@ class AssistantStreamIntegrationTest extends ApiIntegrationTestBase {
 }
 ```
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.sample.assistant.AssistantStreamIntegrationTest'` (Docker 필요)
+Run: `cd backend && ./gradlew test --tests 'com.project.template.sample.assistant.AssistantStreamIntegrationTest'` (Docker 필요)
 Expected: FAIL — 엔드포인트가 없어 `Async not started` / 404 등으로 다수 실패
 
 - [ ] **Step 5: `SseStream.stream()` + 초기화 구현**
 
 `SseStream.java` 전체 교체:
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
 import java.io.IOException;
 import java.time.Duration;
 
-import com.fde.template.common.exception.BusinessException;
-import com.fde.template.common.exception.CommonErrorCode;
-import com.fde.template.common.exception.ErrorCode;
-import com.fde.template.common.logging.MdcKeys;
-import com.fde.template.config.properties.AppProperties;
+import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.exception.ErrorCode;
+import com.project.template.common.logging.MdcKeys;
+import com.project.template.config.properties.AppProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -967,7 +967,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * 스트림 응답(SSE) 작성 헬퍼 - AI 답변처럼 생성되는 대로 텍스트를 보낼 때.
  * <pre>
- * import static com.fde.template.common.api.SseStream.stream;
+ * import static com.project.template.common.api.SseStream.stream;
  *
  * &#64;PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
  * public SseEmitter chat(&#64;Valid &#64;RequestBody ChatRequest request) {
@@ -1097,9 +1097,9 @@ public final class SseStream {
 
 `SseStreamInitializer.java`:
 ```java
-package com.fde.template.common.api;
+package com.project.template.common.api;
 
-import com.fde.template.config.properties.AppProperties;
+import com.project.template.config.properties.AppProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Component;
@@ -1118,7 +1118,7 @@ class SseStreamInitializer {
 
 `ChatRequest.java`:
 ```java
-package com.fde.template.sample.assistant.dto;
+package com.project.template.sample.assistant.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -1130,11 +1130,11 @@ public record ChatRequest(
 
 `AssistantService.java`:
 ```java
-package com.fde.template.sample.assistant.service;
+package com.project.template.sample.assistant.service;
 
 import java.util.function.Consumer;
 
-import com.fde.template.sample.assistant.generator.AssistantTextGenerator;
+import com.project.template.sample.assistant.generator.AssistantTextGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -1160,12 +1160,12 @@ public class AssistantService {
 
 `AssistantController.java`:
 ```java
-package com.fde.template.sample.assistant.web;
+package com.project.template.sample.assistant.web;
 
-import static com.fde.template.common.api.SseStream.stream;
+import static com.project.template.common.api.SseStream.stream;
 
-import com.fde.template.sample.assistant.dto.ChatRequest;
-import com.fde.template.sample.assistant.service.AssistantService;
+import com.project.template.sample.assistant.dto.ChatRequest;
+import com.project.template.sample.assistant.service.AssistantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -1198,7 +1198,7 @@ public class AssistantController {
 
 - [ ] **Step 7: 통합 테스트 통과 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.sample.assistant.*'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.sample.assistant.*'`
 Expected: PASS (통합 8 + 단위 3)
 
 `asyncDispatchIsNotBlockedBySecurity` 또는 다른 스트림 테스트가 403 / `A100` / `AccessDeniedException` 로그로 실패하면 **그때만** Step 8 을 한다. 통과하면 Step 8 은 건너뛴다(최초 요청의 인증 정보가 async 재디스패치에도 유지되는 것). 그 외 이유의 실패는 systematic-debugging 으로 원인부터 찾는다.
@@ -1212,12 +1212,12 @@ Expected: PASS (통합 8 + 단위 3)
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 ```
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.sample.assistant.*' --tests 'com.fde.template.security.*'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.sample.assistant.*' --tests 'com.project.template.security.*'`
 Expected: PASS (`withoutToken_returns401ApiResponse` 가 계속 통과 = 최초 요청 인증은 그대로)
 
 - [ ] **Step 9: 응답 규칙 테스트가 새 반환 타입을 잡는지 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.api.ControllerResponseConventionTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.api.ControllerResponseConventionTest'`
 Expected: FAIL — `AssistantController#chat → org.springframework.web.servlet.mvc.method.annotation.SseEmitter`
 
 - [ ] **Step 10: `SseEmitter` 허용**
@@ -1231,7 +1231,7 @@ Expected: FAIL — `AssistantController#chat → org.springframework.web.servlet
             return true;
         }
 ```
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.api.ControllerResponseConventionTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.api.ControllerResponseConventionTest'`
 Expected: PASS
 
 - [ ] **Step 11: 백엔드 전체 빌드**
@@ -1242,10 +1242,10 @@ Expected: BUILD SUCCESSFUL (기존 테스트 포함 전부 통과)
 - [ ] **Step 12: Commit**
 
 ```bash
-git add backend/src/main/java/com/fde/template/common/api backend/src/main/java/com/fde/template/config/properties/AppProperties.java \
-        backend/src/main/resources/application.yml backend/src/main/java/com/fde/template/sample/assistant \
-        backend/src/test/java/com/fde/template/sample/assistant backend/src/test/java/com/fde/template/common \
-        backend/src/main/java/com/fde/template/security/SecurityConfig.java
+git add backend/src/main/java/com/project/template/common/api backend/src/main/java/com/project/template/config/properties/AppProperties.java \
+        backend/src/main/resources/application.yml backend/src/main/java/com/project/template/sample/assistant \
+        backend/src/test/java/com/project/template/sample/assistant backend/src/test/java/com/project/template/common \
+        backend/src/main/java/com/project/template/security/SecurityConfig.java
 git commit -m "Add SseStream.stream() helper and sample assistant chat endpoint
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1257,8 +1257,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: 요청 로그 필터가 스트림을 버퍼링하지 않게
 
 **Files:**
-- Modify: `backend/src/main/java/com/fde/template/common/logging/RequestLoggingFilter.java`
-- Test: `backend/src/test/java/com/fde/template/common/logging/RequestLoggingFilterTest.java`
+- Modify: `backend/src/main/java/com/project/template/common/logging/RequestLoggingFilter.java`
+- Test: `backend/src/test/java/com/project/template/common/logging/RequestLoggingFilterTest.java`
 
 **Interfaces:**
 - Consumes: Task 2 의 9인자 `AppProperties` 생성자
@@ -1269,7 +1269,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - [ ] **Step 1: 실패하는 테스트 작성**
 
 ```java
-package com.fde.template.common.logging;
+package com.project.template.common.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -1277,7 +1277,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
-import com.fde.template.config.properties.AppProperties;
+import com.project.template.config.properties.AppProperties;
 import jakarta.servlet.ServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -1334,7 +1334,7 @@ class RequestLoggingFilterTest {
 
 - [ ] **Step 2: 실패 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.logging.RequestLoggingFilterTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.logging.RequestLoggingFilterTest'`
 Expected: `jsonRequest_responseBodyIsCaptured` PASS, `eventStreamRequest_isNotBuffered` FAIL (`Expecting actual not to be an instance of ContentCachingResponseWrapper`)
 
 - [ ] **Step 3: 구현**
@@ -1359,14 +1359,14 @@ Expected: `jsonRequest_responseBodyIsCaptured` PASS, `eventStreamRequest_isNotBu
 
 - [ ] **Step 4: 통과 확인**
 
-Run: `cd backend && ./gradlew test --tests 'com.fde.template.common.logging.RequestLoggingFilterTest'`
+Run: `cd backend && ./gradlew test --tests 'com.project.template.common.logging.RequestLoggingFilterTest'`
 Expected: PASS (2 tests)
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/main/java/com/fde/template/common/logging/RequestLoggingFilter.java \
-        backend/src/test/java/com/fde/template/common/logging/RequestLoggingFilterTest.java
+git add backend/src/main/java/com/project/template/common/logging/RequestLoggingFilter.java \
+        backend/src/test/java/com/project/template/common/logging/RequestLoggingFilterTest.java
 git commit -m "Skip response body capture for SSE requests in request logging
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2402,7 +2402,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### 스트림 응답 (SSE) — AI 답변처럼 생성되는 대로 보낼 때
 
 ```java
-import static com.fde.template.common.api.SseStream.stream;
+import static com.project.template.common.api.SseStream.stream;
 
 @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
@@ -2439,7 +2439,7 @@ public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
 
 Backend 규칙의 `예외는 ...` 줄 아래에 추가:
 ```markdown
-- 스트림 응답(SSE): `import static com.fde.template.common.api.SseStream.stream;` → `return stream(out -> ... out.delta(text));` (`produces = TEXT_EVENT_STREAM_VALUE`, 반환 `SseEmitter`). `StreamCancelledException` 은 잡지 않는다. 스트림 작업 안에서 긴 트랜잭션 금지
+- 스트림 응답(SSE): `import static com.project.template.common.api.SseStream.stream;` → `return stream(out -> ... out.delta(text));` (`produces = TEXT_EVENT_STREAM_VALUE`, 반환 `SseEmitter`). `StreamCancelledException` 은 잡지 않는다. 스트림 작업 안에서 긴 트랜잭션 금지
 ```
 Frontend 규칙의 `서버 상태는 TanStack Query ...` 줄 아래에 추가:
 ```markdown

@@ -20,9 +20,9 @@
 
 ## Backend 규칙
 - 응답은 항상 `ApiResponse<T>`. 목록은 `PageResponse<T>`. 엔티티를 응답으로 직접 반환 금지 → DTO(record)
-- 컨트롤러 응답 작성: `import static com.fde.template.common.api.ApiResponse.ok;` → `return ok(data);` / `return ok();` (주입·상속 방식 쓰지 않음). 위반 시 `ControllerResponseConventionTest` 실패
+- 컨트롤러 응답 작성: `import static com.project.template.common.api.ApiResponse.ok;` → `return ok(data);` / `return ok();` (주입·상속 방식 쓰지 않음). 위반 시 `ControllerResponseConventionTest` 실패
 - 예외는 `throw new BusinessException(XxxErrorCode.YYY)`. try-catch 로 삼키지 않는다. 직접 `ResponseEntity` 에러 생성 금지
-- 스트림 응답(SSE): `import static com.fde.template.common.api.SseStream.stream;` → `return stream(out -> ... out.delta(text));` (`produces = TEXT_EVENT_STREAM_VALUE`, 반환 `SseEmitter`). `StreamCancelledException` 은 잡지 않는다. 스트림 작업 안에서 긴 트랜잭션 금지
+- 스트림 응답(SSE): `import static com.project.template.common.api.SseStream.stream;` → `return stream(out -> ... out.delta(text));` (`produces = TEXT_EVENT_STREAM_VALUE`, 반환 `SseEmitter`). `StreamCancelledException` 은 잡지 않는다. 스트림 작업 안에서 긴 트랜잭션 금지
 - **JPA vs MyBatis**: 단건 조회/등록/수정/삭제 = JPA, 목록 검색·통계·엑셀·복잡한 조인 = MyBatis
 - 같은 트랜잭션에서 JPA 변경 후 MyBatis 조회 시 `saveAndFlush()` 또는 `em.flush()` 먼저
 - MyBatis: 값은 `#{}` 만. `${}` 는 정렬 컬럼 whitelist(`PageQuery.safeSort`) 통과 값에만. record 파라미터의 `<if test>` 는 `cond.field()` 형태

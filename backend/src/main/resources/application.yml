@@ -92,7 +92,7 @@ logging:
   structured:
     json:
       # JSON 로그(prod)의 모든 문자열 값에 개인정보 마스킹 적용
-      customizer: com.fde.template.common.logging.MaskingJsonMembersCustomizer
+      customizer: com.project.template.common.logging.MaskingJsonMembersCustomizer
 
 app:
   login:

@@ -9,7 +9,7 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
     <!-- %mask : 주민번호/전화번호/이메일/카드번호/비밀번호/토큰을 마스킹한 메시지 -->
-    <conversionRule conversionWord="mask" class="com.fde.template.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="mask" class="com.project.template.common.logging.MaskingMessageConverter"/>
 
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="app"/>
     <property name="LOG_PATH" value="${LOG_PATH:-./logs}"/>

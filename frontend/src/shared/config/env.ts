@@ -18,7 +18,7 @@ declare global {
 const runtime: RuntimeEnv = (typeof window !== 'undefined' && window.__ENV__) || {}
 
 export const env = {
-  appTitle: runtime.APP_TITLE || import.meta.env.VITE_APP_TITLE || 'FDE Template',
+  appTitle: runtime.APP_TITLE || import.meta.env.VITE_APP_TITLE || 'Project Template',
   apiBaseUrl: runtime.API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL ?? '',
   isDev: import.meta.env.DEV,
 } as const

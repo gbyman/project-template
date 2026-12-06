@@ -14,14 +14,14 @@
 
 - 정상 경로 `make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"` 의 결과(패키지 이동, 메인 클래스 `PortalApplication`, Gradle group `com.acme`, rootProject/compose 이름 `portal`, 화면 타이틀)는 지금과 같아야 한다.
 - 모든 사전 검사는 파일을 하나라도 바꾸기 전에 실행하고, 실패 시 이유를 stderr 에 출력하고 `exit 1`.
-- 옛 이름 패턴 5개: `com.fde.template`, `com/fde/template`, `FdeTemplateApplication`, `project-template`, `FDE Template`.
+- 옛 이름 패턴 5개: `com.project.template`, `com/project/template`, `ProjectTemplateApplication`, `project-template`, `Project Template`.
 - 치환·잔존 검사에서 제외: `scripts/init-project.sh`, `scripts/test-init-project.sh` (옛 이름을 의도적으로 담고 있음).
 - macOS 기본 `/bin/bash` 3.2 에서 동작: `mapfile`, `${var,,}`, 연관 배열 금지 (기존 스크립트 주석과 같은 이유).
 - 커밋은 사용자가 요청할 때만 한다 (아래 Commit 단계는 사용자가 커밋을 요청했을 때 수행).
 
 ## Review Focus
 
-- `GROUP=com.fde PROJECT=templatex` 처럼 원본 패키지와 **문자열 접두사만 같은** 경우는 겹침이 아니므로 허용해야 한다 (점 경계 비교) → Task 1 테스트 `prefix-only package is allowed`
+- `GROUP=com.project PROJECT=templatex` 처럼 원본 패키지와 **문자열 접두사만 같은** 경우는 겹침이 아니므로 허용해야 한다 (점 경계 비교) → Task 1 테스트 `prefix-only package is allowed`
 - 저장소 경로에 **공백**이 있을 때(`~/My Projects/...`) 모든 검사·치환이 동작해야 한다 → Task 1 하네스가 공백 포함 경로에 사본을 만든다
 - 저장소 루트가 아닌 **다른 디렉터리에서** 스크립트를 실행해도 같은 결과 → Task 1 하네스가 사본 밖 cwd 에서 절대 경로로 실행한다
 - 실행 도중 실패(디스크, 권한)로 일부만 바뀐 상태 → 실행 후 검사 실패 메시지에 되돌리는 명령(`git checkout -- . && git clean -fd`)을 출력한다 (Task 2 테스트에서 메시지 확인)
@@ -44,7 +44,7 @@
 - Produces (init-project.sh 오류 문구, 테스트가 그대로 검사):
   - git 아님: `git 저장소가 아닙니다`
   - 초기화됨: `이미 초기화된 프로젝트입니다`
-  - 겹침: `원본 패키지(com.fde.template)와 같거나 겹칩니다`
+  - 겹침: `원본 패키지(com.project.template)와 같거나 겹칩니다`
   - 대상 존재: `새 패키지 디렉터리가 이미 있습니다`
   - 미커밋 변경: `커밋하지 않은 변경이 있습니다`
 
@@ -54,13 +54,13 @@
 
 | 테스트 이름 | 준비 | 실행 인자 | 기대 |
 | --- | --- | --- | --- |
-| `same package is rejected` | - | `com.fde template` | fail, 겹침 문구, 무변경 |
-| `sub package is rejected` | - | `com.fde.template x` | fail, 겹침 문구, 무변경 |
-| `parent package is rejected` | - | `com fde` | fail, 겹침 문구, 무변경 |
+| `same package is rejected` | - | `com.project template` | fail, 겹침 문구, 무변경 |
+| `sub package is rejected` | - | `com.project.template x` | fail, 겹침 문구, 무변경 |
+| `parent package is rejected` | - | `com project` | fail, 겹침 문구, 무변경 |
 | `existing target dir is rejected` | `backend/src/main/java/com/acme/portal/Keep.java` 추가 후 커밋 | `com.acme portal` | fail, 대상 존재 문구, 무변경, `Keep.java` 남아 있음 |
 | `dirty tree is rejected` | `README.md` 에 한 줄 추가(커밋 안 함) | `com.acme portal` | fail, 미커밋 문구, README 변경 외 무변경 |
-| `non-git copy is rejected` | 사본의 `.git` 삭제 | `com.acme portal` | fail, git 아님 문구, `backend/src/main/java/com/fde/template` 남아 있음 |
-| `prefix-only package is allowed` | - | `com.fde templatex` | exit 0, `backend/src/main/java/com/fde/templatex/TemplatexApplication.java` 존재 |
+| `non-git copy is rejected` | 사본의 `.git` 삭제 | `com.acme portal` | fail, git 아님 문구, `backend/src/main/java/com/project/template` 남아 있음 |
+| `prefix-only package is allowed` | - | `com.project templatex` | exit 0, `backend/src/main/java/com/project/templatex/TemplatexApplication.java` 존재 |
 | `init then rerun is rejected` | `com.acme portal "ACME 포털"` 성공 후 커밋 | `com.other app` | fail, 초기화됨 문구, 무변경 |
 
 `dirty tree` 의 "무변경"은 실행 전 `git status --porcelain` 과 같음으로 판단한다.
@@ -72,7 +72,7 @@ Expected: 거부 케이스 6개 FAIL (현재 스크립트는 같은/하위 패�
 
 - [ ] **Step 3: 사전 검사 구현** (`scripts/init-project.sh`)
 
-순서: 입력 형식(기존) → git 저장소(`git -C "$ROOT" rev-parse --show-toplevel` 이 `$ROOT` 와 같음. `ROOT` 는 `pwd -P` 로 구한 실제 경로 - macOS 임시 폴더는 `/var` → `/private/var` 심볼릭 링크라 논리 경로로 비교하면 거짓 거부) → 초기화 여부(`backend/src/main/java/com/fde/template/FdeTemplateApplication.java` 존재) → 겹침 → 대상 디렉터리(main/test 의 `$NEW_DIR`) 없음 → 미커밋 변경(`git status --porcelain` 비어 있음).
+순서: 입력 형식(기존) → git 저장소(`git -C "$ROOT" rev-parse --show-toplevel` 이 `$ROOT` 와 같음. `ROOT` 는 `pwd -P` 로 구한 실제 경로 - macOS 임시 폴더는 `/var` → `/private/var` 심볼릭 링크라 논리 경로로 비교하면 거짓 거부) → 초기화 여부(`backend/src/main/java/com/project/template/ProjectTemplateApplication.java` 존재) → 겹침 → 대상 디렉터리(main/test 의 `$NEW_DIR`) 없음 → 미커밋 변경(`git status --porcelain` 비어 있음).
 겹침 판정은 점 경계로: `NEW_PKG == OLD_PKG` 또는 `NEW_PKG` 가 `OLD_PKG.` 로 시작 또는 `OLD_PKG` 가 `NEW_PKG.` 로 시작.
 초기화됨 문구 뒤에는 "다시 초기화하려면 템플릿을 새로 받으세요" 한 줄을 덧붙인다.
 
@@ -107,11 +107,11 @@ git commit -m "Guard make init against overlapping packages, re-runs and dirty t
 
 | 테스트 이름 | 준비 | 실행 인자 | 기대 |
 | --- | --- | --- | --- |
-| `dry-run lists changes without changing files` | - | `--dry-run com.acme portal` | exit 0, `OUT` 에 `[dry-run]`, `변경할 파일`, `docker-compose.yml`, `backend/src/main/java/com/fde/template` (이동 대상), `아무것도 바꾸지 않았습니다`; `git status --porcelain` 빈 값 |
+| `dry-run lists changes without changing files` | - | `--dry-run com.acme portal` | exit 0, `OUT` 에 `[dry-run]`, `변경할 파일`, `docker-compose.yml`, `backend/src/main/java/com/project/template` (이동 대상), `아무것도 바꾸지 않았습니다`; `git status --porcelain` 빈 값 |
 | `dry-run works on a dirty tree` | `README.md` 수정 | `--dry-run com.acme portal` | exit 0, 미커밋 문구 없음 |
-| `init renames everything` | - | `com.acme portal "ACME 포털"` | exit 0; `git grep --untracked -l -e <패턴 5개> -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh'` 결과 없음; `PortalApplication.java` 가 main 의 `com/acme/portal` 에 있음; test 쪽 `com/acme/portal` 존재; `com/fde` 디렉터리 없음; `build.gradle.kts` 에 `group = "com.acme"`; `settings.gradle.kts` 에 `rootProject.name = "portal"`; `frontend/package.json` 에 `"name": "portal-frontend"`; `frontend/src/shared/config/env.ts` 에 `ACME 포털` |
-| `prefix-only init passes the post-run check` | - | `com.fde templatex` | exit 0, `옛 이름이 남아 있습니다` 없음 |
-| `ignored files are not touched` | 사본에 `.env` (gitignore 대상) 생성, 내용 `APP_TITLE=FDE Template` | `com.acme portal` | exit 0, `.env` 내용 그대로 |
+| `init renames everything` | - | `com.acme portal "ACME 포털"` | exit 0; `git grep --untracked -l -e <패턴 5개> -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh'` 결과 없음; `PortalApplication.java` 가 main 의 `com/acme/portal` 에 있음; test 쪽 `com/acme/portal` 존재; `com/project` 디렉터리 없음; `build.gradle.kts` 에 `group = "com.acme"`; `settings.gradle.kts` 에 `rootProject.name = "portal"`; `frontend/package.json` 에 `"name": "portal-frontend"`; `frontend/src/shared/config/env.ts` 에 `ACME 포털` |
+| `prefix-only init passes the post-run check` | - | `com.project templatex` | exit 0, `옛 이름이 남아 있습니다` 없음 |
+| `ignored files are not touched` | 사본에 `.env` (gitignore 대상) 생성, 내용 `APP_TITLE=Project Template` | `com.acme portal` | exit 0, `.env` 내용 그대로 |
 | `leftover old name fails the run` | 사본에 NUL 바이트와 `project-template` 을 담은 `docs/blob.bin` 추가 후 커밋 (`printf 'x\0project-template'`) | `com.acme portal` | exit≠0, `OUT` 에 `옛 이름이 남아 있습니다`, `docs/blob.bin`, `git checkout -- . && git clean -fd` |
 
 - [ ] **Step 2: 테스트 실행 → 실패 확인**
@@ -124,7 +124,7 @@ Expected: dry-run 2개 FAIL(인자 형식 오류), `ignored files` FAIL(`.env` �
 - 인자: 첫 인자가 `--dry-run` 이면 `DRY_RUN=1` 후 shift. dry-run 이면 미커밋 변경 검사를 건너뛴다.
 - 치환 대상: `git grep -z -l -I --untracked -e <패턴 5개> -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh'` 를 `while IFS= read -r -d ''` 로 읽는다 (기존 `grep -rIl --exclude-dir=...` 대체, 디렉터리 이동 후 실행이라 `--untracked` 필요).
 - dry-run: 매핑 3줄, 이동할 디렉터리(main/test 중 존재하는 것), 위 명령의 파일 목록과 개수(이동 전 경로), 이름이 바뀔 메인 클래스 파일을 출력하고 exit 0.
-- 실행 후 검사: 같은 pathspec 으로 `git grep -l --untracked -F -w -e <패턴 5개>` (`-I` 없이 - 바이너리도 검사. `-w` 단어 경계: `com.fde.templatex` 로 초기화한 결과의 `com.fde.templatex` 를 옛 이름으로 오인하지 않도록) 와 새 메인 클래스 존재를 확인. 실패 시 위 문구로 stderr 출력 후 `exit 1`. 통과 시에만 "✔ 완료" 안내.
+- 실행 후 검사: 같은 pathspec 으로 `git grep -l --untracked -F -w -e <패턴 5개>` (`-I` 없이 - 바이너리도 검사. `-w` 단어 경계: `com.project.templatex` 로 초기화한 결과의 `com.project.templatex` 를 옛 이름으로 오인하지 않도록) 와 새 메인 클래스 존재를 확인. 실패 시 위 문구로 stderr 출력 후 `exit 1`. 통과 시에만 "✔ 완료" 안내.
 - 안내 문구의 샘플 삭제 대상: `backend/.../sample/notice`, `backend/.../sample/assistant`, `backend/.../batch/notice`, `frontend/src/features/notice`, `frontend/src/features/assistant`, 라우트·메뉴, `db/migration` 의 notice 테이블(새 V 파일로).
 - `Makefile` `init`: `./scripts/init-project.sh $(if $(DRY_RUN),--dry-run) "$(GROUP)" "$(PROJECT)" "$(TITLE)"`, 도움말에 `DRY_RUN=1` 예시.
 

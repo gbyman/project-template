@@ -1,5 +1,5 @@
 /**
- * 백엔드 공통 응답 계약 (com.fde.template.common.api.ApiResponse / PageResponse 와 1:1).
+ * 백엔드 공통 응답 계약 (com.project.template.common.api.ApiResponse / PageResponse 와 1:1).
  * 도메인 DTO 타입은 가능하면 `npm run gen:api` 로 생성된 schema.d.ts 에서 가져온다.
  */
 export interface FieldErrorDetail {

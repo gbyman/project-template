@@ -7,8 +7,8 @@
 #       ./scripts/init-project.sh com.acme portal "ACME 고객 포털"
 #
 # 변경 내용
-#   - Java 패키지  com.fde.template → <group>.<project>   (디렉터리 이동 포함)
-#   - 메인 클래스  FdeTemplateApplication → <Project>Application
+#   - Java 패키지  com.project.template → <group>.<project>   (디렉터리 이동 포함)
+#   - 메인 클래스  ProjectTemplateApplication → <Project>Application
 #   - Gradle group / rootProject.name, spring.application.name, JWT issuer
 #   - 프론트 package.json name, 화면 타이틀
 #   - docker compose project name
@@ -71,9 +71,9 @@ die() {
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$ROOT"
 
-OLD_PKG="com.fde.template"
+OLD_PKG="com.project.template"
 NEW_PKG="${GROUP}.${PROJECT}"
-OLD_DIR="com/fde/template"
+OLD_DIR="com/project/template"
 NEW_DIR="${NEW_PKG//.//}"
 PASCAL="$(echo "${PROJECT:0:1}" | tr '[:lower:]' '[:upper:]')${PROJECT:1}"
 TITLE="${TITLE:-$PASCAL}"
@@ -89,12 +89,12 @@ if [[ -z "$TOPLEVEL" || "$(cd "$TOPLEVEL" && pwd -P)" != "$ROOT" ]]; then
 fi
 
 # 재실행 방지: 초기화하면 원본 메인 클래스가 사라진다
-if [[ ! -f "backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java" ]]; then
-  die "이미 초기화된 프로젝트입니다 (backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java 없음)." \
+if [[ ! -f "backend/src/main/java/$OLD_DIR/ProjectTemplateApplication.java" ]]; then
+  die "이미 초기화된 프로젝트입니다 (backend/src/main/java/$OLD_DIR/ProjectTemplateApplication.java 없음)." \
       "다시 초기화하려면 템플릿을 새로 받으세요."
 fi
 
-# 같거나 하위/상위 패키지면 이동 중 원본을 지우면서 소스가 사라진다 (점 경계로 비교: com.fde.templatex 는 허용)
+# 같거나 하위/상위 패키지면 이동 중 원본을 지우면서 소스가 사라진다 (점 경계로 비교: com.project.templatex 는 허용)
 if [[ "$NEW_PKG" == "$OLD_PKG" || "$NEW_PKG" == "$OLD_PKG".* || "$OLD_PKG" == "$NEW_PKG".* ]]; then
   die "새 패키지($NEW_PKG)가 원본 패키지($OLD_PKG)와 같거나 겹칩니다. 다른 group/project 를 입력하세요."
 fi
@@ -113,7 +113,7 @@ if [[ $DRY_RUN -eq 0 && -n "$(git status --porcelain --untracked-files=normal)" 
 fi
 
 # 옛 이름 (치환 대상이자 실행 후 검사 대상)
-OLD_NAMES=(-e "$OLD_PKG" -e "$OLD_DIR" -e "FdeTemplateApplication" -e "project-template" -e "FDE Template")
+OLD_NAMES=(-e "$OLD_PKG" -e "$OLD_DIR" -e "ProjectTemplateApplication" -e "project-template" -e "Project Template")
 # 옛 이름을 의도적으로 담고 있는 파일
 SKIP_FILES=(':!scripts/init-project.sh' ':!scripts/test-init-project.sh')
 
@@ -124,7 +124,7 @@ files_with_old_names() {
 
 [[ $DRY_RUN -eq 1 ]] && echo "[dry-run] 바뀔 내용만 보여줍니다. 파일은 바꾸지 않습니다."
 echo "▶ package : $OLD_PKG → $NEW_PKG"
-echo "▶ app     : FdeTemplateApplication → ${PASCAL}Application"
+echo "▶ app     : ProjectTemplateApplication → ${PASCAL}Application"
 echo "▶ title   : $TITLE"
 
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -135,8 +135,8 @@ if [[ $DRY_RUN -eq 1 ]]; then
     fi
   done
   echo "이름이 바뀔 파일:"
-  echo "  backend/src/main/java/$OLD_DIR/FdeTemplateApplication.java → backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
-  echo "Gradle group: com.fde → $GROUP (backend/build.gradle.kts)"
+  echo "  backend/src/main/java/$OLD_DIR/ProjectTemplateApplication.java → backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
+  echo "Gradle group: com.project → $GROUP (backend/build.gradle.kts)"
   CHANGED=""
   COUNT=0
   while IFS= read -r -d '' f; do
@@ -170,7 +170,7 @@ for base in $JAVA_BASES; do
     # 하위 내용을 새 위치로 이동
     (cd "$base/$OLD_DIR" && tar cf - .) | (cd "$base/$NEW_DIR" && tar xf -)
     rm -rf "${base:?}/$OLD_DIR"
-    # 비어버린 상위 디렉터리 정리 (com/fde)
+    # 비어버린 상위 디렉터리 정리 (com/project)
     find "$base" -type d -empty -delete
   fi
 done
@@ -182,23 +182,23 @@ while IFS= read -r -d '' f; do
   perl -pi -e '
     s/\Q$ENV{OLD_PKG}\E/$ENV{NEW_PKG}/g;
     s/\Q$ENV{OLD_DIR}\E/$ENV{NEW_DIR}/g;
-    s/FdeTemplateApplication/$ENV{PASCAL}Application/g;
-    s/FDE Template/$ENV{TITLE}/g;
+    s/ProjectTemplateApplication/$ENV{PASCAL}Application/g;
+    s/Project Template/$ENV{TITLE}/g;
     s/project-template/$ENV{PROJECT}/g;
   ' -- "$f"
 done
 
 # 3) 메인 클래스 파일명 변경
-MAIN_OLD="backend/src/main/java/$NEW_DIR/FdeTemplateApplication.java"
+MAIN_OLD="backend/src/main/java/$NEW_DIR/ProjectTemplateApplication.java"
 [[ -f "$MAIN_OLD" ]] && mv "$MAIN_OLD" "backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
 
-# 4) Gradle group (com.fde → <group>)
-GROUP="$GROUP" perl -pi -e 's/^group = "com\.fde"/group = "$ENV{GROUP}"/' backend/build.gradle.kts
+# 4) Gradle group (com.project → <group>)
+GROUP="$GROUP" perl -pi -e 's/^group = "com\.project"/group = "$ENV{GROUP}"/' backend/build.gradle.kts
 
 # 5) MyBatis XML 의 resultMap type / namespace 는 2) 에서 함께 치환됨
 
 # 6) 실행 후 검사: 옛 이름이 남았으면 성공으로 끝내지 않는다
-#    -w 단어 경계: com.fde.templatex 로 초기화한 결과를 옛 이름으로 오인하지 않도록. -I 없이: 바이너리도 검사
+#    -w 단어 경계: com.project.templatex 로 초기화한 결과를 옛 이름으로 오인하지 않도록. -I 없이: 바이너리도 검사
 LEFT="$(git grep -l --untracked -F -w "${OLD_NAMES[@]}" -- . "${SKIP_FILES[@]}" || true)"
 MAIN_NEW="backend/src/main/java/$NEW_DIR/${PASCAL}Application.java"
 if [[ -n "$LEFT" || ! -f "$MAIN_NEW" ]]; then

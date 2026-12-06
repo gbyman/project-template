@@ -57,7 +57,7 @@ data: {"code":"C999","message":"일시적인 오류가 발생했습니다. 잠�
 ### 4.1 공통 헬퍼 `common/api/SseStream.java`
 
 ```java
-import static com.fde.template.common.api.SseStream.stream;
+import static com.project.template.common.api.SseStream.stream;
 
 @PostMapping(value = "/api/assistant/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 public SseEmitter chat(@Valid @RequestBody ChatRequest request) {

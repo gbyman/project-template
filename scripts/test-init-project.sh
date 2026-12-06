@@ -11,7 +11,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 
 # 초기화된 고객 프로젝트에서는 원본 이름이 없어 의미가 없다 (CI 가 실패하지 않도록 건너뛴다)
-if [[ ! -f "$REPO/backend/src/main/java/com/fde/template/FdeTemplateApplication.java" ]]; then
+if [[ ! -f "$REPO/backend/src/main/java/com/project/template/ProjectTemplateApplication.java" ]]; then
   echo "건너뜀: 이미 초기화된 프로젝트입니다 (make init 테스트는 템플릿에서만 실행)"
   exit 0
 fi
@@ -118,13 +118,13 @@ revert_problem() {
 # ---------- 사전 검사 ----------
 
 new_sandbox
-expect_fail_unchanged "same package is rejected" "원본 패키지(com.fde.template)와 같거나 겹칩니다" com.fde template
+expect_fail_unchanged "same package is rejected" "원본 패키지(com.project.template)와 같거나 겹칩니다" com.project template
 
 new_sandbox
-expect_fail_unchanged "sub package is rejected" "원본 패키지(com.fde.template)와 같거나 겹칩니다" com.fde.template x
+expect_fail_unchanged "sub package is rejected" "원본 패키지(com.project.template)와 같거나 겹칩니다" com.project.template x
 
 new_sandbox
-expect_fail_unchanged "parent package is rejected" "원본 패키지(com.fde.template)와 같거나 겹칩니다" com fde
+expect_fail_unchanged "parent package is rejected" "원본 패키지(com.project.template)와 같거나 겹칩니다" com project
 
 new_sandbox
 mkdir -p "$SANDBOX/$MAIN/com/acme/portal"
@@ -152,8 +152,8 @@ echo "my notes about project-template" > "$SANDBOX/docs/my-notes.md"
 expect_fail_unchanged "untracked file is rejected even when hidden by git config" "커밋하지 않은 변경이 있습니다" com.acme portal
 
 new_sandbox
-if expect_success "prefix-only package is allowed" com.fde templatex; then
-  if [[ -f "$SANDBOX/$MAIN/com/fde/templatex/TemplatexApplication.java" ]]; then
+if expect_success "prefix-only package is allowed" com.project templatex; then
+  if [[ -f "$SANDBOX/$MAIN/com/project/templatex/TemplatexApplication.java" ]]; then
     pass "prefix-only package is allowed"
   else
     fail "prefix-only package is allowed" "TemplatexApplication.java not found"
@@ -172,7 +172,7 @@ new_sandbox
 before="$(snapshot)"
 if expect_success "dry-run lists changes without changing files" --dry-run com.acme portal; then
   missing=""
-  for want in "[dry-run]" "변경할 파일" "docker-compose.yml" "backend/src/main/java/com/fde/template" "아무것도 바꾸지 않았습니다"; do
+  for want in "[dry-run]" "변경할 파일" "docker-compose.yml" "backend/src/main/java/com/project/template" "아무것도 바꾸지 않았습니다"; do
     [[ "$OUT" == *"$want"* ]] || missing="$missing '$want'"
   done
   if [[ -n "$missing" ]]; then
@@ -211,7 +211,7 @@ fi
 # 옛 이름(단어 경계, 바이너리 포함)이 남은 파일 - 초기화 스크립트와 이 테스트는 제외
 leftovers() {
   (cd "$SANDBOX" && git grep -l --untracked -F -w \
-    -e "com.fde.template" -e "com/fde/template" -e "FdeTemplateApplication" -e "project-template" -e "FDE Template" \
+    -e "com.project.template" -e "com/project/template" -e "ProjectTemplateApplication" -e "project-template" -e "Project Template" \
     -- . ':!scripts/init-project.sh' ':!scripts/test-init-project.sh')
 }
 
@@ -222,7 +222,7 @@ if expect_success "init renames everything" com.acme portal "ACME 포털"; then
   [[ -z "$left" ]] || problems="$problems; old names left in: $left"
   [[ -f "$SANDBOX/$MAIN/com/acme/portal/PortalApplication.java" ]] || problems="$problems; PortalApplication.java missing"
   [[ -d "$SANDBOX/backend/src/test/java/com/acme/portal" ]] || problems="$problems; test package missing"
-  [[ ! -e "$SANDBOX/$MAIN/com/fde" && ! -e "$SANDBOX/backend/src/test/java/com/fde" ]] || problems="$problems; com/fde still exists"
+  [[ ! -e "$SANDBOX/$MAIN/com/project" && ! -e "$SANDBOX/backend/src/test/java/com/project" ]] || problems="$problems; com/project still exists"
   grep -q '^group = "com.acme"' "$SANDBOX/backend/build.gradle.kts" || problems="$problems; gradle group"
   grep -q 'rootProject.name = "portal"' "$SANDBOX/backend/settings.gradle.kts" || problems="$problems; rootProject.name"
   grep -q '"name": "portal-frontend"' "$SANDBOX/frontend/package.json" || problems="$problems; package.json name"
@@ -235,18 +235,18 @@ if expect_success "init renames everything" com.acme portal "ACME 포털"; then
 fi
 
 new_sandbox
-if expect_success "prefix-only init passes the post-run check" com.fde templatex; then
+if expect_success "prefix-only init passes the post-run check" com.project templatex; then
   if [[ "$OUT" == *"옛 이름이 남아 있습니다"* ]]; then
-    fail "prefix-only init passes the post-run check" "post-run check mistook com.fde.templatex for the old name"
+    fail "prefix-only init passes the post-run check" "post-run check mistook com.project.templatex for the old name"
   else
     pass "prefix-only init passes the post-run check"
   fi
 fi
 
 new_sandbox
-printf 'APP_TITLE=FDE Template\n' > "$SANDBOX/.env"
+printf 'APP_TITLE=Project Template\n' > "$SANDBOX/.env"
 if expect_success "ignored files are not touched" com.acme portal; then
-  if [[ "$(cat "$SANDBOX/.env")" == "APP_TITLE=FDE Template" ]]; then
+  if [[ "$(cat "$SANDBOX/.env")" == "APP_TITLE=Project Template" ]]; then
     pass "ignored files are not touched"
   else
     fail "ignored files are not touched" ".env was rewritten: $(cat "$SANDBOX/.env")"
@@ -289,7 +289,7 @@ fi
 # 권한으로 중간 실패를 만든다 (root 는 권한 검사를 건너뛰므로 제외)
 if [[ "$(id -u)" -ne 0 ]]; then
   new_sandbox
-  chmod a-w "$SANDBOX/$MAIN/com/fde/template/common"   # 샘플을 지운 뒤에도 있는 공통 폴더
+  chmod a-w "$SANDBOX/$MAIN/com/project/template/common"   # 샘플을 지운 뒤에도 있는 공통 폴더
   run_init com.acme portal
   chmod -R u+w "$SANDBOX/backend"
   if [[ $STATUS -eq 0 ]]; then

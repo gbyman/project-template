@@ -17,7 +17,7 @@
 - 백엔드 HEALTHCHECK: `--interval=5s --timeout=3s --start-period=240s --retries=3` (최종 리뷰에서 60s → 240s), `make up` 대기 한도 `--wait-timeout 300`
 - 백엔드 점검 경로 기본값 `/actuator/health/readiness`, 포트 `${SERVER_PORT:-8080}`, 상태줄 `HTTP/1.x 200` 만 성공
 - 스모크 기본 계정 `admin / Admin1234!` (local 시드), 로그인은 1회만 (nginx 로그인 제한 분당 10회)
-- 초기화된 고객 프로젝트에서 CI 가 실패하면 안 된다: `make init` 은 `backend/src/main/java/com/fde/template/FdeTemplateApplication.java` 가 있을 때만
+- 초기화된 고객 프로젝트에서 CI 가 실패하면 안 된다: `make init` 은 `backend/src/main/java/com/project/template/ProjectTemplateApplication.java` 가 있을 때만
 - 사용자 메시지·주석은 한국어 (기존 스크립트와 같은 톤)
 - 커밋은 로컬 feature 브랜치에 task 별로. push/merge 는 사용자 요청 시
 
@@ -35,7 +35,7 @@
 
 **Files:**
 - Create: `backend/healthcheck.sh` (실행 권한)
-- Create: `backend/src/test/java/com/fde/template/HealthcheckScriptTest.java`
+- Create: `backend/src/test/java/com/project/template/HealthcheckScriptTest.java`
 - Modify: `backend/Dockerfile` (스크립트 복사, `HEALTHCHECK`, "헬스체크는 K8s probe 로" 주석 갱신)
 
 **Interfaces:**

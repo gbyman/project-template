@@ -1,4 +1,4 @@
-# FDE Template
+# Project Template
 
 Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) 투입용 프로젝트 템플릿**.
 고객사 투입 첫날 `make init` → `make up` 으로 로그인·CRUD·엑셀·배치가 동작하는 상태에서 시작하는 것이 목표.
@@ -46,7 +46,7 @@ cd frontend && npm install && npm run dev
 
 ```
 ├── backend/                 Spring Boot
-│   └── src/main/java/com/fde/template
+│   └── src/main/java/com/project/template
 │       ├── common/          공통 (api 응답, 예외, logging, masking, crypto, excel, file, util)
 │       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI
 │       ├── security/        JWT, 401/403 처리, SecurityUtils

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 배치 실행 이력. Spring Batch 메타 테이블(V2__spring_batch_schema.sql)을 읽기만 한다. 값은 #{} 만 -->
-<mapper namespace="com.fde.template.batch.mapper.BatchQueryMapper">
+<mapper namespace="com.project.template.batch.mapper.BatchQueryMapper">
 
-    <resultMap id="executionMap" type="com.fde.template.batch.mapper.BatchQueryMapper$ExecutionRecord">
+    <resultMap id="executionMap" type="com.project.template.batch.mapper.BatchQueryMapper$ExecutionRecord">
         <constructor>
             <arg column="id" javaType="_long"/>
             <arg column="job_name" javaType="java.lang.String"/>
@@ -18,7 +18,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="paramMap" type="com.fde.template.batch.mapper.BatchQueryMapper$ParamRecord">
+    <resultMap id="paramMap" type="com.project.template.batch.mapper.BatchQueryMapper$ParamRecord">
         <constructor>
             <arg column="execution_id" javaType="_long"/>
             <arg column="name" javaType="java.lang.String"/>
@@ -26,7 +26,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="stepMap" type="com.fde.template.batch.dto.BatchDtos$BatchStepRow">
+    <resultMap id="stepMap" type="com.project.template.batch.dto.BatchDtos$BatchStepRow">
         <constructor>
             <arg column="name" javaType="java.lang.String"/>
             <arg column="status" javaType="java.lang.String"/>

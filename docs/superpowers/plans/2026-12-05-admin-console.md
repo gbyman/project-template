@@ -43,11 +43,11 @@
 ### Task 1: 배치 입력값 선언과 레지스트리
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/batch/BatchParam.java`, `BatchParams.java`, `ManualBatchJobRegistry.java`
-- Modify: `backend/src/main/java/com/fde/template/batch/ManualBatchJob.java`, `BatchAdminController.java` (레지스트리 사용)
-- Modify: `backend/src/main/java/com/fde/template/sample/notice/batch/NoticeArchiveManualJob.java`, `backend/src/test/java/com/fde/template/support/TestBatchJobConfig.java` (선언 방식으로)
+- Create: `backend/src/main/java/com/project/template/batch/BatchParam.java`, `BatchParams.java`, `ManualBatchJobRegistry.java`
+- Modify: `backend/src/main/java/com/project/template/batch/ManualBatchJob.java`, `BatchAdminController.java` (레지스트리 사용)
+- Modify: `backend/src/main/java/com/project/template/sample/notice/batch/NoticeArchiveManualJob.java`, `backend/src/test/java/com/project/template/support/TestBatchJobConfig.java` (선언 방식으로)
 - Modify: `docs/CONVENTIONS.md` (배치 절: 선언 예)
-- Test: `backend/src/test/java/com/fde/template/batch/BatchParamsTest.java`, `ManualBatchJobRegistryTest.java` (기존 `BatchAdminControllerTest` 의 중복 이름 테스트를 옮기고 그 파일은 삭제)
+- Test: `backend/src/test/java/com/project/template/batch/BatchParamsTest.java`, `ManualBatchJobRegistryTest.java` (기존 `BatchAdminControllerTest` 의 중복 이름 테스트를 옮기고 그 파일은 삭제)
 
 **Interfaces:**
 - Produces:
@@ -100,9 +100,9 @@ void rejectsWithFieldError(String field, String value, String reason) { /* asser
 ### Task 2: 공용 관리자 확인과 권한 변경 API
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/user/ActiveAdminGuard.java`
+- Create: `backend/src/main/java/com/project/template/user/ActiveAdminGuard.java`
 - Modify: `user/UserAdminService.java` (`requireActiveAdmin` → guard, `changeRole`), `user/UserAdminController.java`, `user/UserErrorCode.java` (`U003`), `user/User.java` (`changeRole`), `user/dto/UserAdminDtos.java` (`RoleChangeRequest`)
-- Test: `backend/src/test/java/com/fde/template/user/UserRoleChangeIntegrationTest.java`
+- Test: `backend/src/test/java/com/project/template/user/UserRoleChangeIntegrationTest.java`
 
 **Interfaces:**
 - Produces:
@@ -133,11 +133,11 @@ void rejectsWithFieldError(String field, String value, String reason) { /* asser
 ### Task 3: 배치 실행 보강 · 배치 목록 · 멈춘 실행 정리
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/batch/BatchErrorCode.java`, `batch/BatchAdminService.java`, `batch/dto/BatchDtos.java`
+- Create: `backend/src/main/java/com/project/template/batch/BatchErrorCode.java`, `batch/BatchAdminService.java`, `batch/dto/BatchDtos.java`
 - Modify: `batch/BatchAdminController.java`
-- Modify: `backend/src/test/java/com/fde/template/support/TestBatchJobConfig.java` (`test-block`: `TestBatchGate` 가 열릴 때까지 기다리는 tasklet, `test-recover`: 즉시 끝나는 Spring Job `testRecoverJob` — 멈춘 실행 테스트 전용. `test-block` 의 Job 이름은 `testBlockJob`)
-- Create (test): `backend/src/test/java/com/fde/template/support/TestBatchGate.java` (static `CountDownLatch` reset/open/await(10s))
-- Test: `backend/src/test/java/com/fde/template/batch/BatchRunIntegrationTest.java`
+- Modify: `backend/src/test/java/com/project/template/support/TestBatchJobConfig.java` (`test-block`: `TestBatchGate` 가 열릴 때까지 기다리는 tasklet, `test-recover`: 즉시 끝나는 Spring Job `testRecoverJob` — 멈춘 실행 테스트 전용. `test-block` 의 Job 이름은 `testBlockJob`)
+- Create (test): `backend/src/test/java/com/project/template/support/TestBatchGate.java` (static `CountDownLatch` reset/open/await(10s))
+- Test: `backend/src/test/java/com/project/template/batch/BatchRunIntegrationTest.java`
 
 **Interfaces:**
 - Consumes: `ManualBatchJobRegistry`, `BatchParams`, `ActiveAdminGuard`, `BatchJobRunner.run(Job, JobParametersBuilder)`
@@ -170,9 +170,9 @@ void rejectsWithFieldError(String field, String value, String reason) { /* asser
 ### Task 4: 실행 이력 조회 (MyBatis)
 
 **Files:**
-- Create: `backend/src/main/java/com/fde/template/batch/mapper/BatchQueryMapper.java`, `backend/src/main/resources/mapper/batch/BatchQueryMapper.xml`
+- Create: `backend/src/main/java/com/project/template/batch/mapper/BatchQueryMapper.java`, `backend/src/main/resources/mapper/batch/BatchQueryMapper.xml`
 - Modify: `batch/dto/BatchDtos.java`, `batch/BatchAdminService.java`, `batch/BatchAdminController.java`
-- Test: `backend/src/test/java/com/fde/template/batch/BatchHistoryIntegrationTest.java`
+- Test: `backend/src/test/java/com/project/template/batch/BatchHistoryIntegrationTest.java`
 
 **Interfaces:**
 - Produces:

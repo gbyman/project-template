@@ -1,0 +1,134 @@
+package com.project.template.common.excel;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.CommonErrorCode;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+
+/**
+ * 대용량 엑셀 다운로드 (Apache POI SXSSF 스트리밍).
+ * <p>
+ * 메모리에 {@code WINDOW_SIZE} 행만 유지하고 나머지는 임시파일로 flush 하므로 수십만 건도 OOM 없이 생성된다.
+ * 데이터는 Iterable 로 받으므로 MyBatis {@code Cursor} 를 그대로 넘기면 DB → 엑셀까지 스트리밍된다.
+ *
+ * <pre>
+ * try (Cursor&lt;OrderRow&gt; cursor = mapper.streamForExcel(cond)) {
+ *     ExcelExporter.write(out, "주문", columns, cursor);
+ * }
+ * </pre>
+ * 화면 그리드의 "엑셀 다운로드"는 프론트가 아니라 이 서버 방식으로 처리한다 (조회조건 기준 전체 데이터).
+ */
+public final class ExcelExporter {
+
+    private static final int WINDOW_SIZE = 500;
+    /** 엑셀 시트 최대 행(1,048,576) 보다 여유 있게 제한 */
+    private static final int MAX_ROWS = 1_000_000;
+
+    private ExcelExporter() {
+    }
+
+    public static <T> void write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Iterable<T> rows) {
+        try (SXSSFWorkbook workbook = new SXSSFWorkbook(WINDOW_SIZE)) {
+            workbook.setCompressTempFiles(true);
+            Sheet sheet = workbook.createSheet(sheetName);
+            Styles styles = new Styles(workbook);
+
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < columns.size(); i++) {
+                Cell cell = header.createCell(i);
+                cell.setCellValue(columns.get(i).header());
+                cell.setCellStyle(styles.header);
+                sheet.setColumnWidth(i, Math.min(columns.get(i).width() * 256, 255 * 256));
+            }
+            sheet.createFreezePane(0, 1);
+
+            int rowIdx = 1;
+            for (T item : rows) {
+                if (rowIdx > MAX_ROWS) {
+                    break;
+                }
+                Row row = sheet.createRow(rowIdx++);
+                for (int i = 0; i < columns.size(); i++) {
+                    setValue(row.createCell(i), columns.get(i).extractor().apply(item), styles);
+                }
+            }
+            workbook.write(out);
+            out.flush();
+        } catch (IOException e) {
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
+    }
+
+    private static void setValue(Cell cell, Object value, Styles styles) {
+        cell.setCellStyle(styles.body);
+        switch (value) {
+            case null -> cell.setBlank();
+            case BigDecimal bd -> cell.setCellValue(bd.doubleValue());
+            case Number n -> cell.setCellValue(n.doubleValue());
+            case Boolean b -> cell.setCellValue(b ? "Y" : "N");
+            case LocalDateTime dt -> {
+                cell.setCellValue(dt);
+                cell.setCellStyle(styles.dateTime);
+            }
+            case LocalDate d -> {
+                cell.setCellValue(d);
+                cell.setCellStyle(styles.date);
+            }
+            case Enum<?> e -> cell.setCellValue(e.name());
+            default -> cell.setCellValue(value.toString());
+        }
+    }
+
+    private static final class Styles {
+        final CellStyle header;
+        final CellStyle body;
+        final CellStyle date;
+        final CellStyle dateTime;
+
+        Styles(SXSSFWorkbook wb) {
+            Font bold = wb.createFont();
+            bold.setBold(true);
+
+            header = wb.createCellStyle();
+            header.setFont(bold);
+            header.setAlignment(HorizontalAlignment.CENTER);
+            header.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            border(header);
+
+            body = wb.createCellStyle();
+            border(body);
+
+            short dateFormat = wb.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd");
+            short dateTimeFormat = wb.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd hh:mm:ss");
+            date = wb.createCellStyle();
+            date.cloneStyleFrom(body);
+            date.setDataFormat(dateFormat);
+            dateTime = wb.createCellStyle();
+            dateTime.cloneStyleFrom(body);
+            dateTime.setDataFormat(dateTimeFormat);
+        }
+
+        private static void border(CellStyle style) {
+            style.setBorderTop(BorderStyle.THIN);
+            style.setBorderBottom(BorderStyle.THIN);
+            style.setBorderLeft(BorderStyle.THIN);
+            style.setBorderRight(BorderStyle.THIN);
+        }
+    }
+}
