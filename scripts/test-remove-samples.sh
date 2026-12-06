@@ -199,7 +199,10 @@ perl -pi -e 's#^(\s*)\{ to: \x27/\x27, label: \x27홈\x27, icon: House, end: tru
 printf '\nboard:\n  page-size: 30\n' >> "$SANDBOX/$APP_YML"
 echo 'export const SAMPLE_RATE = 1 // sample data' >> "$SANDBOX/frontend/src/shared/lib/utils.ts"
 echo 'export const SAMPLE_SIZE = 10 // sample' >> "$SANDBOX/frontend/src/shared/lib/utils.ts"
-echo 'CREATE TABLE board (id BIGINT PRIMARY KEY);' > "$SANDBOX/$MIGRATION/V5__board.sql"
+# 사용자 마이그레이션은 지금 최대 번호 다음으로 (새 V 파일이 추가돼도 테스트를 고치지 않게)
+user_migration="$(next_drop_file | sed 's/__drop_sample_tables/__board/')"
+echo 'CREATE TABLE board (id BIGINT PRIMARY KEY);' > "$SANDBOX/$MIGRATION/$user_migration"
+expected_drop="$(next_drop_file)"
 commit_sandbox "user changes"
 run_remove
 problems=""
@@ -208,7 +211,7 @@ grep -q "label: '게시판'" "$SANDBOX/$LAYOUT" || problems="$problems layout-us
 grep -q "page-size: 30" "$SANDBOX/$APP_YML" || problems="$problems yml-user-key"
 grep -q "SAMPLE_RATE = 1 // sample data" "$SANDBOX/frontend/src/shared/lib/utils.ts" || problems="$problems user-comment"
 grep -q "SAMPLE_SIZE = 10 // sample" "$SANDBOX/frontend/src/shared/lib/utils.ts" || problems="$problems user-plain-sample-comment"
-[[ "$(drop_files)" == "V6__drop_sample_tables.sql" ]] || problems="$problems drop-file='$(drop_files)'"
+[[ "$(drop_files)" == "$expected_drop" ]] || problems="$problems drop-file='$(drop_files)' expected='$expected_drop'"
 (cd "$SANDBOX" && git diff --quiet -- docs/superpowers) || problems="$problems docs/superpowers-changed"
 [[ -z "$(sample_dirs_left)$(markers_left)" ]] || problems="$problems samples-left"
 if [[ $STATUS -ne 0 ]]; then
