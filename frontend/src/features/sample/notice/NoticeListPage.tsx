@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Download, Pin, Plus, RotateCcw, Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,9 +9,9 @@ import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL, toSorting, withSorting } from '@/shared/components/data-table/sorting'
+import { ALL } from '@/shared/components/data-table/sorting'
+import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
-import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/form'
 import { formatNumber } from '@/shared/lib/utils'
@@ -28,9 +28,10 @@ const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, fromDat
  *   + 등록/상세/수정/삭제 다이얼로그 + 엑셀 다운로드(현재 조건 기준 전체)
  */
 export default function NoticeListPage() {
-  const [form, setForm] = useState<NoticeSearch>(INITIAL_SEARCH)
-  const [search, setSearch] = useState<NoticeSearch>(INITIAL_SEARCH)
-  const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC' })
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH, {
+    page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+    normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+  })
 
   const [detailId, setDetailId] = useState<number | null>(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -38,8 +39,6 @@ export default function NoticeListPage() {
   const [downloading, setDownloading] = useState(false)
 
   const { data, isFetching } = useNoticeList(search, pageParams)
-
-  const sorting = toSorting(pageParams)
 
   const columns = useMemo<ColumnDef<NoticeRow, unknown>[]>(
     () => [
@@ -77,18 +76,6 @@ export default function NoticeListPage() {
     ],
     [],
   )
-
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault()
-    setSearch({ ...form, keyword: form.keyword?.trim() })
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
-
-  const onReset = () => {
-    setForm(INITIAL_SEARCH)
-    setSearch(INITIAL_SEARCH)
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
 
   const onDownload = async () => {
     setDownloading(true)
@@ -188,15 +175,10 @@ export default function NoticeListPage() {
         columns={columns}
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
-        pageIndex={pageParams.page}
-        pageSize={pageParams.size}
         loading={isFetching}
         getRowId={(r) => String(r.id)}
         onRowClick={(r) => setDetailId(r.id)}
-        onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
-        onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
-        sorting={sorting}
-        onSortingChange={(s) => setPageParams((p) => withSorting(p, s, 'createdAt'))}
+        {...tableProps}
       />
 
       <NoticeDetailDialog

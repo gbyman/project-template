@@ -8,6 +8,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.project.template.config.properties.AppProperties;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,6 +40,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * 인증/인가 설정 - Stateless JWT.
@@ -69,7 +71,9 @@ public class SecurityConfig {
     @ConditionalOnWebApplication   // 명령 모드(create-admin 등)는 웹 서버 없이 뜬다
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    RestAuthenticationEntryPoint authenticationEntryPoint,
-                                                   RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                                   RestAccessDeniedHandler accessDeniedHandler,
+                                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
+            throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)          // stateless API + SameSite=Strict cookie
                 .cors(Customizer.withDefaults())
@@ -92,7 +96,7 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .addFilterAfter(new UserMdcFilter(), BearerTokenAuthenticationFilter.class)
-                .addFilterAfter(new PasswordChangeRequiredFilter(accessDeniedHandler, passwordChangeAllowed()),
+                .addFilterAfter(new PasswordChangeRequiredFilter(resolver, passwordChangeAllowed()),
                         BearerTokenAuthenticationFilter.class);
         return http.build();
     }

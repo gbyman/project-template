@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Download, Plus, RotateCcw, Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -11,9 +11,9 @@ import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { AccessReasonDialog } from '@/shared/components/AccessReasonDialog'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL, toSorting, withSorting } from '@/shared/components/data-table/sorting'
+import { ALL } from '@/shared/components/data-table/sorting'
+import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
-import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { downloadUserExcel, useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
@@ -49,9 +49,10 @@ function confirmText(action: ConfirmAction) {
 /** 사용자 관리 (ADMIN) - 목록·검색, 등록, 권한 변경, 비밀번호 초기화, 사용 중지/재사용, 잠금 해제. 권한은 백엔드가 강제 */
 export default function UserAdminPage() {
   const me = useAuthStore((s) => s.user)
-  const [form, setForm] = useState<UserSearch>(INITIAL_SEARCH)
-  const [search, setSearch] = useState<UserSearch>(INITIAL_SEARCH)
-  const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC' })
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH, {
+    page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+    normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+  })
   const [createOpen, setCreateOpen] = useState(false)
   const [excelOpen, setExcelOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<string | null>(null)
@@ -62,8 +63,6 @@ export default function UserAdminPage() {
   const enableMutation = useEnableUser()
   const unlockMutation = useUnlockUser()
   const roleMutation = useChangeUserRole()
-
-  const sorting = toSorting(pageParams)
 
   const columns = useMemo<ColumnDef<UserRow, unknown>[]>(
     () => [
@@ -146,18 +145,6 @@ export default function UserAdminPage() {
     ],
     [me?.loginId],
   )
-
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault()
-    setSearch({ ...form, keyword: form.keyword?.trim() })
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
-
-  const onReset = () => {
-    setForm(INITIAL_SEARCH)
-    setSearch(INITIAL_SEARCH)
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
 
   const onConfirm = async () => {
     if (!confirm) return
@@ -254,14 +241,9 @@ export default function UserAdminPage() {
         columns={columns}
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
-        pageIndex={pageParams.page}
-        pageSize={pageParams.size}
         loading={isFetching}
         getRowId={(r) => String(r.id)}
-        onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
-        onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
-        sorting={sorting}
-        onSortingChange={(s) => setPageParams((p) => withSorting(p, s, 'createdAt'))}
+        {...tableProps}
       />
 
       <UserCreateDialog open={createOpen} onOpenChange={setCreateOpen} />

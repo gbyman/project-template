@@ -55,10 +55,10 @@
                 AND e.STATUS = #{cond.status}
             </if>
             <if test="cond.from() != null">
-                AND e.CREATE_TIME &gt;= #{cond.from}
+                AND e.CREATE_TIME &gt;= #{cond.fromDateTime}
             </if>
             <if test="cond.toExclusive() != null">
-                AND e.CREATE_TIME &lt; #{cond.toExclusive}
+                AND e.CREATE_TIME &lt; #{cond.toExclusiveDateTime}
             </if>
         </where>
     </sql>

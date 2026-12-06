@@ -4,12 +4,11 @@ import java.util.List;
 
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.api.ApiResponse.FieldErrorDetail;
-import com.project.template.common.audit.AuditLogInterceptor;
 import com.project.template.common.masking.MaskingUtils;
-import com.project.template.security.PasswordChangeRequiredException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +40,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /** 응답한 ErrorCode 를 남기는 요청 속성 - 감사 기록(@AuditLog)이 실패 행의 에러 코드로 읽는다 */
+    public static final String ERROR_CODE_ATTRIBUTE = GlobalExceptionHandler.class.getName() + ".errorCode";
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
@@ -150,13 +152,6 @@ public class GlobalExceptionHandler {
         return respond(code);
     }
 
-    /** pwc 토큰으로 허용 API 외 호출 (PasswordChangeRequiredFilter) */
-    @ExceptionHandler(PasswordChangeRequiredException.class)
-    public ResponseEntity<ApiResponse<Void>> handlePasswordChangeRequired(PasswordChangeRequiredException e) {
-        log.warn("[AccessDenied] password change required");
-        return respond(CommonErrorCode.PASSWORD_CHANGE_REQUIRED);
-    }
-
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
         log.warn("[AccessDenied] {}", e.getMessage());
@@ -170,9 +165,7 @@ public class GlobalExceptionHandler {
         // 위에서 개별 처리하지 않은 Spring MVC 표준 예외(415 Unsupported Media Type, 406 등)는 원래 4xx 상태 유지
         if (e instanceof ErrorResponse er && er.getStatusCode().is4xxClientError()) {
             log.warn("[ClientError] status={} {}", er.getStatusCode().value(), e.getMessage());
-            rememberForAudit(CommonErrorCode.INVALID_INPUT);
-            return ResponseEntity.status(er.getStatusCode())
-                    .body(ApiResponse.fail(CommonErrorCode.INVALID_INPUT));
+            return respond(er.getStatusCode(), CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), null);
         }
         log.error("[UnexpectedException] {}", e.getMessage(), e);
         return respond(CommonErrorCode.INTERNAL_ERROR);
@@ -196,15 +189,21 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code, String message,
                                                              List<FieldErrorDetail> errors) {
+        return respond(code.status(), code, message, errors);
+    }
+
+    /** status 를 ErrorCode 와 다르게 줄 때 (표준 4xx 예외는 원래 상태 유지) */
+    private static ResponseEntity<ApiResponse<Void>> respond(HttpStatusCode status, ErrorCode code, String message,
+                                                             List<FieldErrorDetail> errors) {
         rememberForAudit(code);
-        return ResponseEntity.status(code.status()).body(ApiResponse.fail(code, message, errors));
+        return ResponseEntity.status(status).body(ApiResponse.fail(code, message, errors));
     }
 
     /** 감사 기록(@AuditLog)이 실패 행에 에러 코드를 남기도록 요청 속성에 둔다 */
     private static void rememberForAudit(ErrorCode code) {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
-            attributes.setAttribute(AuditLogInterceptor.ERROR_CODE_ATTRIBUTE, code.code(), RequestAttributes.SCOPE_REQUEST);
+            attributes.setAttribute(ERROR_CODE_ATTRIBUTE, code.code(), RequestAttributes.SCOPE_REQUEST);
         }
     }
 

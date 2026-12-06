@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Play, RotateCcw, Search } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/shared/ui/skeleton'
 import { DataTable } from '@/shared/components/data-table/DataTable'
 import { ALL } from '@/shared/components/data-table/sorting'
+import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
-import type { PageParams } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/lib/date'
 import { AFTER_RUN_POLL_MS, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
 import { BatchExecutionDialog } from './BatchExecutionDialog'
@@ -33,9 +33,7 @@ type RunTarget = { job: BatchJobInfo; initial?: Record<string, string> }
 
 /** 배치 관리 (ADMIN) - 수동 실행(선언한 입력값 폼), 정기·수동 실행 이력, 상세·다시 실행·멈춘 실행 정리. 권한은 백엔드가 강제 */
 export default function BatchAdminPage() {
-  const [form, setForm] = useState<BatchExecutionSearch>(INITIAL_SEARCH)
-  const [search, setSearch] = useState<BatchExecutionSearch>(INITIAL_SEARCH)
-  const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20 })
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH)
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
   /** 실행 직후 잠깐 이력·실행 중 표시를 촘촘히 다시 읽는다 (비동기 실행이라 응답 직후에는 기록이 아직 없을 수 있다) */
@@ -99,18 +97,6 @@ export default function BatchAdminPage() {
     ],
     [rerun],
   )
-
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault()
-    setSearch(form)
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
-
-  const onReset = () => {
-    setForm(INITIAL_SEARCH)
-    setSearch(INITIAL_SEARCH)
-    setPageParams((p) => ({ ...p, page: 0 }))
-  }
 
   return (
     <div>
@@ -207,13 +193,10 @@ export default function BatchAdminPage() {
         columns={columns}
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
-        pageIndex={pageParams.page}
-        pageSize={pageParams.size}
         loading={isFetching}
         emptyMessage="실행 이력이 없습니다."
         getRowId={(r) => String(r.id)}
-        onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
-        onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
+        {...tableProps}
       />
 
       <BatchRunDialog

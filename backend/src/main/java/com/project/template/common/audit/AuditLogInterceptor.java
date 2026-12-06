@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.GlobalExceptionHandler;
 import com.project.template.common.masking.MaskingUtils;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,13 +24,10 @@ import org.springframework.web.servlet.HandlerMapping;
  *   <li>preHandle: 사유 필수면 X-Access-Reason 검사 - 없으면 FAILURE 를 여기서 기록하고 400 (핸들러·파일 생성 전)</li>
  *   <li>afterCompletion: 컨트롤러는 트랜잭션 밖이므로 업무 트랜잭션은 이미 커밋/롤백됐다 → 응답 상태로 결과를 정한다.
  *       GlobalExceptionHandler 가 처리한 예외는 ex 가 null 이고 상태만 4xx/5xx 이므로 상태로 판정하고,
- *       에러 코드는 {@link #ERROR_CODE_ATTRIBUTE} 요청 속성에서 읽는다</li>
+ *       에러 코드는 {@link GlobalExceptionHandler#ERROR_CODE_ATTRIBUTE} 요청 속성에서 읽는다</li>
  * </ul>
  */
 public class AuditLogInterceptor implements HandlerInterceptor {
-
-    /** GlobalExceptionHandler 가 응답한 ErrorCode 를 남기는 요청 속성 */
-    public static final String ERROR_CODE_ATTRIBUTE = AuditLogInterceptor.class.getName() + ".errorCode";
 
     static final int MAX_TARGETS = 100;
 
@@ -68,7 +66,7 @@ public class AuditLogInterceptor implements HandlerInterceptor {
             return;
         }
         boolean success = ex == null && response.getStatus() < 400;
-        Object errorCode = request.getAttribute(ERROR_CODE_ATTRIBUTE);
+        Object errorCode = request.getAttribute(GlobalExceptionHandler.ERROR_CODE_ATTRIBUTE);
         record(request, audit, ctx, success ? AuditResult.SUCCESS : AuditResult.FAILURE,
                 success || errorCode == null ? null : errorCode.toString());
     }
@@ -79,8 +77,8 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         String targetType = ctx.targetType() != null ? ctx.targetType() : blankToNull(audit.targetType());
         String targetIds = ctx.targetList() != null ? joinTargets(ctx.targetList()) : pathTarget(request, audit);
         String detail = ctx.detailValue() != null ? ctx.detailValue() : queryString(request);
-        writer.write(AuditEvents.fromRequest(request, ctx, audit.action(), targetType, targetIds, ctx.countValue(),
-                ctx.reason(), result, errorCode, detail));
+        writer.write(AuditEvents.fromRequest(request, ctx, audit.action(), targetType, targetIds, result, errorCode,
+                detail));
     }
 
     /** 대상 식별자 쉼표 연결 - 최대 100개, 넘으면 끝에 ",..." */

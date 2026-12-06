@@ -1,5 +1,6 @@
 package com.project.template.common.audit;
 
+import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.logging.MdcUtils;
 import com.project.template.security.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,27 +16,38 @@ public final class AuditEvents {
     private AuditEvents() {
     }
 
-    public static AuditEvent fromRequest(HttpServletRequest request, AuditContext ctx, String action,
-                                         String targetType, String targetIds, Integer targetCount, String reason,
-                                         AuditResult result, String errorCode, String detail) {
-        Long actorId;
-        String actorLoginId;
-        String actorRole;
-        var loginId = SecurityUtils.currentLoginId();
-        if (loginId.isPresent()) {
-            actorId = SecurityUtils.currentUserId().orElse(null);
-            actorLoginId = loginId.get();
-            actorRole = SecurityUtils.currentRole().orElse(null);
-        } else if (ctx != null && ctx.actorLoginId() != null) {
-            actorId = ctx.actorId();
-            actorLoginId = ctx.actorLoginId();
-            actorRole = ctx.actorRole();
-        } else {
-            actorId = null;
-            actorLoginId = ANONYMOUS;
-            actorRole = null;
+    /** {@code @AuditLog} 요청 (AuditLogInterceptor). 건수·사유·인증 전 행위자는 ctx 에서 읽는다 */
+    static AuditEvent fromRequest(HttpServletRequest request, AuditContext ctx, String action, String targetType,
+                                  String targetIds, AuditResult result, String errorCode, String detail) {
+        return event(request, Actor.of(ctx), action, targetType, targetIds, ctx.countValue(), ctx.reason(), result,
+                errorCode, detail);
+    }
+
+    /** 권한 없는 URL 호출 - 컨트롤러까지 오지 않아 {@code @AuditLog} 로는 못 잡는다 (RestAccessDeniedHandler) */
+    public static AuditEvent accessDenied(HttpServletRequest request) {
+        return event(request, Actor.of(null), AuditActions.ACCESS_DENIED, null, null, null, null, AuditResult.FAILURE,
+                CommonErrorCode.FORBIDDEN.code(), request.getMethod() + " " + request.getRequestURI());
+    }
+
+    private static AuditEvent event(HttpServletRequest request, Actor actor, String action, String targetType,
+                                    String targetIds, Integer targetCount, String reason, AuditResult result,
+                                    String errorCode, String detail) {
+        return new AuditEvent(actor.id(), actor.loginId(), actor.role(), request.getRemoteAddr(),
+                MdcUtils.currentTraceId(), action, targetType, targetIds, targetCount, reason, result, errorCode, detail);
+    }
+
+    private record Actor(Long id, String loginId, String role) {
+
+        static Actor of(AuditContext ctx) {
+            var loginId = SecurityUtils.currentLoginId();
+            if (loginId.isPresent()) {
+                return new Actor(SecurityUtils.currentUserId().orElse(null), loginId.get(),
+                        SecurityUtils.currentRole().orElse(null));
+            }
+            if (ctx != null && ctx.actorLoginId() != null) {
+                return new Actor(ctx.actorId(), ctx.actorLoginId(), ctx.actorRole());
+            }
+            return new Actor(null, ANONYMOUS, null);
         }
-        return new AuditEvent(actorId, actorLoginId, actorRole, request.getRemoteAddr(), MdcUtils.currentTraceId(),
-                action, targetType, targetIds, targetCount, reason, result, errorCode, detail);
     }
 }

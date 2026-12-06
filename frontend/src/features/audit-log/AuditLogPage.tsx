@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, type FormEvent } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { RotateCcw, Search, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
@@ -9,8 +9,8 @@ import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
 import { ALL } from '@/shared/components/data-table/sorting'
+import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
-import type { PageParams } from '@/shared/api/types'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
 import { useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
 import {
@@ -34,9 +34,10 @@ function formatTarget(row: AuditLogRow): string {
 
 /** 감사 로그 (ADMIN) - 개인정보 접속기록 조회·무결성 확인. 이 화면의 조회·확인도 기록된다 */
 export default function AuditLogPage() {
-  const [form, setForm] = useState<AuditLogSearch>(initialSearch)
-  const [search, setSearch] = useState<AuditLogSearch>(form)
-  const [pageParams, setPageParams] = useState<PageParams>({ page: 0, size: 20 })
+  const list = useListSearch(initialSearch, {
+    normalize: (f) => ({ ...f, actor: f.actor?.trim(), target: f.target?.trim() }),
+  })
+  const { form, setForm, search, pageParams, tableProps } = list
   const { data, isFetching } = useAuditLogs(search, pageParams)
   const verifyMutation = useVerifyAuditLogs()
   const tooLong = verifyRangeTooLong(search.from, search.to)
@@ -76,17 +77,12 @@ export default function AuditLogPage() {
   )
 
   const onSearch = (e: FormEvent) => {
-    e.preventDefault()
-    setSearch({ ...form, actor: form.actor?.trim(), target: form.target?.trim() })
-    setPageParams((p) => ({ ...p, page: 0 }))
+    list.onSearch(e)
     verifyMutation.reset()
   }
 
   const onReset = () => {
-    const initial = initialSearch()
-    setForm(initial)
-    setSearch(initial)
-    setPageParams((p) => ({ ...p, page: 0 }))
+    list.onReset()
     verifyMutation.reset()
   }
 
@@ -194,13 +190,10 @@ export default function AuditLogPage() {
         columns={columns}
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
-        pageIndex={pageParams.page}
-        pageSize={pageParams.size}
         loading={isFetching}
         emptyMessage="감사 기록이 없습니다."
         getRowId={(r) => String(r.id)}
-        onPageChange={(page) => setPageParams((p) => ({ ...p, page }))}
-        onPageSizeChange={(size) => setPageParams((p) => ({ ...p, size, page: 0 }))}
+        {...tableProps}
       />
     </div>
   )
