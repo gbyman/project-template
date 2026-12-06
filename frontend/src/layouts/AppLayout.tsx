@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { House, KeyRound, ListChecks, LogOut, Users } from 'lucide-react'
+import { House, KeyRound, ListChecks, LogOut, ShieldCheck, Users } from 'lucide-react'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
@@ -16,6 +16,7 @@ const MENUS: MenuItem[] = [
   ...sampleMenus, // @sample
   { to: '/admin/users', label: '사용자 관리', icon: Users, roles: ['ADMIN'] },
   { to: '/admin/batch', label: '배치 관리', icon: ListChecks, roles: ['ADMIN'] },
+  { to: '/admin/audit-logs', label: '감사 로그', icon: ShieldCheck, roles: ['ADMIN'] },
 ]
 
 export function AppLayout() {

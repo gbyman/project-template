@@ -11,6 +11,7 @@ const HomePage = lazy(() => import('@/features/home/HomePage'))
 const PasswordChangePage = lazy(() => import('@/features/auth/PasswordChangePage'))
 const UserAdminPage = lazy(() => import('@/features/user-admin/UserAdminPage'))
 const BatchAdminPage = lazy(() => import('@/features/batch-admin/BatchAdminPage'))
+const AuditLogPage = lazy(() => import('@/features/audit-log/AuditLogPage'))
 const NotFoundPage = lazy(() => import('./NotFoundPage'))
 
 export const router = createBrowserRouter([
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'admin/users', element: page(<UserAdminPage />) },
               { path: 'admin/batch', element: page(<BatchAdminPage />) },
+              { path: 'admin/audit-logs', element: page(<AuditLogPage />) },
             ],
           },
           { path: '*', element: page(<NotFoundPage />) },
