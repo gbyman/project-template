@@ -1,16 +1,30 @@
 package com.project.template.batch;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.sql.DataSource;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.DateTimeUtils;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
-import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.launch.support.TaskExecutorJobOperator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,20 +37,87 @@ import org.springframework.stereotype.Component;
 @Component
 public class BatchJobRunner {
 
-    private final JobOperator jobOperator;
+    private final DataSource dataSource;
+    private final JobRepository jobRepository;
+    private final ObservationRegistry observationRegistry;
+    private final AsyncTaskExecutor taskExecutor;
 
-    public BatchJobRunner(JobOperator jobOperator) {
-        this.jobOperator = jobOperator;
+    public BatchJobRunner(DataSource dataSource, JobRepository jobRepository, ObservationRegistry observationRegistry,
+                          @Qualifier("applicationTaskExecutor") AsyncTaskExecutor taskExecutor) {
+        this.dataSource = dataSource;
+        this.jobRepository = jobRepository;
+        this.observationRegistry = observationRegistry;
+        this.taskExecutor = taskExecutor;
     }
 
     public BatchResult run(Job job, JobParametersBuilder params) {
+        return execute(job, register(job, params));
+    }
+
+    public void runAsync(Job job, JobParametersBuilder params) {
+        Launch launch = register(job, params);
+        try {
+            taskExecutor.execute(() -> execute(job, launch));
+        } catch (TaskRejectedException e) {
+            JobExecution execution = launch.execution();
+            execution.setStatus(BatchStatus.FAILED);
+            execution.setExitStatus(ExitStatus.FAILED.addExitDescription(e));
+            execution.setEndTime(DateTimeUtils.now());
+            jobRepository.update(execution);
+            throw launchFailed(job, e);
+        }
+    }
+
+    /**
+     * PostgreSQL 트랜잭션 락으로 같은 Job 이름의 등록을 직렬화한다.
+     * Spring Batch 가 별도 트랜잭션에서 STARTING 실행을 커밋한 뒤 락을 놓고, 작업 본문을 실행하거나 제출한다.
+     */
+    private Launch register(Job job, JobParametersBuilder params) {
         JobParameters jobParameters = params
                 .addLocalDateTime("requestedAt", LocalDateTime.now())
                 .toJobParameters();
+        AtomicReference<Runnable> task = new AtomicReference<>();
+        TaskExecutorJobOperator operator = new TaskExecutorJobOperator();
+        operator.setJobRepository(jobRepository);
+        operator.setObservationRegistry(observationRegistry);
+        operator.setTaskExecutor(task::set);
+
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                if (!tryLaunchLock(connection, job.getName())
+                        || !jobRepository.findRunningJobExecutions(job.getName()).isEmpty()) {
+                    throw new BusinessException(BatchErrorCode.ALREADY_RUNNING);
+                }
+                JobExecution execution = operator.start(job, jobParameters);
+                return new Launch(execution, task.get());
+            } finally {
+                connection.rollback();
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw launchFailed(job, e);
+        }
+    }
+
+    private static boolean tryLaunchLock(Connection connection, String jobName) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
+            statement.setString(1, "batch-job:" + jobName);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getBoolean(1);
+            }
+        }
+    }
+
+    private BatchResult execute(Job job, Launch launch) {
+        JobExecution execution = launch.execution();
         long start = System.currentTimeMillis();
         try {
-            log.info("[Batch] start job={} params={}", job.getName(), jobParameters);
-            JobExecution execution = jobOperator.start(job, jobParameters);
+            log.info("[Batch] start job={} params={}", job.getName(), execution.getJobParameters());
+            launch.task().run();
             BatchStatus status = execution.getStatus();
             long elapsed = System.currentTimeMillis() - start;
             if (status == BatchStatus.FAILED) {
@@ -48,9 +129,16 @@ public class BatchJobRunner {
             }
             return new BatchResult(job.getName(), execution.getId(), status.name(), elapsed);
         } catch (Exception e) {
-            log.error("[Batch] launch failed job={}", job.getName(), e);
-            throw new BusinessException(CommonErrorCode.BATCH_LAUNCH_FAILED, e);
+            throw launchFailed(job, e);
         }
+    }
+
+    private BusinessException launchFailed(Job job, Exception e) {
+        log.error("[Batch] launch failed job={}", job.getName(), e);
+        return new BusinessException(CommonErrorCode.BATCH_LAUNCH_FAILED, e);
+    }
+
+    private record Launch(JobExecution execution, Runnable task) {
     }
 
     public record BatchResult(String jobName, long executionId, String status, long elapsedMs) {

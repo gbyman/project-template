@@ -7,10 +7,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import javax.sql.DataSource;
 
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.support.TestBatchGate;
@@ -39,6 +48,9 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    DataSource dataSource;
 
     private String jobsJson(User admin) throws Exception {
         return mvc.perform(get("/api/admin/batch/jobs").header(AUTHORIZATION, bearer(admin)))
@@ -97,12 +109,50 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void overlappingRegistrationIs409EvenBeforeExecutionExists() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        // 다른 서버가 같은 Job 의 등록 락을 확보했지만 아직 STARTING 행을 쓰지 않은 상태를 재현한다.
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement lock = connection.prepareStatement(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
+                lock.setString(1, "batch-job:testEchoJob");
+                try (ResultSet result = lock.executeQuery()) {
+                    assertThat(result.next()).isTrue();
+                    assertThat(result.getBoolean(1)).isTrue();
+                }
+                assertThat(jobRepository.findRunningJobExecutions("testEchoJob")).isEmpty();
+                mvc.perform(post("/api/admin/batch/test-echo/async").header(AUTHORIZATION, bearer(admin)))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error.code").value("B001"));
+                mvc.perform(post("/api/admin/batch/test-legacy").header(AUTHORIZATION, bearer(admin)))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error.code").value("B001"));
+            } finally {
+                connection.rollback();
+            }
+        }
+        mvc.perform(post("/api/admin/batch/test-echo").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+    }
+
+    @Test
     void runningJobIs409() throws Exception {
         User admin = createUser(UserRole.ADMIN);
+        String authorization = bearer(admin);
         TestBatchGate.reset();
-        try {
-            mvc.perform(post("/api/admin/batch/test-block/async").header(AUTHORIZATION, bearer(admin)))
-                    .andExpect(status().isAccepted());
+        try (var requests = Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new CyclicBarrier(2);
+            Callable<Integer> launch = () -> {
+                start.await(10, TimeUnit.SECONDS);
+                return mvc.perform(post("/api/admin/batch/test-block/async").header(AUTHORIZATION, authorization))
+                        .andReturn().getResponse().getStatus();
+            };
+            var first = requests.submit(launch);
+            var second = requests.submit(launch);
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(202, 409);
             long deadline = System.currentTimeMillis() + 10_000;
             while (!running(admin, "test-block")) {
                 assertThat(System.currentTimeMillis()).as("test-block 이 실행 중이 되어야 한다").isLessThan(deadline);

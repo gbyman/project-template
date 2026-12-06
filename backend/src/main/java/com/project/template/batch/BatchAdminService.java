@@ -62,17 +62,11 @@ public class BatchAdminService {
                 .toList();
     }
 
-    /**
-     * 요청 스레드에서 실행 전 검사: 요청자 확인(403) → 배치 찾기(404) → 입력값 변환(400) → 실행 중이면 409 B001.
-     * 409 검사와 실제 시작 사이의 경합(동시에 두 요청이 통과)은 받아들인다 - 막으려면 분산 락이 필요하다.
-     */
+    /** 요청 스레드에서 요청자·배치·입력값을 확인한다. 중복 확인은 BatchJobRunner 에서 실행 등록과 함께 한다. */
     public Prepared prepare(String name, Map<String, String> query) {
         User actor = activeAdminGuard.require();
         ManualBatchJob manual = registry.get(name);
         JobParametersBuilder params = new JobParametersBuilder(manual.parameters(query));
-        if (isRunning(manual.job().getName())) {
-            throw new BusinessException(BatchErrorCode.ALREADY_RUNNING);
-        }
         params.addString(BatchParams.REQUESTED_BY, actor.getLoginId(), false);
         return new Prepared(manual.job(), params);
     }

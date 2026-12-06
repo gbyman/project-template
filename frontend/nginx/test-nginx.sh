@@ -25,6 +25,7 @@ docker run -d --name "$ID-backend" --network "$NET" --network-alias backend "$NG
 server {
     listen 80;
     default_type application/json;
+    location /api/forwarding { return 200 '\$http_x_forwarded_proto|\$http_x_forwarded_host|\$http_forwarded|\$http_x_forwarded_port'; }
     location /api/locked { return 429 '{\"error\":{\"code\":\"A102\"}}'; }
     location / { return 200 '{\"success\":true}'; }
 }
@@ -103,6 +104,19 @@ check "같은 사용자(IP)는 여전히 제한" \
   "200 200 200 429" "$(hit_as /api/auth/login 4 10.2.2.2)"
 check "backend 가 보낸 429(로그인 잠금 A102)는 nginx 가 덮어쓰지 않음" \
   '"code":"A102"' "$(curl -s "http://127.0.0.1:$PORT/api/locked" -H 'X-Forwarded-For: 10.3.3.3' | grep -o '"code":"A[0-9]*"' || true)"
+
+forwarded_authority() {
+  curl -s -H 'Host: portal.example.test:8443' -H "X-Forwarded-Proto: $1" \
+    -H 'X-Forwarded-For: 10.4.4.4' -H 'Forwarded: proto=http;host=unused.example.test' \
+    -H 'X-Forwarded-Port: 1234' "http://127.0.0.1:$PORT/api/forwarding"
+}
+check "신뢰 프록시의 HTTPS 스킴과 공개 Host 포트를 전달한다" \
+  'https|portal.example.test:8443||' "$(forwarded_authority https)"
+check "유효하지 않은 스킴 헤더는 nginx 의 스킴을 사용한다" \
+  'http|portal.example.test:8443||' "$(forwarded_authority 'https, http')"
+start_proxy
+check "신뢰하지 않는 직접 요청의 전달 헤더는 백엔드의 출처를 바꾸지 못한다" \
+  'http|portal.example.test:8443||' "$(forwarded_authority https)"
 
 if [[ $FAILED -ne 0 ]]; then echo "FAILED"; exit 1; fi
 echo "OK"

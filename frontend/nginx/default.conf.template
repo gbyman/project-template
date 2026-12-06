@@ -8,6 +8,12 @@ limit_req_zone $binary_remote_addr zone=api:10m rate=${RATE_LIMIT_API};
 limit_req_status 429;
 limit_req_log_level warn;
 
+map "$trusted_forwarding:$http_x_forwarded_proto" $upstream_scheme {
+    default $scheme;
+    "1:http" http;
+    "1:https" https;
+}
+
 server {
     listen 80;
     server_name _;
@@ -31,8 +37,11 @@ server {
     # Spring 의 동일 출처 판정에 브라우저가 접속한 호스트와 공개 포트를 전달한다.
     proxy_set_header X-Forwarded-Host $http_host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $upstream_scheme;
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    proxy_set_header Forwarded "";
     proxy_read_timeout 300s;        # 엑셀 다운로드 등 긴 요청
     proxy_buffering off;            # 스트리밍 다운로드
 

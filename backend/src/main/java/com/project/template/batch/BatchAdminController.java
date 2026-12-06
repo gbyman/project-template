@@ -18,8 +18,6 @@ import com.project.template.common.audit.AuditActions;
 import com.project.template.common.audit.AuditLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -42,14 +40,10 @@ public class BatchAdminController {
 
     private final BatchJobRunner runner;
     private final BatchAdminService batchAdminService;
-    private final AsyncTaskExecutor taskExecutor;
 
-    public BatchAdminController(BatchJobRunner runner,
-                                BatchAdminService batchAdminService,
-                                @Qualifier("applicationTaskExecutor") AsyncTaskExecutor taskExecutor) {
+    public BatchAdminController(BatchJobRunner runner, BatchAdminService batchAdminService) {
         this.runner = runner;
         this.batchAdminService = batchAdminService;
-        this.taskExecutor = taskExecutor;
     }
 
     @Operation(summary = "실행 가능한 배치 목록 (입력값 선언·실행 중 여부)")
@@ -71,10 +65,8 @@ public class BatchAdminController {
     @PostMapping("/{name}/async")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<Void> runAsync(@PathVariable String name, @RequestParam Map<String, String> query) {
-        // 권한·이름·파라미터·중복 실행 검사는 요청 스레드에서 먼저 (잘못된 요청에 202 를 주지 않는다)
         Prepared prepared = batchAdminService.prepare(name, query);
-        // applicationTaskExecutor 는 MdcTaskDecorator 가 적용되어 traceId 가 배치 로그까지 이어진다
-        taskExecutor.execute(() -> runner.run(prepared.job(), prepared.params()));
+        runner.runAsync(prepared.job(), prepared.params());
         return ok();
     }
 
