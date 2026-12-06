@@ -3,6 +3,47 @@
 <!-- 감사 로그 (추가 전용). 작성 규칙은 docs/CONVENTIONS.md (값은 #{}) -->
 <mapper namespace="com.fde.template.common.audit.mapper.AuditLogMapper">
 
+    <resultMap id="rowMap" type="com.fde.template.common.audit.dto.AuditLogDtos$AuditLogRow">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="occurred_at" javaType="java.time.LocalDateTime"/>
+            <arg column="actor_login_id" javaType="java.lang.String"/>
+            <arg column="actor_role" javaType="java.lang.String"/>
+            <arg column="client_ip" javaType="java.lang.String"/>
+            <arg column="trace_id" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+            <arg column="target_type" javaType="java.lang.String"/>
+            <arg column="target_ids" javaType="java.lang.String"/>
+            <arg column="target_count" javaType="java.lang.Integer"/>
+            <arg column="reason" javaType="java.lang.String"/>
+            <arg column="result" javaType="java.lang.String"/>
+            <arg column="error_code" javaType="java.lang.String"/>
+            <arg column="detail" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="entryMap" type="com.fde.template.common.audit.AuditLogEntry">
+        <constructor>
+            <arg column="id" javaType="java.lang.Long"/>
+            <arg column="occurred_at" javaType="java.time.LocalDateTime"/>
+            <arg column="actor_id" javaType="java.lang.Long"/>
+            <arg column="actor_login_id" javaType="java.lang.String"/>
+            <arg column="actor_role" javaType="java.lang.String"/>
+            <arg column="client_ip" javaType="java.lang.String"/>
+            <arg column="trace_id" javaType="java.lang.String"/>
+            <arg column="action" javaType="java.lang.String"/>
+            <arg column="target_type" javaType="java.lang.String"/>
+            <arg column="target_ids" javaType="java.lang.String"/>
+            <arg column="target_count" javaType="java.lang.Integer"/>
+            <arg column="reason" javaType="java.lang.String"/>
+            <arg column="result" javaType="java.lang.String"/>
+            <arg column="error_code" javaType="java.lang.String"/>
+            <arg column="detail" javaType="java.lang.String"/>
+            <arg column="prev_hash" javaType="java.lang.String"/>
+            <arg column="hash" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
     <!-- 7240011: 감사 로그 체인 전용 advisory lock 키 (다른 기능과 겹치지 않게 고정값) -->
     <select id="lockChain" resultType="int">
         SELECT 1 FROM (SELECT pg_advisory_xact_lock(7240011)) l
@@ -20,4 +61,52 @@
                 #{targetType}, #{targetIds}, #{targetCount}, #{reason}, #{result}, #{errorCode}, #{detail},
                 #{prevHash}, #{hash})
     </insert>
+
+    <sql id="searchWhere">
+        <where>
+            a.occurred_at &gt;= #{q.from} AND a.occurred_at &lt; #{q.toExclusive}
+            <if test="q.actor() != null">
+                AND a.actor_login_id = #{q.actor}
+            </if>
+            <if test="q.action() != null">
+                AND a.action = #{q.action}
+            </if>
+            <if test="q.result() != null">
+                AND a.result = #{q.result}
+            </if>
+            <if test="q.targetPattern() != null">
+                AND a.target_ids LIKE '%' || #{q.targetPattern} || '%' ESCAPE '\'
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultMap="rowMap">
+        SELECT a.id, a.occurred_at, a.actor_login_id, a.actor_role, a.client_ip, a.trace_id, a.action, a.target_type,
+               a.target_ids, a.target_count, a.reason, a.result, a.error_code, a.detail
+          FROM audit_log a
+        <include refid="searchWhere"/>
+         ORDER BY a.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM audit_log a
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="minIdFrom" resultType="long">
+        SELECT MIN(id) FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
+    </select>
+
+    <select id="maxIdBefore" resultType="long">
+        SELECT MAX(id) FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
+    </select>
+
+    <select id="hashBefore" resultType="string">
+        SELECT hash FROM audit_log WHERE id &lt; #{id} ORDER BY id DESC LIMIT 1
+    </select>
+
+    <select id="streamRange" resultMap="entryMap" fetchSize="1000" resultOrdered="true">
+        SELECT * FROM audit_log WHERE id BETWEEN #{fromId} AND #{toId} ORDER BY id
+    </select>
 </mapper>
