@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import com.fde.template.common.api.ApiResponse;
 import com.fde.template.common.api.ApiResponse.FieldErrorDetail;
+import com.fde.template.common.audit.AuditLogInterceptor;
 import com.fde.template.security.PasswordChangeRequiredException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -20,6 +21,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -172,6 +175,7 @@ public class GlobalExceptionHandler {
         // 위에서 개별 처리하지 않은 Spring MVC 표준 예외(415 Unsupported Media Type, 406 등)는 원래 4xx 상태 유지
         if (e instanceof ErrorResponse er && er.getStatusCode().is4xxClientError()) {
             log.warn("[ClientError] status={} {}", er.getStatusCode().value(), e.getMessage());
+            rememberForAudit(CommonErrorCode.INVALID_INPUT);
             return ResponseEntity.status(er.getStatusCode())
                     .body(ApiResponse.fail(CommonErrorCode.INVALID_INPUT, CommonErrorCode.INVALID_INPUT.message(), null));
         }
@@ -189,7 +193,16 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code, String message,
                                                              List<FieldErrorDetail> errors) {
+        rememberForAudit(code);
         return ResponseEntity.status(code.status()).body(ApiResponse.fail(code, message, errors));
+    }
+
+    /** 감사 기록(@AuditLog)이 실패 행에 에러 코드를 남기도록 요청 속성에 둔다 */
+    private static void rememberForAudit(ErrorCode code) {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            attributes.setAttribute(AuditLogInterceptor.ERROR_CODE_ATTRIBUTE, code.code(), RequestAttributes.SCOPE_REQUEST);
+        }
     }
 
     /** Spring Security JWT 검증 실패 메시지에 "expired" 가 포함되면 만료로 판단 (프론트 refresh 분기용) */
