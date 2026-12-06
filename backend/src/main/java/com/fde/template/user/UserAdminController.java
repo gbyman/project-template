@@ -2,6 +2,8 @@ package com.fde.template.user;
 
 import static com.fde.template.common.api.ApiResponse.ok;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.fde.template.common.api.ApiResponse;
@@ -10,6 +12,7 @@ import com.fde.template.common.api.PageResponse;
 import com.fde.template.common.audit.AuditActions;
 import com.fde.template.common.audit.AuditContext;
 import com.fde.template.common.audit.AuditLog;
+import com.fde.template.common.util.DateTimeUtils;
 import com.fde.template.user.dto.UserAdminDtos.PasswordResetRequest;
 import com.fde.template.user.dto.UserAdminDtos.RoleChangeRequest;
 import com.fde.template.user.dto.UserAdminDtos.UserCreateRequest;
@@ -17,8 +20,11 @@ import com.fde.template.user.dto.UserAdminDtos.UserRow;
 import com.fde.template.user.dto.UserAdminDtos.UserSearchCondition;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -37,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserAdminController {
 
     private static final String TARGET_USER = "USER";
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final UserAdminService userAdminService;
 
@@ -49,6 +56,18 @@ public class UserAdminController {
         // 화면에 이름·이메일이 보인 정보주체 = 이 페이지의 사용자
         AuditContext.targets(TARGET_USER, result.content().stream().map(UserRow::loginId).toList());
         return ok(result);
+    }
+
+    @Operation(summary = "사용자 목록 엑셀 (개인정보 다운로드)",
+            description = "목록과 같은 검색 조건 기준 전체. X-Access-Reason 헤더(사유, UTF-8 percent-encoding) 필수 - 없으면 400. 전화번호 제외")
+    @AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, targetType = TARGET_USER, requireReason = true)
+    @GetMapping("/excel")
+    public void excel(@Valid @ModelAttribute UserSearchCondition cond, HttpServletResponse response) throws IOException {
+        String filename = "사용자_" + DateTimeUtils.now().format(DateTimeUtils.DATE_TIME_COMPACT) + ".xlsx";
+        response.setContentType(XLSX);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString());
+        AuditContext.count(userAdminService.exportExcel(cond, response.getOutputStream()));
     }
 
     @Operation(summary = "사용자 등록", description = "첫 로그인 때 비밀번호 변경을 강제한다")

@@ -42,6 +42,15 @@
          LIMIT #{limit} OFFSET #{offset}
     </select>
 
+    <select id="streamForExcel" resultMap="userRowMap" fetchSize="1000" resultOrdered="true">
+        SELECT u.id, u.login_id, u.name, u.email, u.role, u.enabled,
+               (u.locked_until IS NOT NULL AND u.locked_until &gt; #{now}) AS locked,
+               u.password_change_required, u.created_at
+          FROM users u
+        <include refid="searchWhere"/>
+         ORDER BY u.created_at DESC, u.id DESC
+    </select>
+
     <select id="count" resultType="long">
         SELECT COUNT(*)
           FROM users u

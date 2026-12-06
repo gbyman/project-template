@@ -1,12 +1,17 @@
 package com.fde.template.user;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.LocalDateTime;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 import com.fde.template.auth.RefreshTokenRepository;
 import com.fde.template.common.api.PageQuery;
 import com.fde.template.common.api.PageResponse;
+import com.fde.template.common.excel.ExcelColumn;
+import com.fde.template.common.excel.ExcelExporter;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.security.SecurityUtils;
@@ -16,6 +21,7 @@ import com.fde.template.user.dto.UserAdminDtos.UserSearchCondition;
 import com.fde.template.user.mapper.UserQueryMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.cursor.Cursor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +44,15 @@ public class UserAdminService {
             "name", "u.name",
             "createdAt", "u.created_at");
 
+    /** 엑셀 열 - 전화번호(암호화 컬럼)는 내려보내지 않는다 */
+    private static final List<ExcelColumn<UserRow>> EXCEL_COLUMNS = List.of(
+            ExcelColumn.of("아이디", UserRow::loginId, 20),
+            ExcelColumn.of("이름", UserRow::name, 15),
+            ExcelColumn.of("이메일", UserRow::email, 30),
+            ExcelColumn.of("역할", UserRow::role, 10),
+            ExcelColumn.of("상태", row -> row.enabled() ? "사용" : "중지", 10),
+            ExcelColumn.of("등록일시", UserRow::createdAt, 20));
+
     private final UserRepository userRepository;
     private final UserQueryMapper userQueryMapper;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -49,6 +64,44 @@ public class UserAdminService {
         List<UserRow> rows = userQueryMapper.search(cond, SORT_COLUMNS.get(sortKey), page.asc(), LocalDateTime.now(),
                 page.offset(), page.size());
         return PageResponse.of(rows, page, userQueryMapper.count(cond));
+    }
+
+    /** 엑셀 다운로드 (검색 조건 기준 전체, 스트리밍). @return 내려보낸 행 수 (감사 기록 건수) */
+    public int exportExcel(UserSearchCondition cond, OutputStream out) {
+        try (Cursor<UserRow> cursor = userQueryMapper.streamForExcel(cond, LocalDateTime.now())) {
+            CountingRows rows = new CountingRows(cursor);
+            ExcelExporter.write(out, "사용자", EXCEL_COLUMNS, rows);
+            return rows.count;
+        } catch (IOException e) {
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
+    }
+
+    /** 엑셀에 쓴 행 수를 센다 */
+    private static final class CountingRows implements Iterable<UserRow> {
+        private final Iterable<UserRow> source;
+        private int count;
+
+        CountingRows(Iterable<UserRow> source) {
+            this.source = source;
+        }
+
+        @Override
+        public Iterator<UserRow> iterator() {
+            Iterator<UserRow> it = source.iterator();
+            return new Iterator<>() {
+                @Override
+                public boolean hasNext() {
+                    return it.hasNext();
+                }
+
+                @Override
+                public UserRow next() {
+                    count++;
+                    return it.next();
+                }
+            };
+        }
     }
 
     /** 등록 - 첫 로그인 때 비밀번호 변경 강제 */
