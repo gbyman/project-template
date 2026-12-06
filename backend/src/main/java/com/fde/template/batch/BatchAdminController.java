@@ -14,6 +14,8 @@ import com.fde.template.batch.dto.BatchDtos.BatchJobInfo;
 import com.fde.template.common.api.PageQuery;
 import com.fde.template.common.api.PageResponse;
 import com.fde.template.common.api.ApiResponse;
+import com.fde.template.common.audit.AuditActions;
+import com.fde.template.common.audit.AuditLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -57,6 +59,7 @@ public class BatchAdminController {
     }
 
     @Operation(summary = "등록된 배치 동기 실행 (결과 반환). 파라미터는 query string")
+    @AuditLog(action = AuditActions.BATCH_RUN, targetType = "BATCH_JOB", target = "name")
     @PostMapping("/{name}")
     public ApiResponse<BatchResult> run(@PathVariable String name, @RequestParam Map<String, String> query) {
         Prepared prepared = batchAdminService.prepare(name, query);
@@ -64,6 +67,7 @@ public class BatchAdminController {
     }
 
     @Operation(summary = "등록된 배치 비동기 실행 (즉시 202 반환, 결과는 로그/배치 메타테이블 확인)")
+    @AuditLog(action = AuditActions.BATCH_RUN, targetType = "BATCH_JOB", target = "name")
     @PostMapping("/{name}/async")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ApiResponse<Void> runAsync(@PathVariable String name, @RequestParam Map<String, String> query) {
@@ -94,6 +98,7 @@ public class BatchAdminController {
     }
 
     @Operation(summary = "멈춘 실행 정리", description = "서버가 도중에 멈춰 실행 중으로 남은 실행을 FAILED 로 정리한다. 끝난 실행은 409 B002")
+    @AuditLog(action = AuditActions.BATCH_RECOVER, targetType = "BATCH_EXECUTION", target = "id")
     @PostMapping("/executions/{id}/recover")
     public ApiResponse<Void> recover(@PathVariable long id) {
         batchAdminService.recover(id);

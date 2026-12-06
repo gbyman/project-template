@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import com.fde.template.common.api.ApiResponse;
+import com.fde.template.common.audit.AuditActions;
+import com.fde.template.common.audit.AuditLog;
 import com.fde.template.common.exception.BusinessException;
 import com.fde.template.common.exception.CommonErrorCode;
 import com.fde.template.security.SecurityUtils;
@@ -65,6 +67,7 @@ public class FileController {
     }
 
     @Operation(summary = "파일 다운로드")
+    @AuditLog(action = AuditActions.FILE_DOWNLOAD, targetType = "ATTACHMENT", target = "id")
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<Resource> download(@PathVariable Long id) {

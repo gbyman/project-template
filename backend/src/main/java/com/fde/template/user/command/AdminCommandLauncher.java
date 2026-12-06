@@ -11,6 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.fde.template.common.audit.AuditEvent;
+import com.fde.template.common.audit.AuditLogWriter;
+import com.fde.template.common.audit.AuditResult;
 import com.fde.template.user.PasswordPolicy;
 import com.fde.template.user.User;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -101,13 +104,21 @@ public final class AdminCommandLauncher {
                         "logging.level." + source.getPackageName() + "=INFO")
                 .run(args)) {
             AdminAccountService service = context.getBean(AdminAccountService.class);
-            if (CREATE_ADMIN.equals(command)) {
-                service.createFirstAdmin(loginId, name, password);
-                out.println("✔ 관리자 생성 완료: " + loginId);
-            } else {
-                service.resetAdminPassword(loginId, password);
-                out.println("✔ 관리자 비밀번호 재설정 완료: " + loginId);
+            // 운영 명령도 감사 로그에 남긴다 (행위자 'command', 웹 요청이 아니므로 IP 없음)
+            AuditLogWriter audit = context.getBean(AuditLogWriter.class);
+            try {
+                if (CREATE_ADMIN.equals(command)) {
+                    service.createFirstAdmin(loginId, name, password);
+                    out.println("✔ 관리자 생성 완료: " + loginId);
+                } else {
+                    service.resetAdminPassword(loginId, password);
+                    out.println("✔ 관리자 비밀번호 재설정 완료: " + loginId);
+                }
+            } catch (RuntimeException e) {
+                audit.write(AuditEvent.command(command, loginId, AuditResult.FAILURE));
+                throw e;
             }
+            audit.write(AuditEvent.command(command, loginId, AuditResult.SUCCESS));
             return 0;
         } catch (AdminCommandException e) {
             err.println(e.getMessage());

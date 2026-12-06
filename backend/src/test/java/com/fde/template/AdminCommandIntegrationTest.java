@@ -6,8 +6,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
 
+import com.fde.template.common.audit.AuditActions;
+import com.fde.template.support.AuditRows;
 import com.fde.template.user.User;
 import com.fde.template.user.UserRepository;
 import com.fde.template.user.UserRole;
@@ -99,5 +102,30 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
         assertThat(out.toString(StandardCharsets.UTF_8)).contains("✔ 관리자 비밀번호 재설정 완료: " + loginId);
         assertThat(passwordEncoder.matches("Reset5678!y",
                 userRepository.findByLoginId(loginId).orElseThrow().getPassword())).isTrue();
+    }
+
+    @Test
+    void createAdminCommandIsAudited() {
+        String loginId = uniqueId();
+        assertThat(run("Boot1234!x\n", "create-admin", "--login-id=" + loginId, "--name=감사")).isZero();
+
+        Map<String, Object> row = AuditRows.latestByTarget(jdbcTemplate, AuditActions.ADMIN_COMMAND, loginId);
+        assertThat(row).isNotNull()
+                .containsEntry("actor_login_id", "command").containsEntry("target_type", "USER")
+                .containsEntry("detail", "create-admin").containsEntry("result", "SUCCESS");
+        assertThat(row.get("actor_id")).isNull();
+        assertThat(row.get("client_ip")).isNull();
+    }
+
+    @Test
+    void failedCommandIsAudited() {
+        String loginId = uniqueId();
+        userRepository.save(new User(loginId, passwordEncoder.encode("Boot1234!x"), "일반", null, null, UserRole.USER));
+
+        assertThat(run("Reset5678!y\n", "reset-admin-password", "--login-id=" + loginId)).isEqualTo(1);
+
+        Map<String, Object> row = AuditRows.latestByTarget(jdbcTemplate, AuditActions.ADMIN_COMMAND, loginId);
+        assertThat(row).isNotNull()
+                .containsEntry("detail", "reset-admin-password").containsEntry("result", "FAILURE");
     }
 }
