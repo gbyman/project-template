@@ -55,7 +55,10 @@ if [[ "$CODE" == 200 && "$BODY" == *'<div id="root"'* ]]; then pass "화면 (GET
 request GET /healthz
 if [[ "$CODE" == 200 ]]; then pass "nginx 헬스체크 (GET /healthz)"; else fail "nginx 헬스체크 (GET /healthz)"; fi
 
-request POST /api/auth/login -H 'Content-Type: application/json' \
+# 브라우저와 같은 Origin 을 보내 nginx 뒤에서 동일 출처로 인식하는지도 확인한다.
+AUTHORITY="${BASE_URL#*://}"
+ORIGIN="${BASE_URL%%://*}://${AUTHORITY%%/*}"
+request POST /api/auth/login -H "Origin: $ORIGIN" -H 'Content-Type: application/json' \
   --data "{\"loginId\":\"$LOGIN_ID\",\"password\":\"$PASSWORD\"}"
 TOKEN="$(printf '%s' "$BODY" | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')"
 if [[ "$CODE" == 200 && -n "$TOKEN" ]]; then pass "로그인 ($LOGIN_ID)"; else fail "로그인 ($LOGIN_ID)"; fi
