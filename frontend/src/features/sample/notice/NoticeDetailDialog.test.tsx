@@ -3,7 +3,7 @@ import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthStore, type AuthUser } from '@/shared/auth/authStore'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
-import { ok, server } from '@/test/server'
+import { fail, ok, server } from '@/test/server'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
 import type { NoticeDetail } from './types'
 
@@ -45,5 +45,16 @@ describe('NoticeDetailDialog buttons', () => {
     await renderAs(testAdmin, 'someone-else')
     expect(screen.getByRole('button', { name: '수정' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument()
+  })
+})
+
+describe('NoticeDetailDialog load failure', () => {
+  it('shows the error instead of an endless skeleton', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    server.use(http.get('/api/notices/7', () => fail(404, 'N001', '공지사항을 찾을 수 없습니다.')))
+    renderWithProviders(<NoticeDetailDialog noticeId={7} onClose={vi.fn()} onEdit={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: '공지사항을 불러오지 못했습니다' })).toBeInTheDocument()
+    expect(screen.getByText(/공지사항을 찾을 수 없습니다/)).toBeInTheDocument()
   })
 })

@@ -31,6 +31,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -89,6 +91,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .bearerTokenResolver(cookieAuthAwareBearerTokenResolver())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
@@ -99,6 +102,18 @@ public class SecurityConfig {
                 .addFilterAfter(new PasswordChangeRequiredFilter(resolver, passwordChangeAllowed()),
                         BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * 로그인·refresh·로그아웃은 access token 을 쓰지 않는다 (아이디/비밀번호 또는 refresh cookie).
+     * 여기서 Bearer 헤더를 읽으면 만료된 토큰 때문에 401 이 나서 로그아웃이 refresh token 을 지우지 못한다.
+     */
+    static BearerTokenResolver cookieAuthAwareBearerTokenResolver() {
+        PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
+        RequestMatcher tokenless = new OrRequestMatcher(
+                path.matcher("/api/auth/login"), path.matcher("/api/auth/refresh"), path.matcher("/api/auth/logout"));
+        DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+        return request -> tokenless.matches(request) ? null : delegate.resolve(request);
     }
 
     /** 비밀번호 변경이 필요한 토큰(pwc)으로도 호출할 수 있는 요청 - 공개 API + 내 정보 + 비밀번호 변경 */

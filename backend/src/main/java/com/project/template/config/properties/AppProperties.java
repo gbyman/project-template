@@ -27,6 +27,8 @@ public record AppProperties(
             @DefaultValue("project-template") String issuer,
             @DefaultValue("30m") Duration accessTokenTtl,
             @DefaultValue("14d") Duration refreshTokenTtl,
+            /* 회전된 refresh token 을 다시 쓸 수 있는 시간 - 여러 탭이 동시에 refresh 해도 로그아웃되지 않게 */
+            @DefaultValue("10s") Duration refreshReuseGrace,
             /* refresh token cookie 의 Secure 속성 (운영: true) */
             @DefaultValue("true") boolean cookieSecure) {
     }

@@ -1,6 +1,8 @@
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/types'
+import { useAuthStore } from '@/shared/auth/authStore'
+import { testAdmin, testUser } from '@/test/render'
 import { queryClient } from './queryClient'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -68,5 +70,25 @@ describe('queryClient global error toast', () => {
     queryClient.setQueryData(['k'], 'cached')
     await fetchFail()
     expect(toast.error).toHaveBeenCalledWith('오류 500 (문의코드: trace-1)')
+  })
+})
+
+describe('queryClient on session change', () => {
+  afterEach(() => queryClient.clear())
+
+  it('drops cached data when the user logs out or another user logs in', () => {
+    useAuthStore.getState().setSession('tok', testAdmin)
+    queryClient.setQueryData(['users'], ['kim'])
+
+    useAuthStore.getState().setSession('tok2', testAdmin)   // 같은 사용자 토큰 갱신 → 유지
+    expect(queryClient.getQueryData(['users'])).toEqual(['kim'])
+
+    useAuthStore.getState().clear()
+    expect(queryClient.getQueryData(['users'])).toBeUndefined()
+
+    useAuthStore.getState().setSession('tok', testAdmin)
+    queryClient.setQueryData(['users'], ['kim'])
+    useAuthStore.getState().setSession('tok3', testUser)
+    expect(queryClient.getQueryData(['users'])).toBeUndefined()
   })
 })

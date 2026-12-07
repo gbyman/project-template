@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from '@/shared/ui/skeleton'
 import { formatDateTime } from '@/shared/lib/date'
 import { formatNumber } from '@/shared/lib/utils'
+import { isApiError } from '@/shared/api/types'
 import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 import { useDeleteNotice, useNoticeDetail } from './api'
 import { CATEGORY_LABEL, type NoticeDetail } from './types'
@@ -19,7 +20,7 @@ interface Props {
 }
 
 export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
-  const { data, isLoading } = useNoticeDetail(noticeId)
+  const { data, isError, error } = useNoticeDetail(noticeId)
   const deleteMutation = useDeleteNotice()
   const user = useAuthStore((s) => s.user)
   const admin = isAdmin(user)
@@ -38,7 +39,17 @@ export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
     <>
       <Dialog open={noticeId != null} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="sm:max-w-2xl">
-          {isLoading || !data ? (
+          {isError ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>공지사항을 불러오지 못했습니다</DialogTitle>
+                <DialogDescription>{isApiError(error) ? error.displayMessage : '잠시 후 다시 시도해 주세요.'}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button onClick={onClose}>닫기</Button>
+              </DialogFooter>
+            </>
+          ) : !data ? (
             <div className="grid gap-3">
               <Skeleton className="h-6 w-2/3" />
               <Skeleton className="h-4 w-1/3" />

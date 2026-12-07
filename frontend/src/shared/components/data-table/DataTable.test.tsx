@@ -56,6 +56,12 @@ describe('DataTable', () => {
     expect(onSortingChange).toHaveBeenCalledWith([{ id: 'title', desc: false }])
   })
 
+  it('toggles back to ascending instead of removing the sort when sorted descending', async () => {
+    const { user, onSortingChange } = renderTable({ sorting: [{ id: 'title', desc: true }] })
+    await user.click(screen.getByRole('button', { name: /제목/ }))
+    expect(onSortingChange).toHaveBeenCalledWith([{ id: 'title', desc: false }])
+  })
+
   it('toggles to descending when already sorted ascending', async () => {
     const { user, onSortingChange } = renderTable({ sorting: [{ id: 'title', desc: false }] })
     await user.click(screen.getByRole('button', { name: '제목' }))

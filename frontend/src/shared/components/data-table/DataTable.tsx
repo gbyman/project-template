@@ -74,6 +74,8 @@ export function DataTable<TData>({
     manualPagination: true,
     manualSorting: true,
     enableMultiSort: false,
+    // 서버 정렬은 항상 한 컬럼 - 정렬 해제 단계를 두면 기본 정렬 컬럼(DESC)이 ASC 로 바뀌지 않는다 (asc ↔ desc 만 오간다)
+    enableSortingRemoval: false,
     onSortingChange: (updater) => {
       const next = typeof updater === 'function' ? updater(sorting) : updater
       onSortingChange?.(next)

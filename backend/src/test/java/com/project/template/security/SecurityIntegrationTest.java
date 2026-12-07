@@ -19,6 +19,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.project.template.ApiIntegrationTestBase;
+import com.project.template.common.crypto.HashUtils;
 import com.project.template.user.User;
 import com.project.template.user.UserRole;
 import jakarta.servlet.http.Cookie;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -41,6 +43,9 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
     SecretKey jwtSecretKey;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     /** 테스트용 JWT 직접 생성 (서명 키 / 만료 / issuer 를 조작) */
     private String token(SecretKey key, User user, String issuer, Instant issuedAt, Instant expiresAt) {
@@ -184,10 +189,34 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
                     .andReturn();
             assertThat(refreshCookie(rotated).getValue()).isNotEqualTo(first.getValue());
 
-            // 탈취된 이전 토큰 재사용 → 거부
+            // grace(app.jwt.refresh-reuse-grace)가 지난 이전 토큰 재사용 → 거부
+            jdbcTemplate.update("UPDATE refresh_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
+                    HashUtils.sha256Hex(first.getValue()));
             mvc.perform(post("/api/auth/refresh").cookie(first))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("A004"));
+        }
+
+        @Test
+        void concurrentRefreshWithSameCookie_bothSucceedWithinGrace() throws Exception {
+            User user = createUser(UserRole.USER);
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
+
+            // 여러 탭이 같은 cookie 로 거의 동시에 refresh (브라우저 복원 등)
+            mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isOk());
+            mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isOk());
+        }
+
+        @Test
+        void logoutWithExpiredAccessToken_stillRevokesRefreshToken() throws Exception {
+            User user = createUser(UserRole.USER);
+            Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
+            Instant past = Instant.now().minusSeconds(3600);
+
+            mvc.perform(post("/api/auth/logout").cookie(cookie)
+                            .header(AUTHORIZATION, token(jwtSecretKey, user, "project-template", past, past.plusSeconds(600))))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
         }
 
         @Test

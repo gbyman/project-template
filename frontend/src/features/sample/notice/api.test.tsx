@@ -39,12 +39,31 @@ describe('useNoticeList', () => {
 
     const { wrapper } = wrapperWith()
     const { result } = renderHook(
-      () => useNoticeList({ keyword: '', category: 'SYSTEM', fromDate: undefined }, { page: 2, size: 20 }),
+      () => useNoticeList({ keyword: '', category: 'SYSTEM', from: undefined }, { page: 2, size: 20 }),
       { wrapper },
     )
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(Object.fromEntries(query!)).toEqual({ category: 'SYSTEM', page: '2', size: '20' })
+  })
+
+  it('sends toExclusive as the day after to', async () => {
+    let query: URLSearchParams | undefined
+    server.use(
+      http.get('/api/notices', ({ request }) => {
+        query = new URL(request.url).searchParams
+        return ok(emptyPage)
+      }),
+    )
+
+    const { wrapper } = wrapperWith()
+    const { result } = renderHook(
+      () => useNoticeList({ from: '2026-12-01', to: '2026-12-31' }, { page: 0, size: 20 }),
+      { wrapper },
+    )
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(Object.fromEntries(query!)).toEqual({ from: '2026-12-01', toExclusive: '2027-01-01', page: '0', size: '20' })
   })
 })
 

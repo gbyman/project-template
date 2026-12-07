@@ -46,4 +46,14 @@ public class RefreshToken {
     public boolean isExpired() {
         return DateTimeUtils.now().isAfter(expiresAt);
     }
+
+    /**
+     * 회전(rotation) - 바로 지우지 않고 grace 동안만 더 쓸 수 있게 만료를 앞당긴다.
+     * 여러 탭이 같은 cookie 로 동시에 refresh 해도 뒤에 온 요청이 실패하지 않는다. 만료 후에는 정리 스케줄러가 지운다.
+     */
+    public void rotate(LocalDateTime graceUntil) {
+        if (graceUntil.isBefore(expiresAt)) {
+            this.expiresAt = graceUntil;
+        }
+    }
 }

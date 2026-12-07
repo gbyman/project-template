@@ -20,7 +20,7 @@ import { NoticeDetailDialog } from './NoticeDetailDialog'
 import { NoticeFormDialog } from './NoticeFormDialog'
 import { CATEGORY_LABEL, NOTICE_CATEGORIES, type NoticeCategory, type NoticeDetail, type NoticeRow, type NoticeSearch } from './types'
 
-const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, fromDate: '', toDate: '' }
+const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, from: '', to: '' }
 
 /**
  * [샘플] 목록 화면 표준 구성
@@ -147,15 +147,15 @@ export default function NoticeListPage() {
                 <Input
                   type="date"
                   className="w-40"
-                  value={form.fromDate ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, fromDate: e.target.value }))}
+                  value={form.from ?? ''}
+                  onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
                 />
                 <span className="text-muted-foreground">~</span>
                 <Input
                   type="date"
                   className="w-40"
-                  value={form.toDate ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, toDate: e.target.value }))}
+                  value={form.to ?? ''}
+                  onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
                 />
               </div>
             </div>

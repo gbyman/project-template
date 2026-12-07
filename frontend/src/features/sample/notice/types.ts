@@ -29,11 +29,12 @@ export interface NoticeDetail extends NoticeRow {
   updatedAt: string
 }
 
+/** 검색 조건 - to 는 화면에서 고른 끝 날짜(포함). API 로는 다음 날을 toExclusive 로 보낸다 */
 export interface NoticeSearch {
   keyword?: string
   category?: NoticeCategory
-  fromDate?: string
-  toDate?: string
+  from?: string
+  to?: string
 }
 
 export interface NoticeForm {

@@ -30,6 +30,8 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final AppProperties.Jwt jwtProps;
     private final AppProperties.Login loginProps;
+    /** 없는 아이디도 bcrypt 비교를 한 번 해서 응답 시간으로 계정 존재 여부가 드러나지 않게 한다 */
+    private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
@@ -40,6 +42,7 @@ public class AuthService {
         this.jwtTokenProvider = jwtTokenProvider;
         this.jwtProps = properties.jwt();
         this.loginProps = properties.login();
+        this.dummyPasswordHash = passwordEncoder.encode(HashUtils.randomToken(16));
     }
 
     /**
@@ -48,9 +51,12 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public TokenResult login(String loginId, String rawPassword) {
-        User user = userRepository.findByLoginId(loginId)
-                // 계정 존재 여부를 노출하지 않도록 동일한 메시지
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_CREDENTIALS));
+        User user = userRepository.findByLoginId(loginId).orElse(null);
+        if (user == null) {
+            // 계정 존재 여부를 노출하지 않도록 같은 메시지 + 같은 비용(bcrypt 1회)
+            passwordEncoder.matches(rawPassword, dummyPasswordHash);
+            throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
+        }
         LocalDateTime now = DateTimeUtils.now();
         if (user.isLocked(now)) {
             log.warn("[Login] locked loginId={} until={}", loginId, user.getLockedUntil());
@@ -68,7 +74,10 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /** Refresh Token Rotation: 사용된 토큰은 즉시 폐기하고 새 토큰 발급 */
+    /**
+     * Refresh Token Rotation: 사용된 토큰은 app.jwt.refresh-reuse-grace 뒤에 폐기하고 새 토큰 발급.
+     * grace 동안의 재사용은 동시 refresh(여러 탭·브라우저 복원)로 보고 허용한다.
+     */
     @Transactional
     public TokenResult refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -79,7 +88,7 @@ public class AuthService {
         if (stored.isExpired()) {
             throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);   // 만료 토큰은 정리 스케줄러가 삭제
         }
-        refreshTokenRepository.delete(stored);
+        stored.rotate(DateTimeUtils.now().plus(jwtProps.refreshReuseGrace()));
         User user = userRepository.findById(stored.getUserId())
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN));

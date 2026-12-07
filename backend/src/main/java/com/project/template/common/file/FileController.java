@@ -19,6 +19,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,13 +55,31 @@ public class FileController {
             throw new BusinessException(CommonErrorCode.FILE_EMPTY);
         }
         String originalName = file.getOriginalFilename() == null ? "unknown" : file.getOriginalFilename();
+        String key;
         try (InputStream in = file.getInputStream()) {
-            String key = fileStorage.store(in, originalName);
-            Attachment saved = attachmentRepository.save(
-                    new Attachment(originalName, key, file.getContentType(), file.getSize()));
-            return ok(new UploadResponse(saved.getId(), originalName, saved.getSizeBytes()));
+            key = fileStorage.store(in, originalName);
         } catch (IOException e) {
             throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
+        try {
+            Attachment saved = attachmentRepository.save(
+                    new Attachment(originalName, key, normalizeContentType(file.getContentType()), file.getSize()));
+            return ok(new UploadResponse(saved.getId(), originalName, saved.getSizeBytes()));
+        } catch (RuntimeException e) {
+            fileStorage.delete(key);   // DB 저장 실패 → 디스크에 주인 없는 파일을 남기지 않는다
+            throw e;
+        }
+    }
+
+    /** 클라이언트가 보낸 Content-Type 은 검증되지 않은 값 → 해석할 수 없으면 octet-stream (다운로드 때 500 방지) */
+    private static String normalizeContentType(String contentType) {
+        if (contentType == null) {
+            return null;
+        }
+        try {
+            return MediaType.parseMediaType(contentType).toString();
+        } catch (InvalidMediaTypeException e) {
+            return MediaType.APPLICATION_OCTET_STREAM_VALUE;
         }
     }
 

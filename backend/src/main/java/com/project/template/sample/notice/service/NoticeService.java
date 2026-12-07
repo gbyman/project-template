@@ -102,9 +102,14 @@ public class NoticeService {
         notice.update(req.title(), req.content(), req.category(), req.pinned());
     }
 
+    /** 작성자 본인 또는 ADMIN 만 삭제 (컨트롤러는 ADMIN 만 열어 두었지만 서비스에서도 확인한다) */
     @Transactional
     public void delete(Long id) {
-        noticeRepository.delete(findOrThrow(id));
+        Notice notice = findOrThrow(id);
+        if (!SecurityUtils.isOwnerOrAdmin(notice.getCreatedBy())) {
+            throw new BusinessException(NoticeErrorCode.NOTICE_FORBIDDEN);
+        }
+        noticeRepository.delete(notice);
         log.info("[Notice] deleted id={}", id);
     }
 

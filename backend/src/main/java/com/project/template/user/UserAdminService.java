@@ -19,6 +19,7 @@ import com.project.template.user.dto.UserAdminDtos.UserSearchCondition;
 import com.project.template.user.mapper.UserQueryMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,14 +74,17 @@ public class UserAdminService {
     public Long create(UserCreateRequest request) {
         User actor = activeAdminGuard.require();
         if (userRepository.existsByLoginId(request.loginId())) {
-            throw new BusinessException(UserErrorCode.DUPLICATE_LOGIN_ID, "loginId",
-                    UserErrorCode.DUPLICATE_LOGIN_ID.message());
+            throw duplicateLoginId();
         }
         PasswordPolicy.require(request.password(), request.loginId(), "password");
         User user = new User(request.loginId(), passwordEncoder.encode(request.password()), request.name(),
                 request.email(), null, request.role());
         user.requirePasswordChange();
-        userRepository.save(user);
+        try {
+            userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateLoginId();   // 동시에 같은 아이디로 등록 → uk_users_login_id (다른 unique 제약은 없다)
+        }
         log.info("[User] created loginId={} role={} by={}", user.getLoginId(), user.getRole(), actor.getLoginId());
         return user.getId();
     }
@@ -164,4 +168,7 @@ public class UserAdminService {
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.FORBIDDEN));
     }
 
+    private static BusinessException duplicateLoginId() {
+        return new BusinessException(UserErrorCode.DUPLICATE_LOGIN_ID, "loginId", UserErrorCode.DUPLICATE_LOGIN_ID.message());
+    }
 }

@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { isApiError } from '@/shared/api/types'
+import { useAuthStore } from '@/shared/auth/authStore'
 
 /**
  * 전역 에러 처리 정책
@@ -37,4 +38,14 @@ export const queryClient = new QueryClient({
       }
     },
   }),
+})
+
+/**
+ * 로그아웃 · refresh 실패 · 다른 사용자로 로그인 → 이전 사용자의 조회 캐시를 비운다.
+ * 같은 탭의 다음 사용자가 staleTime 동안 남은 응답(개인정보 포함)을 보지 않게 한다.
+ */
+useAuthStore.subscribe((state, prev) => {
+  if (prev.user && state.user?.id !== prev.user.id) {
+    queryClient.clear()
+  }
 })

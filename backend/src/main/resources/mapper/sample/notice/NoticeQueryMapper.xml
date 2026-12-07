@@ -40,11 +40,11 @@
             <if test="cond.category() != null">
                 AND n.category = #{cond.category}
             </if>
-            <if test="cond.fromDate() != null">
+            <if test="cond.from() != null">
                 AND n.created_at &gt;= #{cond.fromDateTime}
             </if>
-            <if test="cond.toDate() != null">
-                AND n.created_at &lt; #{cond.toDateTimeExclusive}
+            <if test="cond.toExclusive() != null">
+                AND n.created_at &lt; #{cond.toExclusiveDateTime}
             </if>
         </where>
     </sql>

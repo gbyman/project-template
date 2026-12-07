@@ -36,19 +36,20 @@ public final class NoticeDtos {
             boolean pinned) {
     }
 
-    /** 목록 검색 조건 (query string). MyBatis 동적 SQL 파라미터로 그대로 사용 */
+    /** 목록 검색 조건 (query string). MyBatis 동적 SQL 파라미터로 그대로 사용. 기간은 [from, toExclusive) */
     public record NoticeSearchCondition(
             @Size(max = 100) String keyword,
             NoticeCategory category,
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) {
 
+        /** created_at(TIMESTAMP) 비교용 [from 0시, toExclusive 0시) */
         public LocalDateTime fromDateTime() {
-            return DateTimeUtils.startOfDay(fromDate);
+            return DateTimeUtils.startOfDay(from);
         }
 
-        public LocalDateTime toDateTimeExclusive() {
-            return DateTimeUtils.endOfDayExclusive(toDate);
+        public LocalDateTime toExclusiveDateTime() {
+            return DateTimeUtils.startOfDay(toExclusive);
         }
     }
 
