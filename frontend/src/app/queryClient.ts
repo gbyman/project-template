@@ -1,7 +1,8 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { isApiError } from '@/shared/api/types'
+import { DEFAULT_ERROR_MESSAGE, isApiError } from '@/shared/api/types'
 import { useAuthStore } from '@/shared/auth/authStore'
+import { errorMessage } from '@/shared/lib/form'
 
 /**
  * 전역 에러 처리 정책
@@ -24,18 +25,14 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (query.state.data !== undefined) {
-        toast.error(isApiError(error) ? error.displayMessage : '데이터를 새로고침하지 못했습니다.')
+        toast.error(errorMessage(error, '데이터를 새로고침하지 못했습니다.'))
       }
     },
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
-      if (isApiError(error)) {
-        if (error.fieldErrors.length > 0 || error.status === 401) return
-        toast.error(error.displayMessage)
-      } else {
-        toast.error('요청 처리 중 오류가 발생했습니다.')
-      }
+      if (isApiError(error) && (error.fieldErrors.length > 0 || error.status === 401)) return
+      toast.error(errorMessage(error, DEFAULT_ERROR_MESSAGE))
     },
   }),
 })

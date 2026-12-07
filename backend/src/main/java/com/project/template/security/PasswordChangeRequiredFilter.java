@@ -13,8 +13,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * 비밀번호 변경 강제. access token 에 {@code pwc: true} 가 있으면 허용 목록(공개 API + 내 정보 + 비밀번호 변경)
- * 밖의 요청을 403 A103 으로 막는다. 프론트 우회(직접 호출)도 여기서 막힌다.
+ * 비밀번호 변경 강제. access token 에 {@code pwc: true} 가 있으면 허용 목록(내 정보 + 비밀번호 변경)
+ * 밖의 요청을 403 A103 으로 막는다 (공개 API 는 토큰을 읽지 않으므로 대상이 아니다). 프론트 우회(직접 호출)도 여기서 막힌다.
  * 요청마다 DB 를 보지 않고 토큰만 본다 → 변경 후 새로 발급된 토큰에는 claim 이 없다.
  * 응답은 GlobalExceptionHandler 가 만든다. 화면 흐름 제어라 접근 거부 감사 로그(ACCESS_DENIED)에는 남기지 않는다.
  */

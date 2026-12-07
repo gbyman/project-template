@@ -39,7 +39,7 @@ public class AuditLogQueryService {
                 blankToNull(cond.actor()), blankToNull(cond.action()),
                 cond.result() == null ? null : cond.result().name(), likePattern(cond.target()));
         List<AuditLogRow> rows = mapper.search(query, page.offset(), page.size());
-        return PageResponse.of(rows, page, mapper.count(query));
+        return PageResponse.of(rows, page, () -> mapper.count(query));
     }
 
     /**

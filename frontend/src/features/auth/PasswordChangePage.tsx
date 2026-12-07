@@ -12,6 +12,7 @@ import { PageHeader } from '@/shared/components/PageHeader'
 import { applyFieldErrors } from '@/shared/lib/form'
 import {
   passwordSchema,
+  PASSWORD_RULE,
   PASSWORD_SAME_AS_CURRENT_MESSAGE,
   PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
 } from '@/shared/lib/password'
@@ -71,7 +72,7 @@ export default function PasswordChangePage() {
 
   return (
     <div className="max-w-md">
-      <PageHeader title="비밀번호 변경" description="10~72자(한글은 1자를 3자로 계산), 영문·숫자·특수문자 중 2종류 이상" />
+      <PageHeader title="비밀번호 변경" description={PASSWORD_RULE} />
       {user?.passwordChangeRequired && (
         <p className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
           처음 로그인했거나 관리자가 초기화한 비밀번호입니다. 새 비밀번호로 바꿔 주세요.

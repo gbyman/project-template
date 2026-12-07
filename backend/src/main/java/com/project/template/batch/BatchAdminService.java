@@ -97,7 +97,7 @@ public class BatchAdminService {
         List<BatchExecutionRow> rows = records.stream()
                 .map(r -> toRow(r, params.getOrDefault(r.id(), Map.of())))
                 .toList();
-        return PageResponse.of(rows, page, batchQueryMapper.count(cond));
+        return PageResponse.of(rows, page, () -> batchQueryMapper.count(cond));
     }
 
     /** 실행 상세 (단계별 결과·실패 메시지·마지막 갱신). 없으면 404 */

@@ -1,6 +1,5 @@
 import * as React from 'react'
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
-import { cn } from '@/shared/lib/utils'
 import { buttonVariants } from './button'
 
 /* 삭제 확인 등 "취소/확인" 이 필요한 모달 (window.confirm 대체) */
@@ -41,7 +40,7 @@ export function ConfirmDialog({
               {cancelText}
             </AlertDialogPrimitive.Cancel>
             <AlertDialogPrimitive.Action
-              className={cn(buttonVariants({ variant: destructive ? 'destructive' : 'default' }))}
+              className={buttonVariants({ variant: destructive ? 'destructive' : 'default' })}
               onClick={onConfirm}
             >
               {confirmText}

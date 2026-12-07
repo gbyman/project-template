@@ -166,6 +166,15 @@ describe('streamSse', () => {
     expect(useAuthStore.getState().status).toBe('anonymous')
   })
 
+  it('marks the session as needing a password change on a pre-stream A103', async () => {
+    server.use(mock.post(PATH, () => fail(403, 'A103', '비밀번호를 변경해야 합니다.')))
+
+    const error = await errorOf(streamSse(PATH, {}, { onDelta: () => {} }))
+
+    expect(error).toMatchObject({ code: 'A103' })
+    expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(true)
+  })
+
   it('maps a pre-stream 400 ApiResponse to ApiError with fieldErrors', async () => {
     server.use(
       mock.post(PATH, () =>

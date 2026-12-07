@@ -3,7 +3,7 @@ package com.project.template.sample.notice.dto;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.api.DateRangeCondition;
 import com.project.template.sample.notice.domain.Notice;
 import com.project.template.sample.notice.domain.NoticeCategory;
 import jakarta.validation.constraints.NotBlank;
@@ -41,16 +41,7 @@ public final class NoticeDtos {
             @Size(max = 100) String keyword,
             NoticeCategory category,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) {
-
-        /** created_at(TIMESTAMP) 비교용 [from 0시, toExclusive 0시) */
-        public LocalDateTime fromDateTime() {
-            return DateTimeUtils.startOfDay(from);
-        }
-
-        public LocalDateTime toExclusiveDateTime() {
-            return DateTimeUtils.startOfDay(toExclusive);
-        }
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) implements DateRangeCondition {
     }
 
     // ---------------- Response ----------------

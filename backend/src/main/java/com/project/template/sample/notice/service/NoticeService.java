@@ -60,8 +60,7 @@ public class NoticeService {
         String sortKey = page.safeSort(SORT_COLUMNS.keySet(), "createdAt");
         List<NoticeRow> rows = noticeQueryMapper.search(cond, SORT_COLUMNS.get(sortKey), page.asc(),
                 page.offset(), page.size());
-        long total = noticeQueryMapper.count(cond);
-        return PageResponse.of(rows, page, total);
+        return PageResponse.of(rows, page, () -> noticeQueryMapper.count(cond));
     }
 
     public List<NoticeCategoryStat> statsByCategory() {

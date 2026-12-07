@@ -1,7 +1,7 @@
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
 import { useAuthStore } from '@/shared/auth/authStore'
-import { refreshAccessToken } from './client'
+import { onApiError, refreshAccessToken } from './client'
 import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER } from './types'
 
 /**
@@ -40,10 +40,11 @@ export async function streamSse(path: string, body: unknown, { onDelta, signal }
   if (!res.ok || !res.body) {
     const error = await errorFromResponse(res)
     signal?.throwIfAborted() // 에러 본문을 읽다가 중지됐으면 HTTP 에러가 아니라 중지
+    onApiError(error)
     throw error
   }
 
-  const traceId = res.headers.get('x-trace-id') ?? undefined
+  const traceId = res.headers.get(TRACE_ID_HEADER) ?? undefined
   try {
     for await (const { event, data } of readEvents(res.body)) {
       if (event === 'delta') {

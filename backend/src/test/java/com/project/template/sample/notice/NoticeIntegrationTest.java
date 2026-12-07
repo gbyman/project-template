@@ -3,6 +3,7 @@ package com.project.template.sample.notice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
+import java.time.LocalDate;
 
 import com.project.template.IntegrationTestBase;
 import com.project.template.batch.BatchJobRunner;
@@ -55,6 +56,22 @@ class NoticeIntegrationTest extends IntegrationTestBase {
 
         assertThat(page.content()).isNotEmpty();
         assertThat(page.content()).allMatch(r -> r.category().equals("EVENT"));
+    }
+
+    @Test
+    void periodSearch_isHalfOpen_fromInclusive_toExclusive() {
+        jdbcTemplate.update("""
+                INSERT INTO notice (title, content, category, pinned, created_at, created_by, updated_at, updated_by)
+                VALUES ('period-in', 'x', 'GENERAL', false, '2001-03-01 00:00:00', 't', now(), 't'),
+                       ('period-last', 'x', 'GENERAL', false, '2001-03-31 23:59:59', 't', now(), 't'),
+                       ('period-out', 'x', 'GENERAL', false, '2001-04-01 00:00:00', 't', now(), 't')
+                """);
+
+        var page = noticeService.search(
+                new NoticeSearchCondition("period-", null, LocalDate.of(2001, 3, 1), LocalDate.of(2001, 4, 1)),
+                PageQuery.of(0, 10));
+
+        assertThat(page.content()).extracting(r -> r.title()).containsExactlyInAnyOrder("period-in", "period-last");
     }
 
     @Test

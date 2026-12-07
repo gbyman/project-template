@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Play, RotateCcw, Search } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL } from '@/shared/components/data-table/sorting'
+import { FilterSelect } from '@/shared/components/FilterSelect'
+import { FormField } from '@/shared/components/FormField'
+import { SearchActions } from '@/shared/components/SearchActions'
 import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
@@ -24,7 +24,6 @@ import {
   type BatchExecutionRow,
   type BatchExecutionSearch,
   type BatchJobInfo,
-  type BatchStatus,
 } from './types'
 
 const INITIAL_SEARCH: BatchExecutionSearch = { jobName: undefined, status: undefined, from: '', to: '' }
@@ -33,7 +32,9 @@ type RunTarget = { job: BatchJobInfo; initial?: Record<string, string> }
 
 /** 배치 관리 (ADMIN) - 수동 실행(선언한 입력값 폼), 정기·수동 실행 이력, 상세·다시 실행·멈춘 실행 정리. 권한은 백엔드가 강제 */
 export default function BatchAdminPage() {
-  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH)
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
+    () => INITIAL_SEARCH,
+  )
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
   /** 실행 직후 잠깐 이력·실행 중 표시를 촘촘히 다시 읽는다 (비동기 실행이라 응답 직후에는 기록이 아직 없을 수 있다) */
@@ -100,7 +101,10 @@ export default function BatchAdminPage() {
 
   return (
     <div>
-      <PageHeader title="배치 관리" description="화면에서 실행한 배치는 바로 끝나지 않을 수 있습니다. 결과는 실행 이력에서 확인하세요." />
+      <PageHeader
+        title="배치 관리"
+        description="화면에서 실행한 배치는 바로 끝나지 않을 수 있습니다. 결과는 실행 이력에서 확인하세요."
+      />
 
       <section className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="실행 가능한 배치">
         {jobsPending ? (
@@ -124,67 +128,48 @@ export default function BatchAdminPage() {
             </Card>
           ))
         ) : (
-          <p className="text-sm text-muted-foreground">등록된 배치가 없습니다. ManualBatchJob 빈을 추가하세요.</p>
+          <p className="text-sm text-muted-foreground">
+            등록된 배치가 없습니다. ManualBatchJob 빈을 추가하세요.
+          </p>
         )}
       </section>
 
       <Card className="mb-4">
         <CardContent className="pt-5">
-          <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[1fr_140px_150px_150px_auto] md:items-end">
-            <div className="grid gap-1.5">
-              <Label>배치</Label>
-              <Select
-                value={form.jobName ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, jobName: v === ALL ? undefined : v }))}
-              >
-                <SelectTrigger aria-label="배치">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {(jobNames ?? []).map((name) => (
-                    <SelectItem key={name} value={name}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>상태</Label>
-              <Select
-                value={form.status ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, status: v === ALL ? undefined : (v as BatchStatus) }))}
-              >
-                <SelectTrigger aria-label="상태">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {BATCH_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {BATCH_STATUS_LABEL[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="from">시작일</Label>
-              <Input id="from" type="date" value={form.from ?? ''} onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="to">종료일</Label>
-              <Input id="to" type="date" value={form.to ?? ''} onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))} />
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onReset}>
-                <RotateCcw /> 초기화
-              </Button>
-              <Button type="submit">
-                <Search /> 조회
-              </Button>
-            </div>
+          <form
+            onSubmit={onSearch}
+            className="grid gap-3 md:grid-cols-[1fr_140px_150px_150px_auto] md:items-end"
+          >
+            <FilterSelect
+              label="배치"
+              value={form.jobName}
+              options={jobNames ?? []}
+              onChange={(v) => setForm((f) => ({ ...f, jobName: v }))}
+            />
+            <FilterSelect
+              label="상태"
+              value={form.status}
+              options={BATCH_STATUSES}
+              optionLabel={(s) => BATCH_STATUS_LABEL[s]}
+              onChange={(v) => setForm((f) => ({ ...f, status: v }))}
+            />
+            <FormField label="시작일" htmlFor="from">
+              <Input
+                id="from"
+                type="date"
+                value={form.from ?? ''}
+                onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="종료일" htmlFor="to">
+              <Input
+                id="to"
+                type="date"
+                value={form.to ?? ''}
+                onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
+              />
+            </FormField>
+            <SearchActions onReset={onReset} />
           </form>
         </CardContent>
       </Card>
@@ -205,7 +190,11 @@ export default function BatchAdminPage() {
         onOpenChange={(open) => !open && setRunTarget(null)}
         onStarted={() => setPollUntil(Date.now() + AFTER_RUN_POLL_MS)}
       />
-      <BatchExecutionDialog executionId={detailId} onOpenChange={(open) => !open && setDetailId(null)} onRerun={rerun} />
+      <BatchExecutionDialog
+        executionId={detailId}
+        onOpenChange={(open) => !open && setDetailId(null)}
+        onRerun={rerun}
+      />
     </div>
   )
 }

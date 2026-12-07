@@ -1,17 +1,19 @@
 package com.project.template.security;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.project.template.common.logging.MdcKeys;
 import com.project.template.config.properties.AppProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -20,10 +22,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -91,7 +90,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .bearerTokenResolver(cookieAuthAwareBearerTokenResolver())
+                        .bearerTokenResolver(publicEndpointsIgnoringBearerTokenResolver())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
@@ -105,27 +104,22 @@ public class SecurityConfig {
     }
 
     /**
-     * 로그인·refresh·로그아웃은 access token 을 쓰지 않는다 (아이디/비밀번호 또는 refresh cookie).
-     * 여기서 Bearer 헤더를 읽으면 만료된 토큰 때문에 401 이 나서 로그아웃이 refresh token 을 지우지 못한다.
+     * 공개 API 는 access token 을 읽지 않는다 (로그인은 아이디/비밀번호, refresh·로그아웃은 refresh cookie).
+     * permitAll 이어도 Bearer 헤더가 오면 검증하므로, 만료된 토큰 때문에 401 이 나서 로그아웃이 refresh token 을 지우지 못한다.
      */
-    static BearerTokenResolver cookieAuthAwareBearerTokenResolver() {
+    static BearerTokenResolver publicEndpointsIgnoringBearerTokenResolver() {
         PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
-        RequestMatcher tokenless = new OrRequestMatcher(
-                path.matcher("/api/auth/login"), path.matcher("/api/auth/refresh"), path.matcher("/api/auth/logout"));
+        RequestMatcher publicEndpoints = new OrRequestMatcher(
+                Arrays.stream(PUBLIC_ENDPOINTS).<RequestMatcher>map(path::matcher).toList());
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
-        return request -> tokenless.matches(request) ? null : delegate.resolve(request);
+        return request -> publicEndpoints.matches(request) ? null : delegate.resolve(request);
     }
 
-    /** 비밀번호 변경이 필요한 토큰(pwc)으로도 호출할 수 있는 요청 - 공개 API + 내 정보 + 비밀번호 변경 */
+    /** 비밀번호 변경이 필요한 토큰(pwc)으로도 호출할 수 있는 요청 - 내 정보 + 비밀번호 변경 (공개 API 는 토큰을 읽지 않는다) */
     static RequestMatcher passwordChangeAllowed() {
         PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
-        List<RequestMatcher> matchers = new ArrayList<>();
-        for (String pattern : PUBLIC_ENDPOINTS) {
-            matchers.add(path.matcher(pattern));
-        }
-        matchers.add(path.matcher(HttpMethod.GET, "/api/auth/me"));
-        matchers.add(path.matcher(HttpMethod.POST, "/api/auth/password"));
-        return new OrRequestMatcher(matchers);
+        return new OrRequestMatcher(
+                path.matcher(HttpMethod.GET, "/api/auth/me"), path.matcher(HttpMethod.POST, "/api/auth/password"));
     }
 
     // ------------------------------------------------------------------
@@ -157,9 +151,7 @@ public class SecurityConfig {
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         // 기본 검증(exp/nbf, clock skew 60s) + issuer 검증
-        OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()));
-        decoder.setJwtValidator(validator);
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.jwt().issuer()));
         return decoder;
     }
 
@@ -192,7 +184,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of("X-Trace-Id", "Content-Disposition"));
+        config.setExposedHeaders(List.of(MdcKeys.TRACE_ID_HEADER, HttpHeaders.CONTENT_DISPOSITION));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

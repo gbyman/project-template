@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { fail, ok, server } from '@/test/server'
 import { testUser } from '@/test/render'
-import { api, http, refreshAccessToken, toApiError } from './client'
+import { api, http, postWithoutToken, refreshAccessToken, toApiError } from './client'
 import { ApiError } from './types'
 
 function axiosError(status: number, data: unknown) {
@@ -160,18 +160,23 @@ describe('http 401 handling (token refresh)', () => {
     expect(refreshCalls).toBe(1)
   })
 
-  it('does not refresh for auth endpoints (wrong password)', async () => {
+  it('does not refresh or send the token for tokenless auth calls (wrong password)', async () => {
+    let authorization: string | null = 'unset'
     let refreshCalls = 0
     server.use(
-      mock.post('/api/auth/login', () => fail(401, 'A003', '아이디 또는 비밀번호가 올바르지 않습니다.')),
+      mock.post('/api/auth/login', ({ request }) => {
+        authorization = request.headers.get('Authorization')
+        return fail(401, 'A003', '아이디 또는 비밀번호가 올바르지 않습니다.')
+      }),
       mock.post('/api/auth/refresh', () => {
         refreshCalls++
         return tokenResponse('fresh')
       }),
     )
 
-    await expect(api.post('/api/auth/login', { loginId: 'x', password: 'y' })).rejects.toMatchObject({ code: 'A003' })
+    await expect(postWithoutToken('/api/auth/login', { loginId: 'x', password: 'y' })).rejects.toMatchObject({ code: 'A003' })
     expect(refreshCalls).toBe(0)
+    expect(authorization).toBeNull()
   })
 
   it('refreshAccessToken stores the new session', async () => {

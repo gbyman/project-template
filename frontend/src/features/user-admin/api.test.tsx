@@ -9,10 +9,8 @@ import { ok, server } from '@/test/server'
 import {
   useChangeUserRole,
   useCreateUser,
-  useDisableUser,
-  useEnableUser,
   useResetUserPassword,
-  useUnlockUser,
+  useUserAction,
   userAdminKeys,
   useUserList,
 } from './api'
@@ -66,9 +64,7 @@ describe('user admin mutations', () => {
       () => ({
         create: useCreateUser(),
         reset: useResetUserPassword(),
-        disable: useDisableUser(),
-        enable: useEnableUser(),
-        unlock: useUnlockUser(),
+        action: useUserAction(),
       }),
       { wrapper },
     )
@@ -76,9 +72,9 @@ describe('user admin mutations', () => {
     await act(async () => {
       await result.current.create.mutateAsync({ loginId: 'kim01', name: '김', role: 'USER', password: 'Welcome1234!' })
       await result.current.reset.mutateAsync({ loginId: 'kim01', password: 'Reset1234!' })
-      await result.current.disable.mutateAsync('kim01')
-      await result.current.enable.mutateAsync('kim01')
-      await result.current.unlock.mutateAsync('kim01')
+      await result.current.action.mutateAsync({ loginId: 'kim01', action: 'disable' })
+      await result.current.action.mutateAsync({ loginId: 'kim01', action: 'enable' })
+      await result.current.action.mutateAsync({ loginId: 'kim01', action: 'unlock' })
     })
 
     expect(calls).toEqual(['create', 'reset-password:kim01', 'disable:kim01', 'enable:kim01', 'unlock:kim01'])

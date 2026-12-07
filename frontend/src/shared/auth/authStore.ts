@@ -4,7 +4,8 @@ export interface AuthUser {
   id: number
   loginId: string
   name: string
-  role: 'USER' | 'ADMIN' | string
+  /** 'USER' | 'ADMIN' (백엔드 UserRole) */
+  role: string
   /** 관리자가 등록·초기화한 비밀번호 → /password 에서 바꾸기 전에는 다른 화면·API 사용 불가 (백엔드 A103) */
   passwordChangeRequired: boolean
 }

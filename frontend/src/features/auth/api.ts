@@ -1,4 +1,4 @@
-import { api, refreshAccessToken } from '@/shared/api/client'
+import { api, postWithoutToken, refreshAccessToken } from '@/shared/api/client'
 import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/authStore'
 
 function applySession(res: TokenResponse): AuthUser {
@@ -7,12 +7,12 @@ function applySession(res: TokenResponse): AuthUser {
 }
 
 export async function login(loginId: string, password: string): Promise<AuthUser> {
-  return applySession(await api.post<TokenResponse>('/api/auth/login', { loginId, password }))
+  return applySession(await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password }))
 }
 
 export async function logout(): Promise<void> {
   try {
-    await api.post<void>('/api/auth/logout')
+    await postWithoutToken<void>('/api/auth/logout')
   } finally {
     useAuthStore.getState().clear()
   }

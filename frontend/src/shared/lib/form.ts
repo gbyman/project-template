@@ -10,7 +10,7 @@ export function applyFieldErrors<T extends FieldValues>(error: unknown, setError
   error.fieldErrors.forEach((fe) => setError(fe.field as FieldPath<T>, { message: fe.reason }))
 }
 
-/** 다운로드처럼 전역 mutation 에러 처리를 거치지 않는 곳의 실패 토스트 메시지 */
+/** 에러 토스트·화면 문구 - ApiError 면 서버 메시지(+ traceId), 아니면 fallback */
 export function errorMessage(error: unknown, fallback: string): string {
   return isApiError(error) ? error.displayMessage : fallback
 }

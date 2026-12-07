@@ -1,14 +1,14 @@
 import { useMemo, type FormEvent } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { RotateCcw, Search, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL } from '@/shared/components/data-table/sorting'
+import { FilterSelect } from '@/shared/components/FilterSelect'
+import { FormField } from '@/shared/components/FormField'
+import { SearchActions } from '@/shared/components/SearchActions'
 import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
@@ -20,7 +20,6 @@ import {
   AUDIT_RESULTS,
   type AuditLogRow,
   type AuditLogSearch,
-  type AuditResult,
 } from './types'
 
 function initialSearch(): AuditLogSearch {
@@ -52,7 +51,12 @@ export default function AuditLogPage() {
       },
       { accessorKey: 'actorLoginId', header: '아이디', meta: { className: 'font-medium' } },
       { accessorKey: 'actorRole', header: '역할', cell: ({ row }) => row.original.actorRole ?? '-' },
-      { accessorKey: 'clientIp', header: 'IP', meta: { className: 'tabular-nums' }, cell: ({ row }) => row.original.clientIp ?? '-' },
+      {
+        accessorKey: 'clientIp',
+        header: 'IP',
+        meta: { className: 'tabular-nums' },
+        cell: ({ row }) => row.original.clientIp ?? '-',
+      },
       { accessorKey: 'action', header: '행위', cell: ({ row }) => actionLabel(row.original.action) },
       {
         id: 'target',
@@ -60,7 +64,12 @@ export default function AuditLogPage() {
         meta: { className: 'max-w-64 truncate' },
         cell: ({ row }) => <span title={row.original.detail ?? undefined}>{formatTarget(row.original)}</span>,
       },
-      { accessorKey: 'targetCount', header: '건수', meta: { className: 'tabular-nums' }, cell: ({ row }) => row.original.targetCount ?? '-' },
+      {
+        accessorKey: 'targetCount',
+        header: '건수',
+        meta: { className: 'tabular-nums' },
+        cell: ({ row }) => row.original.targetCount ?? '-',
+      },
       { accessorKey: 'reason', header: '사유', cell: ({ row }) => row.original.reason ?? '-' },
       {
         accessorKey: 'result',
@@ -114,74 +123,56 @@ export default function AuditLogPage() {
 
       <Card className="mb-4">
         <CardContent className="pt-5">
-          <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[150px_150px_1fr_160px_120px_1fr_auto] md:items-end">
-            <div className="grid gap-1.5">
-              <Label htmlFor="from">시작일</Label>
-              <Input id="from" type="date" value={form.from} onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="to">종료일</Label>
-              <Input id="to" type="date" value={form.to} onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="actor">아이디</Label>
-              <Input id="actor" value={form.actor ?? ''} onChange={(e) => setForm((f) => ({ ...f, actor: e.target.value }))} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>행위</Label>
-              <Select
-                value={form.action ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, action: v === ALL ? undefined : v }))}
-              >
-                <SelectTrigger aria-label="행위">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {AUDIT_ACTIONS.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {actionLabel(code)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>결과</Label>
-              <Select
-                value={form.result ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, result: v === ALL ? undefined : (v as AuditResult) }))}
-              >
-                <SelectTrigger aria-label="결과">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {AUDIT_RESULTS.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {AUDIT_RESULT_LABEL[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="target">대상</Label>
+          <form
+            onSubmit={onSearch}
+            className="grid gap-3 md:grid-cols-[150px_150px_1fr_160px_120px_1fr_auto] md:items-end"
+          >
+            <FormField label="시작일" htmlFor="from">
+              <Input
+                id="from"
+                type="date"
+                value={form.from}
+                onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="종료일" htmlFor="to">
+              <Input
+                id="to"
+                type="date"
+                value={form.to}
+                onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="아이디" htmlFor="actor">
+              <Input
+                id="actor"
+                value={form.actor ?? ''}
+                onChange={(e) => setForm((f) => ({ ...f, actor: e.target.value }))}
+              />
+            </FormField>
+            <FilterSelect
+              label="행위"
+              value={form.action}
+              options={AUDIT_ACTIONS}
+              optionLabel={actionLabel}
+              onChange={(v) => setForm((f) => ({ ...f, action: v }))}
+            />
+            <FilterSelect
+              label="결과"
+              value={form.result}
+              options={AUDIT_RESULTS}
+              optionLabel={(r) => AUDIT_RESULT_LABEL[r]}
+              onChange={(v) => setForm((f) => ({ ...f, result: v }))}
+            />
+            <FormField label="대상" htmlFor="target">
               <Input
                 id="target"
                 placeholder="정보주체 아이디 등"
                 value={form.target ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))}
               />
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onReset}>
-                <RotateCcw /> 초기화
-              </Button>
-              <Button type="submit">
-                <Search /> 조회
-              </Button>
-            </div>
+            </FormField>
+            <SearchActions onReset={onReset} />
           </form>
         </CardContent>
       </Card>

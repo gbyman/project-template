@@ -12,11 +12,6 @@ public class MaskingJsonMembersCustomizer implements StructuredLoggingJsonMember
 
     @Override
     public void customize(JsonWriter.Members<Object> members) {
-        members.applyingValueProcessor(
-                JsonWriter.ValueProcessor.of(String.class, MaskingJsonMembersCustomizer::mask));
-    }
-
-    private static String mask(String value) {
-        return value == null ? null : MaskingUtils.maskAll(value);
+        members.applyingValueProcessor(JsonWriter.ValueProcessor.of(String.class, MaskingUtils::maskAll));
     }
 }

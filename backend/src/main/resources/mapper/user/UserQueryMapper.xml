@@ -31,10 +31,15 @@
         </where>
     </sql>
 
+    <!-- userRowMap(생성자 매핑) 순서와 같아야 한다 - 목록·엑셀이 함께 쓴다 -->
+    <sql id="rowColumns">
+        u.id, u.login_id, u.name, u.email, u.role, u.enabled,
+        (u.locked_until IS NOT NULL AND u.locked_until &gt; #{now}) AS locked,
+        u.password_change_required, u.created_at
+    </sql>
+
     <select id="search" resultMap="userRowMap">
-        SELECT u.id, u.login_id, u.name, u.email, u.role, u.enabled,
-               (u.locked_until IS NOT NULL AND u.locked_until &gt; #{now}) AS locked,
-               u.password_change_required, u.created_at
+        SELECT <include refid="rowColumns"/>
           FROM users u
         <include refid="searchWhere"/>
          ORDER BY ${sortColumn} <choose><when test="asc">ASC</when><otherwise>DESC</otherwise></choose>,
@@ -43,9 +48,7 @@
     </select>
 
     <select id="streamForExcel" resultMap="userRowMap" fetchSize="1000" resultOrdered="true">
-        SELECT u.id, u.login_id, u.name, u.email, u.role, u.enabled,
-               (u.locked_until IS NOT NULL AND u.locked_until &gt; #{now}) AS locked,
-               u.password_change_required, u.created_at
+        SELECT <include refid="rowColumns"/>
           FROM users u
         <include refid="searchWhere"/>
          ORDER BY u.created_at DESC, u.id DESC

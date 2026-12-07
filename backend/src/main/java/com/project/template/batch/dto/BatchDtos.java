@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.project.template.batch.BatchParam;
-import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.api.DateRangeCondition;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -31,16 +31,7 @@ public final class BatchDtos {
             String jobName,
             BatchStatus status,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) {
-
-        /** CREATE_TIME(TIMESTAMP) 비교용 [from 0시, toExclusive 0시) */
-        public LocalDateTime fromDateTime() {
-            return DateTimeUtils.startOfDay(from);
-        }
-
-        public LocalDateTime toExclusiveDateTime() {
-            return DateTimeUtils.startOfDay(toExclusive);
-        }
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) implements DateRangeCondition {
     }
 
     /**

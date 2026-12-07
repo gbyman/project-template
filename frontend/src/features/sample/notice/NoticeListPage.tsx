@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Download, Pin, Plus, RotateCcw, Search } from 'lucide-react'
+import { Download, Pin, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL } from '@/shared/components/data-table/sorting'
+import { FilterSelect } from '@/shared/components/FilterSelect'
+import { FormField } from '@/shared/components/FormField'
+import { SearchActions } from '@/shared/components/SearchActions'
 import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
@@ -18,7 +18,13 @@ import { formatNumber } from '@/shared/lib/utils'
 import { downloadNoticeExcel, useNoticeList } from './api'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
 import { NoticeFormDialog } from './NoticeFormDialog'
-import { CATEGORY_LABEL, NOTICE_CATEGORIES, type NoticeCategory, type NoticeDetail, type NoticeRow, type NoticeSearch } from './types'
+import {
+  CATEGORY_LABEL,
+  NOTICE_CATEGORIES,
+  type NoticeDetail,
+  type NoticeRow,
+  type NoticeSearch,
+} from './types'
 
 const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, from: '', to: '' }
 
@@ -28,10 +34,13 @@ const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, from: '
  *   + 등록/상세/수정/삭제 다이얼로그 + 엑셀 다운로드(현재 조건 기준 전체)
  */
 export default function NoticeListPage() {
-  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH, {
-    page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
-    normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
-  })
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
+    () => INITIAL_SEARCH,
+    {
+      page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+      normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+    },
+  )
 
   const [detailId, setDetailId] = useState<number | null>(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -42,7 +51,12 @@ export default function NoticeListPage() {
 
   const columns = useMemo<ColumnDef<NoticeRow, unknown>[]>(
     () => [
-      { accessorKey: 'id', header: '번호', enableSorting: false, meta: { className: 'w-16 text-muted-foreground' } },
+      {
+        accessorKey: 'id',
+        header: '번호',
+        enableSorting: false,
+        meta: { className: 'w-16 text-muted-foreground' },
+      },
       {
         accessorKey: 'category',
         header: '분류',
@@ -113,36 +127,22 @@ export default function NoticeListPage() {
       <Card className="mb-4">
         <CardContent className="pt-5">
           <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[1fr_160px_auto_auto] md:items-end">
-            <div className="grid gap-1.5">
-              <Label htmlFor="keyword">검색어</Label>
+            <FormField label="검색어" htmlFor="keyword">
               <Input
                 id="keyword"
                 placeholder="제목 또는 내용"
                 value={form.keyword ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, keyword: e.target.value }))}
               />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>분류</Label>
-              <Select
-                value={form.category ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, category: v === ALL ? undefined : (v as NoticeCategory) }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {NOTICE_CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {CATEGORY_LABEL[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>작성일</Label>
+            </FormField>
+            <FilterSelect
+              label="분류"
+              value={form.category}
+              options={NOTICE_CATEGORIES}
+              optionLabel={(c) => CATEGORY_LABEL[c]}
+              onChange={(v) => setForm((f) => ({ ...f, category: v }))}
+            />
+            <FormField label="작성일">
               <div className="flex items-center gap-1.5">
                 <Input
                   type="date"
@@ -158,15 +158,8 @@ export default function NoticeListPage() {
                   onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
                 />
               </div>
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onReset}>
-                <RotateCcw /> 초기화
-              </Button>
-              <Button type="submit">
-                <Search /> 조회
-              </Button>
-            </div>
+            </FormField>
+            <SearchActions onReset={onReset} />
           </form>
         </CardContent>
       </Card>

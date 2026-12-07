@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { cn } from '@/shared/lib/utils'
 
 /**
  * 대용량 클라이언트 그리드 (수천~수만 행을 한 번에 받아 스크롤로 보여줄 때).
@@ -58,7 +57,7 @@ export function VirtualTable<TData>({ columns, data, height = 560, rowHeight = 4
           return (
             <div
               key={row.id}
-              className={cn('absolute left-0 grid w-full items-center border-b hover:bg-muted/40')}
+              className="absolute left-0 grid w-full items-center border-b hover:bg-muted/40"
               style={{ gridTemplateColumns: gridTemplate, height: vRow.size, transform: `translateY(${vRow.start}px)` }}
             >
               {row.getVisibleCells().map((cell) => (

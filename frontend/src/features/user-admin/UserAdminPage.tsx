@@ -1,38 +1,49 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Download, Plus, RotateCcw, Search } from 'lucide-react'
+import { Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { ConfirmDialog } from '@/shared/ui/alert-dialog'
 import { Input } from '@/shared/ui/input'
-import { Label } from '@/shared/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { AccessReasonDialog } from '@/shared/components/AccessReasonDialog'
 import { DataTable } from '@/shared/components/data-table/DataTable'
-import { ALL } from '@/shared/components/data-table/sorting'
+import { FilterSelect } from '@/shared/components/FilterSelect'
+import { FormField } from '@/shared/components/FormField'
+import { SearchActions } from '@/shared/components/SearchActions'
 import { useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/shared/auth/authStore'
-import { downloadUserExcel, useChangeUserRole, useDisableUser, useEnableUser, useUnlockUser, useUserList } from './api'
+import { downloadUserExcel, useChangeUserRole, useUserAction, useUserList, type UserAction } from './api'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
 
 const INITIAL_SEARCH: UserSearch = { keyword: '', role: undefined, enabled: undefined }
 
-type ConfirmAction = { kind: 'disable' | 'enable' | 'unlock'; row: UserRow } | { kind: 'role'; row: UserRow; role: UserRole }
+type ConfirmAction = { kind: UserAction; row: UserRow } | { kind: 'role'; row: UserRow; role: UserRole }
 
-const CONFIRM_TEXT: Record<Exclude<ConfirmAction['kind'], 'role'>, { title: string; description: string; done: string }> = {
+const CONFIRM_TEXT: Record<
+  Exclude<ConfirmAction['kind'], 'role'>,
+  { title: string; description: string; done: string }
+> = {
   disable: {
     title: '사용 중지',
     description: '로그인할 수 없게 되고 로그인 중인 세션이 끊깁니다. (이미 받은 화면 권한은 최대 30분 유지)',
     done: '사용 중지했습니다.',
   },
-  enable: { title: '다시 사용', description: '다시 로그인할 수 있게 합니다.', done: '다시 사용하도록 했습니다.' },
-  unlock: { title: '잠금 해제', description: '로그인 실패로 잠긴 계정을 지금 풉니다.', done: '잠금을 해제했습니다.' },
+  enable: {
+    title: '다시 사용',
+    description: '다시 로그인할 수 있게 합니다.',
+    done: '다시 사용하도록 했습니다.',
+  },
+  unlock: {
+    title: '잠금 해제',
+    description: '로그인 실패로 잠긴 계정을 지금 풉니다.',
+    done: '잠금을 해제했습니다.',
+  },
 }
 
 function confirmText(action: ConfirmAction) {
@@ -49,26 +60,32 @@ function confirmText(action: ConfirmAction) {
 /** 사용자 관리 (ADMIN) - 목록·검색, 등록, 권한 변경, 비밀번호 초기화, 사용 중지/재사용, 잠금 해제. 권한은 백엔드가 강제 */
 export default function UserAdminPage() {
   const me = useAuthStore((s) => s.user)
-  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL_SEARCH, {
-    page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
-    normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
-  })
+  const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
+    () => INITIAL_SEARCH,
+    {
+      page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+      normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+    },
+  )
   const [createOpen, setCreateOpen] = useState(false)
   const [excelOpen, setExcelOpen] = useState(false)
   const [resetTarget, setResetTarget] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
 
   const { data, isFetching } = useUserList(search, pageParams)
-  const disableMutation = useDisableUser()
-  const enableMutation = useEnableUser()
-  const unlockMutation = useUnlockUser()
+  const userAction = useUserAction()
   const roleMutation = useChangeUserRole()
 
   const columns = useMemo<ColumnDef<UserRow, unknown>[]>(
     () => [
       { accessorKey: 'loginId', header: '아이디', meta: { className: 'font-medium' } },
       { accessorKey: 'name', header: '이름' },
-      { accessorKey: 'email', header: '이메일', enableSorting: false, cell: ({ getValue }) => getValue() ?? '-' },
+      {
+        accessorKey: 'email',
+        header: '이메일',
+        enableSorting: false,
+        cell: ({ getValue }) => getValue() ?? '-',
+      },
       {
         accessorKey: 'role',
         header: '역할',
@@ -83,7 +100,11 @@ export default function UserAdminPage() {
           const u = row.original
           return (
             <span className="inline-flex flex-wrap gap-1">
-              {u.enabled ? <Badge variant="success">사용</Badge> : <Badge variant="destructive">사용 중지</Badge>}
+              {u.enabled ? (
+                <Badge variant="success">사용</Badge>
+              ) : (
+                <Badge variant="destructive">사용 중지</Badge>
+              )}
               {u.locked && <Badge variant="destructive">잠김</Badge>}
               {u.passwordChangeRequired && <Badge variant="outline">비밀번호 변경 필요</Badge>}
             </span>
@@ -116,7 +137,9 @@ export default function UserAdminPage() {
                 variant="outline"
                 disabled={isMe}
                 title={isMe ? '자기 자신의 권한은 바꿀 수 없습니다.' : undefined}
-                onClick={() => setConfirm({ kind: 'role', row: u, role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' })}
+                onClick={() =>
+                  setConfirm({ kind: 'role', row: u, role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' })
+                }
               >
                 {u.role === 'ADMIN' ? '사용자로 변경' : '관리자로 변경'}
               </Button>
@@ -152,8 +175,7 @@ export default function UserAdminPage() {
       if (confirm.kind === 'role') {
         await roleMutation.mutateAsync({ loginId: confirm.row.loginId, role: confirm.role })
       } else {
-        const mutation = { disable: disableMutation, enable: enableMutation, unlock: unlockMutation }[confirm.kind]
-        await mutation.mutateAsync(confirm.row.loginId)
+        await userAction.mutateAsync({ loginId: confirm.row.loginId, action: confirm.kind })
       }
       toast.success(confirmText(confirm).done)
     } catch {
@@ -181,58 +203,29 @@ export default function UserAdminPage() {
       <Card className="mb-4">
         <CardContent className="pt-5">
           <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[1fr_140px_140px_auto] md:items-end">
-            <div className="grid gap-1.5">
-              <Label htmlFor="keyword">검색어</Label>
+            <FormField label="검색어" htmlFor="keyword">
               <Input
                 id="keyword"
                 placeholder="아이디 또는 이름"
                 value={form.keyword ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, keyword: e.target.value }))}
               />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>역할</Label>
-              <Select
-                value={form.role ?? ALL}
-                onValueChange={(v) => setForm((f) => ({ ...f, role: v === ALL ? undefined : (v as UserRole) }))}
-              >
-                <SelectTrigger aria-label="역할">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  {USER_ROLES.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROLE_LABEL[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>상태</Label>
-              <Select
-                value={form.enabled == null ? ALL : String(form.enabled)}
-                onValueChange={(v) => setForm((f) => ({ ...f, enabled: v === ALL ? undefined : v === 'true' }))}
-              >
-                <SelectTrigger aria-label="상태">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>전체</SelectItem>
-                  <SelectItem value="true">사용</SelectItem>
-                  <SelectItem value="false">사용 중지</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onReset}>
-                <RotateCcw /> 초기화
-              </Button>
-              <Button type="submit">
-                <Search /> 조회
-              </Button>
-            </div>
+            </FormField>
+            <FilterSelect
+              label="역할"
+              value={form.role}
+              options={USER_ROLES}
+              optionLabel={(r) => ROLE_LABEL[r]}
+              onChange={(v) => setForm((f) => ({ ...f, role: v }))}
+            />
+            <FilterSelect
+              label="상태"
+              value={form.enabled == null ? undefined : String(form.enabled)}
+              options={['true', 'false']}
+              optionLabel={(v) => (v === 'true' ? '사용' : '사용 중지')}
+              onChange={(v) => setForm((f) => ({ ...f, enabled: v == null ? undefined : v === 'true' }))}
+            />
+            <SearchActions onReset={onReset} />
           </form>
         </CardContent>
       </Card>

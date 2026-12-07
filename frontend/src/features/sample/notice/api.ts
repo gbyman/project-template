@@ -2,9 +2,8 @@ import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from
 import { api } from '@/shared/api/client'
 import type { PageParams, PageResponse } from '@/shared/api/types'
 import { useInvalidatingMutation } from '@/shared/api/query'
-import { toExclusiveDate } from '@/shared/lib/date'
+import { rangeParams } from '@/shared/lib/date'
 import { downloadFile } from '@/shared/lib/download'
-import { cleanParams } from '@/shared/lib/utils'
 import type { NoticeCategoryStat, NoticeDetail, NoticeForm, NoticeRow, NoticeSearch } from './types'
 
 /*
@@ -20,13 +19,10 @@ export const noticeKeys = {
   stats: () => [...noticeKeys.all, 'stats'] as const,
 }
 
-/** 검색 조건 → query string (빈 값 제외, 끝 날짜는 다음 날 toExclusive) */
-const searchParams = <T extends NoticeSearch>({ to, ...rest }: T) => cleanParams({ ...rest, toExclusive: toExclusiveDate(to) })
-
 export function useNoticeList(search: NoticeSearch, page: PageParams) {
   return useQuery({
     queryKey: noticeKeys.list(search, page),
-    queryFn: () => api.get<PageResponse<NoticeRow>>('/api/notices', { params: searchParams({ ...search, ...page }) }),
+    queryFn: () => api.get<PageResponse<NoticeRow>>('/api/notices', { params: rangeParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
   })
 }
@@ -69,5 +65,5 @@ export function useDeleteNotice() {
 }
 
 export function downloadNoticeExcel(search: NoticeSearch) {
-  return downloadFile('/api/notices/excel', searchParams(search), 'notices.xlsx')
+  return downloadFile('/api/notices/excel', rangeParams(search), 'notices.xlsx')
 }

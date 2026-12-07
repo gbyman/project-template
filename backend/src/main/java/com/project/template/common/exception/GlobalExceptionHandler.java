@@ -54,11 +54,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public ResponseEntity<ApiResponse<Void>> handleBind(BindException e) {
         List<FieldErrorDetail> errors = e.getBindingResult().getFieldErrors().stream()
-                .map(fe -> new FieldErrorDetail(fe.getField(), safeValue(fe.getField(), fe.getRejectedValue()),
-                        fe.getDefaultMessage()))
+                .map(fe -> fieldError(fe.getField(), fe.getRejectedValue(), fe.getDefaultMessage()))
                 .toList();
-        log.warn("[Validation] {}", errors);
-        return respond(CommonErrorCode.INVALID_INPUT, errors);
+        return validationFailed(errors);
     }
 
     /** 메서드 파라미터(@RequestParam @Min 등) 검증 실패 (Spring 6.1+) */
@@ -66,20 +64,25 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMethodValidation(HandlerMethodValidationException e) {
         List<FieldErrorDetail> errors = e.getParameterValidationResults().stream()
                 .flatMap(r -> r.getResolvableErrors().stream()
-                        .map(err -> new FieldErrorDetail(r.getMethodParameter().getParameterName(),
-                                safeValue(r.getMethodParameter().getParameterName(), r.getArgument()),
+                        .map(err -> fieldError(r.getMethodParameter().getParameterName(), r.getArgument(),
                                 err.getDefaultMessage())))
                 .toList();
-        log.warn("[Validation] {}", errors);
-        return respond(CommonErrorCode.INVALID_INPUT, errors);
+        return validationFailed(errors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraint(ConstraintViolationException e) {
         List<FieldErrorDetail> errors = e.getConstraintViolations().stream()
-                .map(v -> new FieldErrorDetail(v.getPropertyPath().toString(),
-                        safeValue(v.getPropertyPath().toString(), v.getInvalidValue()), v.getMessage()))
+                .map(v -> fieldError(v.getPropertyPath().toString(), v.getInvalidValue(), v.getMessage()))
                 .toList();
+        return validationFailed(errors);
+    }
+
+    private static FieldErrorDetail fieldError(String field, Object rejectedValue, String reason) {
+        return new FieldErrorDetail(field, safeValue(field, rejectedValue), reason);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> validationFailed(List<FieldErrorDetail> errors) {
         log.warn("[Validation] {}", errors);
         return respond(CommonErrorCode.INVALID_INPUT, errors);
     }

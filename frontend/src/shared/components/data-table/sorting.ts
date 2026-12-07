@@ -1,9 +1,6 @@
 import type { SortingState } from '@tanstack/react-table'
 import type { PageParams } from '@/shared/api/types'
 
-/** 검색 Select 의 "전체" 값 (Radix Select 는 빈 문자열 값을 쓸 수 없다) */
-export const ALL = '__ALL__'
-
 /** 서버 정렬 파라미터 → DataTable sorting */
 export function toSorting(page: PageParams): SortingState {
   return page.sort ? [{ id: page.sort, desc: page.direction === 'DESC' }] : []

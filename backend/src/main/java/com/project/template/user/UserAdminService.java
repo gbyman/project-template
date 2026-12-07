@@ -61,7 +61,7 @@ public class UserAdminService {
         String sortKey = page.safeSort(SORT_COLUMNS.keySet(), "createdAt");
         List<UserRow> rows = userQueryMapper.search(cond, SORT_COLUMNS.get(sortKey), page.asc(), DateTimeUtils.now(),
                 page.offset(), page.size());
-        return PageResponse.of(rows, page, userQueryMapper.count(cond));
+        return PageResponse.of(rows, page, () -> userQueryMapper.count(cond));
     }
 
     /** 엑셀 다운로드 (검색 조건 기준 전체, 스트리밍). @return 내려보낸 행 수 (감사 기록 건수) */

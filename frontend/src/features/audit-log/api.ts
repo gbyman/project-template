@@ -2,8 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
 import type { PageParams, PageResponse } from '@/shared/api/types'
 import { useInvalidatingMutation } from '@/shared/api/query'
-import { dayjs, toExclusiveDate } from '@/shared/lib/date'
-import { cleanParams } from '@/shared/lib/utils'
+import { dayjs, rangeParams } from '@/shared/lib/date'
 import type { AuditLogRow, AuditLogSearch, AuditVerifyResult } from './types'
 
 /** 감사 로그 (ADMIN) - 조회·무결성 확인도 감사 로그에 남으므로 확인 후 목록을 다시 읽는다 */
@@ -16,23 +15,18 @@ const BASE = '/api/admin/audit-logs'
 /** 무결성 확인 최대 기간 (백엔드 AuditLogQueryService.MAX_VERIFY_DAYS) */
 export const MAX_VERIFY_DAYS = 31
 
-
 /** 기간은 [from, to] 를 [from, to+1일) 로 보낸다 */
 export function useAuditLogs(search: AuditLogSearch, page: PageParams) {
-  const { to, ...rest } = search
   return useQuery({
     queryKey: auditLogKeys.list(search, page),
-    queryFn: () =>
-      api.get<PageResponse<AuditLogRow>>(BASE, {
-        params: cleanParams({ ...rest, toExclusive: toExclusiveDate(to), page: page.page, size: page.size }),
-      }),
+    queryFn: () => api.get<PageResponse<AuditLogRow>>(BASE, { params: rangeParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
   })
 }
 
 export function useVerifyAuditLogs() {
   return useInvalidatingMutation(auditLogKeys.all, ({ from, to }: { from: string; to: string }) =>
-    api.get<AuditVerifyResult>(`${BASE}/verify`, { params: cleanParams({ from, toExclusive: toExclusiveDate(to) }) }),
+    api.get<AuditVerifyResult>(`${BASE}/verify`, { params: rangeParams({ from, to }) }),
   )
 }
 

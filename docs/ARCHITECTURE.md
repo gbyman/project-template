@@ -72,7 +72,7 @@ src/
 ├── shared/
 │   ├── api/        client(axios + interceptors), types(ApiResponse/ApiError), schema.d.ts(생성)
 │   ├── ui/         shadcn 방식 원자 컴포넌트 (코드 소유)
-│   ├── components/ DataTable, VirtualTable, ErrorBoundary, FormField, PageHeader
+│   ├── components/ DataTable, VirtualTable, ErrorBoundary, FormField, FilterSelect, SearchActions, PageHeader
 │   ├── lib/        utils(cn), date(dayjs), download
 │   └── config/     env (window.__ENV__ 런타임 값)
 ├── features/       도메인별 (auth, home, 업무 도메인 ...)

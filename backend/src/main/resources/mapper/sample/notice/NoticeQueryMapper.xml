@@ -49,8 +49,13 @@
         </where>
     </sql>
 
+    <!-- noticeRowMap(생성자 매핑) 순서와 같아야 한다 - 목록·엑셀이 함께 쓴다 -->
+    <sql id="rowColumns">
+        n.id, n.title, n.category, n.pinned, n.view_count, n.created_by, n.created_at
+    </sql>
+
     <select id="search" resultMap="noticeRowMap">
-        SELECT n.id, n.title, n.category, n.pinned, n.view_count, n.created_by, n.created_at
+        SELECT <include refid="rowColumns"/>
           FROM notice n
         <include refid="searchWhere"/>
          ORDER BY n.pinned DESC,
@@ -78,7 +83,7 @@
 
     <!-- fetchSize 지정 + 트랜잭션 안(autocommit off)이어야 PostgreSQL 이 실제로 스트리밍한다 -->
     <select id="streamForExcel" resultMap="noticeRowMap" fetchSize="1000" resultOrdered="true">
-        SELECT n.id, n.title, n.category, n.pinned, n.view_count, n.created_by, n.created_at
+        SELECT <include refid="rowColumns"/>
           FROM notice n
         <include refid="searchWhere"/>
          ORDER BY n.id DESC
