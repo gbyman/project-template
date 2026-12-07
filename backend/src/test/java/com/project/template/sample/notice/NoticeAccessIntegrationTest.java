@@ -1,19 +1,27 @@
 package com.project.template.sample.notice;
 
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.project.template.ApiIntegrationTestBase;
+import com.project.template.common.exception.BusinessException;
+import com.project.template.sample.notice.domain.NoticeErrorCode;
+import com.project.template.sample.notice.service.NoticeService;
 import com.project.template.sample.notice.domain.NoticeRepository;
 import com.project.template.user.User;
 import com.project.template.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +31,26 @@ class NoticeAccessIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
     NoticeRepository noticeRepository;
+
+    @Autowired
+    NoticeService noticeService;
+
+    @Autowired
+    JwtDecoder jwtDecoder;
+
+    @Autowired
+    JwtAuthenticationConverter jwtAuthenticationConverter;
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /** 서비스를 HTTP 없이 부를 때 - 그 사용자의 실제 토큰으로 SecurityContext 를 채운다 */
+    private void signInAs(User user) {
+        String token = bearer(user).substring("Bearer ".length());
+        SecurityContextHolder.getContext().setAuthentication(jwtAuthenticationConverter.convert(jwtDecoder.decode(token)));
+    }
 
     private static String body(String title) {
         return "{\"title\":\"%s\",\"content\":\"내용\",\"category\":\"GENERAL\",\"pinned\":false}".formatted(title);
@@ -74,5 +102,23 @@ class NoticeAccessIntegrationTest extends ApiIntegrationTestBase {
 
         update(admin, id, "관리자가 수정").andExpect(status().isOk());
         assertThat(titleOf(id)).isEqualTo("관리자가 수정");
+    }
+
+    /** 컨트롤러는 ADMIN 만 열어 두었지만, 다른 경로(배치·다른 서비스)로 불려도 서비스가 막는다 */
+    @Test
+    void deleteIsCheckedInService_notOnlyByController() throws Exception {
+        User author = createUser(UserRole.USER);
+        User other = createUser(UserRole.USER);
+        Long id = create(author);
+
+        signInAs(other);
+        assertThatThrownBy(() -> noticeService.delete(id))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(NoticeErrorCode.NOTICE_FORBIDDEN));
+        assertThat(noticeRepository.existsById(id)).isTrue();
+
+        signInAs(author);
+        noticeService.delete(id);
+        assertThat(noticeRepository.existsById(id)).isFalse();
     }
 }

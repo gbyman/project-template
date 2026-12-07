@@ -4,6 +4,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,5 +93,21 @@ class FileAccessIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/files/{id}", privateId).header(AUTHORIZATION, bearer(other)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void malformedContentTypeFromClient_isStoredAsOctetStream_andStillDownloads() throws Exception {
+        User owner = createUser(UserRole.USER);
+        String body = mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "weird.txt", "not a media type", CONTENT))
+                        .header(AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Long id = ((Number) JsonPath.read(body, "$.data.id")).longValue();
+
+        mvc.perform(get("/api/files/{id}", id).header(AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/octet-stream"))
+                .andExpect(content().bytes(CONTENT));
     }
 }
