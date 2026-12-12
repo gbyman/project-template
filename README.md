@@ -145,3 +145,5 @@ CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 검증 범위:
 - [docs/DEPLOY.md](docs/DEPLOY.md) — 배포 (`docker-compose.prod.yml`, 필수 환경변수, 쿠키 Secure · Swagger · 포트 정책)
 - [docs/AIRGAP.md](docs/AIRGAP.md) — 폐쇄망 반입 가이드
 - [docs/FDE-CHECKLIST.md](docs/FDE-CHECKLIST.md) — 투입 첫 주 체크리스트
+- [README·소스 점검 결과](docs/SOURCE-REVIEW.md) — 확인된 문제, 재현 결과와 수정 기준
+- [추가 기능 제안](docs/FEATURE-PROPOSALS.md) — 도입 우선순위와 기능별 완료 기준
