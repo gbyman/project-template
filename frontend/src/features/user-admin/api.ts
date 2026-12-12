@@ -3,8 +3,8 @@ import { api } from '@/shared/api/client'
 import { useInvalidatingMutation } from '@/shared/api/query'
 import { downloadFile } from '@/shared/lib/download'
 import { cleanParams } from '@/shared/lib/utils'
-import type { PageParams, PageResponse } from '@/shared/api/types'
-import type { UserCreateForm, UserRole, UserRow, UserSearch } from './types'
+import type { PageParams } from '@/shared/api/types'
+import { USER_ADMIN_PATH, type UserCreateForm, type UserList, type UserRole, type UserSearch } from './types'
 
 /** 사용자 관리 (ADMIN) - 모든 변경 후 목록을 다시 읽는다 */
 export const userAdminKeys = {
@@ -12,23 +12,25 @@ export const userAdminKeys = {
   list: (search: UserSearch, page: PageParams) => [...userAdminKeys.all, 'list', search, page] as const,
 }
 
-const BASE = '/api/admin/users'
-
 export function useUserList(search: UserSearch, page: PageParams) {
   return useQuery({
     queryKey: userAdminKeys.list(search, page),
-    queryFn: () => api.get<PageResponse<UserRow>>(BASE, { params: cleanParams({ ...search, ...page }) }),
+    queryFn: () => api.get<UserList>(USER_ADMIN_PATH, { params: cleanParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
   })
 }
 
 export function useCreateUser() {
-  return useInvalidatingMutation(userAdminKeys.all, (form: UserCreateForm) => api.post<number>(BASE, cleanParams(form)))
+  return useInvalidatingMutation(userAdminKeys.all, (form: UserCreateForm) =>
+    api.post<number>(USER_ADMIN_PATH, cleanParams(form)),
+  )
 }
 
 export function useResetUserPassword() {
-  return useInvalidatingMutation(userAdminKeys.all, ({ loginId, password }: { loginId: string; password: string }) =>
-    api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/reset-password`, { password }),
+  return useInvalidatingMutation(
+    userAdminKeys.all,
+    ({ loginId, password }: { loginId: string; password: string }) =>
+      api.post<void>(`${USER_ADMIN_PATH}/${encodeURIComponent(loginId)}/reset-password`, { password }),
   )
 }
 
@@ -36,19 +38,23 @@ export function useResetUserPassword() {
 export type UserAction = 'disable' | 'enable' | 'unlock'
 
 export function useUserAction() {
-  return useInvalidatingMutation(userAdminKeys.all, ({ loginId, action }: { loginId: string; action: UserAction }) =>
-    api.post<void>(`${BASE}/${encodeURIComponent(loginId)}/${action}`),
+  return useInvalidatingMutation(
+    userAdminKeys.all,
+    ({ loginId, action }: { loginId: string; action: UserAction }) =>
+      api.post<void>(`${USER_ADMIN_PATH}/${encodeURIComponent(loginId)}/${action}`),
   )
 }
 
 /** 권한 변경 - 대상은 다시 로그인해야 새 권한이 반영된다 (백엔드가 refresh token 폐기) */
 export function useChangeUserRole() {
-  return useInvalidatingMutation(userAdminKeys.all, ({ loginId, role }: { loginId: string; role: UserRole }) =>
-    api.patch<void>(`${BASE}/${encodeURIComponent(loginId)}/role`, { role }),
+  return useInvalidatingMutation(
+    userAdminKeys.all,
+    ({ loginId, role }: { loginId: string; role: UserRole }) =>
+      api.patch<void>(`${USER_ADMIN_PATH}/${encodeURIComponent(loginId)}/role`, { role }),
   )
 }
 
 /** 사용자 목록 엑셀 (개인정보 다운로드) - 사유 필수, 현재 검색 조건 기준 전체 */
 export function downloadUserExcel(search: UserSearch, reason: string) {
-  return downloadFile(`${BASE}/excel`, cleanParams(search), 'users.xlsx', { reason })
+  return downloadFile(`${USER_ADMIN_PATH}/excel`, cleanParams(search), 'users.xlsx', { reason })
 }

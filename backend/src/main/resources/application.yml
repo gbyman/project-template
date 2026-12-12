@@ -87,6 +87,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     persist-authorization: true
+    urls-primary-name: all
   api-docs:
     path: /v3/api-docs
 

@@ -55,6 +55,7 @@ cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
 
 # 4) API 타입 생성 (백엔드 실행 중) → frontend/src/shared/api/schema.d.ts
 make gen-api
+make check-api              # 백엔드 계약과 저장된 타입 비교
 ```
 
 - 운영용 `JWT_SECRET` / `AES_KEY` 는 `make secrets` 로 만든다
@@ -136,7 +137,7 @@ CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 검증 범위:
 <!-- >>> sample -->
 - `init-script` / `remove-samples`: `scripts/test-remove-samples.sh` 및 `make remove-samples` 적용 후 백엔드·프론트 전체 빌드·테스트
 <!-- <<< sample -->
-- `stack-smoke`: `make init` → `make up` → `make smoke` (nginx 경유 화면·로그인·사용자 조회)
+- `stack-smoke`: `make init` → `make up` → `make smoke` (nginx 경유 화면·로그인·사용자 조회)와 `make check-api` (OpenAPI 계약 비교)
 - `prod-compose`: 배포 설정, 내장 DB 기동·관리자 복구, DB·첨부파일 백업과 복원 점검을 검증한다. [배포 가이드](docs/DEPLOY.md#내장-postgresql과-첨부파일-볼륨-복원-점검)
 - `https-browser`: Chromium으로 임시 TLS 프록시를 경유해 관리자 로그인, 보호 화면 새로고침 후 세션 복원, 로그아웃을 검증한다.
 
@@ -146,6 +147,8 @@ HTTPS 브라우저 테스트를 로컬에서 실행하려면 Docker와 OpenSSL�
 (cd frontend && npm ci && npx playwright install chromium)
 ./scripts/test-https-browser.sh
 ```
+
+백엔드 API를 변경하면 실행 중인 백엔드에서 `make gen-api`를 돌려 `schema.d.ts`를 갱신하고, 관련 화면과 함께 타입 검사를 실행한다. 기본 생성 경로는 `/v3/api-docs/contract`다. 백엔드 포트가 다르면 `API_DOCS_URL=http://127.0.0.1:<포트>/v3/api-docs/contract`를 지정한다.
 
 ## 문서
 

@@ -1,6 +1,7 @@
 package com.project.template.user;
 
 import static com.project.template.common.api.ApiResponse.ok;
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import java.io.IOException;
 import java.util.List;
@@ -22,6 +23,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -43,11 +45,11 @@ public class UserAdminController {
 
     private final UserAdminService userAdminService;
 
-    @Operation(summary = "사용자 목록 (아이디·이름 검색, 역할·사용 여부 필터, 서버 페이징)")
+    @Operation(operationId = "listAdminUsers", summary = "사용자 목록 (아이디·이름 검색, 역할·사용 여부 필터, 서버 페이징)")
     @AuditLog(action = AuditActions.PERSONAL_DATA_VIEW, targetType = TARGET_USER)
-    @GetMapping
-    public ApiResponse<PageResponse<UserRow>> search(@Valid @ModelAttribute UserSearchCondition cond,
-                                                      @ModelAttribute PageQuery page) {
+    @GetMapping(produces = APPLICATION_JSON_VALUE)
+    public ApiResponse<PageResponse<UserRow>> search(@ParameterObject @Valid @ModelAttribute UserSearchCondition cond,
+                                                      @ParameterObject @ModelAttribute PageQuery page) {
         PageResponse<UserRow> result = userAdminService.search(cond, page);
         // 화면에 이름·이메일이 보인 정보주체 = 이 페이지의 사용자
         AuditContext.targets(result.content().stream().map(UserRow::loginId).toList());

@@ -1,9 +1,12 @@
 package com.project.template.common.api;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.data.domain.Page;
 
 /**
@@ -11,11 +14,11 @@ import org.springframework.data.domain.Page;
  * page 는 0-based.
  */
 public record PageResponse<T>(
-        List<T> content,
-        int page,
-        int size,
-        long totalElements,
-        int totalPages) {
+        @Schema(requiredMode = REQUIRED) List<T> content,
+        @Schema(requiredMode = REQUIRED) int page,
+        @Schema(requiredMode = REQUIRED) int size,
+        @Schema(requiredMode = REQUIRED) long totalElements,
+        @Schema(requiredMode = REQUIRED) int totalPages) {
 
     public static <T> PageResponse<T> from(Page<T> page) {
         return new PageResponse<>(page.getContent(), page.getNumber(), page.getSize(),

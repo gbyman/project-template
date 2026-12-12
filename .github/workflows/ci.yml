@@ -45,6 +45,15 @@ jobs:
           fi
       - run: make up
       - run: make smoke
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: OpenAPI 계약 검사
+        run: make check-api
       - name: 실패 시 컨테이너 로그
         if: failure()
         run: docker compose --profile app logs --no-color --tail=200
