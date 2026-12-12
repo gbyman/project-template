@@ -16,8 +16,8 @@ important 먼저. 항목마다 실패하는 테스트 먼저 → 수정 → 통�
 - [x] P3 비밀번호 초기화 등 뒤에도 기존 access token 유효 → `users.session_version` + 토큰 `sv` claim 비교 (V9, iat 는 초 단위라 버전 번호로)
 
 ## Nit
-- [ ] N1 `AuditArchiveScheduler` 에 `lockAtLeastFor` 없음
-- [ ] N2 관리자 사용자 목록·엑셀의 이름·이메일 비마스킹 → 의도한 예외로 문서화
+- [x] N1 `AuditArchiveScheduler` 에 `lockAtLeastFor` 없음
+- [x] N2 관리자 사용자 목록·엑셀의 이름·이메일 비마스킹 → 의도한 예외로 문서화
 - [ ] N3 이미 갱신된 토큰이 있는데 늦은 401 이 refresh 를 또 보냄
 - [ ] N4 조건 그대로 "조회"가 활성 쿼리 전부를 다시 읽음 → 목록 쿼리만
 - [ ] N5 URL 날짜 값 형식 검사 없음 ("Invalid Date" 전송)

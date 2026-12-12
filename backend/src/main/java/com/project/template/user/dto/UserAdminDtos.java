@@ -47,7 +47,11 @@ public final class UserAdminDtos {
 
     // ---------------- Response ----------------
 
-    /** 목록 행 (MyBatis). 전화번호(암호화 컬럼)는 목록에 없다 */
+    /**
+     * 목록 행 (MyBatis). 전화번호(암호화 컬럼)는 목록에 없다.
+     * 이름·이메일은 마스킹하지 않는다 - 계정 관리 업무에 원문이 필요한 관리자 전용 화면이라는 의도한 예외 (MaskingSerializers 규칙).
+     * 대신 조회는 접속기록(@AuditLog PERSONAL_DATA_VIEW), 엑셀은 사유 필수 기록, 요청자는 DB 로 ADMIN 재확인(ActiveAdminGuard).
+     */
     public record UserRow(
             @Schema(requiredMode = REQUIRED) Long id,
             @Schema(requiredMode = REQUIRED) String loginId,

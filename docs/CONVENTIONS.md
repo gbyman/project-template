@@ -108,6 +108,8 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - 레벨: 정상 흐름 INFO, 예상된 실패(4xx) WARN, 장애(5xx) ERROR + 스택
 - 모든 로그에 `traceId`, `userId` 자동 포함 (MDC). 배치/스케줄은 `MdcUtils.runWithNewTraceId("batch", ...)`
 - 개인정보/비밀번호/토큰은 로그에 쓰지 않는다. `%mask`/JSON customizer 는 실수 방지용 최후 방어선
+- 개인정보를 응답에 낼 때는 `MaskingSerializers` 로 가린다. 예외: 관리자 사용자 관리(목록·엑셀)의 이름·이메일은 업무상 원문을 보여 준다
+  - 대신 접속기록(`@AuditLog`)·엑셀 사유·`ActiveAdminGuard` 로 통제한다. 예외를 더 두려면 DTO 에 이유를 적는다 (`UserAdminDtos.UserRow`)
 - 고객 문의 대응: 화면 에러 토스트의 "문의코드" = traceId → 로그 검색
 
 ## 8. 보안
