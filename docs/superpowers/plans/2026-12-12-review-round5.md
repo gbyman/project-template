@@ -23,7 +23,7 @@ important 먼저. 항목마다 실패하는 테스트 먼저 → 수정 → 통�
 - [ ] N5 URL 날짜 값 형식 검사 없음 ("Invalid Date" 전송)
 - [ ] N6 분류·페이지 크기 Select 에 접근 가능한 이름 없음
 - [ ] N7 스트림 중 error 이벤트 status 200 · 401 첫 응답 본문 미정리
-- [ ] N8 감사 로그·배치 타입이 손으로 작성됨 → `schema.d.ts` 생성 타입
+- [x] N8 감사 로그·배치 타입이 손으로 작성됨 → `schema.d.ts` 생성 타입
 
 ## 검증
 - [ ] `cd backend && ./gradlew build`

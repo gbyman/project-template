@@ -1,5 +1,9 @@
 package com.project.template.batch;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * 수동 실행 배치의 입력값 선언 - 화면이 이 선언으로 실행 폼을 만들고, 백엔드는 {@link BatchParams} 로 같은 규칙을 검사한다.
  * <pre>
@@ -11,8 +15,15 @@ package com.project.template.batch;
  * @param min          LONG 전용 최솟값 (포함). null 이면 제한 없음
  * @param max          LONG 전용 최댓값 (포함). null 이면 제한 없음
  */
-public record BatchParam(String name, String label, String description, Type type,
-                         boolean required, String defaultValue, Long min, Long max) {
+public record BatchParam(
+        @Schema(requiredMode = REQUIRED) String name,
+        @Schema(requiredMode = REQUIRED) String label,
+        @Schema(requiredMode = REQUIRED) String description,
+        @Schema(requiredMode = REQUIRED) Type type,
+        @Schema(requiredMode = REQUIRED) boolean required,
+        @Schema(requiredMode = REQUIRED, types = {"string", "null"}) String defaultValue,
+        @Schema(requiredMode = REQUIRED, types = {"integer", "null"}) Long min,
+        @Schema(requiredMode = REQUIRED, types = {"integer", "null"}) Long max) {
 
     public enum Type {
         STRING, LONG, DATE

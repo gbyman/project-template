@@ -1,30 +1,16 @@
 /*
- * 배치 관리 타입 (백엔드 batch.dto.BatchDtos · BatchParam 과 같은 모양).
- * `npm run gen:api` 로 생성한 schema.d.ts 의 타입으로 바꿔도 된다.
+ * 배치 관리 타입 - 응답 모양은 `npm run gen:api` 로 생성한 schema.d.ts (백엔드 BatchDtos · BatchParam) 에서 가져온다.
  */
-export type BatchParamType = 'STRING' | 'LONG' | 'DATE'
+import type { components } from '@/shared/api/schema'
+
+type Schemas = components['schemas']
 
 /** 배치가 선언한 입력값 (백엔드 BatchParam). defaultValue 는 문자열 (LONG 은 숫자, DATE 는 yyyy-MM-dd) */
-export interface BatchParam {
-  name: string
-  label: string
-  description: string
-  type: BatchParamType
-  required: boolean
-  defaultValue: string | null
-  min: number | null
-  max: number | null
-}
+export type BatchParam = Schemas['BatchParam']
+export type BatchParamType = BatchParam['type']
 
 /** 실행 가능한 배치. jobName = Spring Batch Job 이름 (이력의 배치 이름) */
-export interface BatchJobInfo {
-  name: string
-  label: string
-  description: string
-  jobName: string
-  parameters: BatchParam[]
-  running: boolean
-}
+export type BatchJobInfo = Schemas['BatchJobInfo']
 
 /** Spring Batch BatchStatus */
 export const BATCH_STATUSES = [
@@ -60,39 +46,13 @@ export function isRunning(status: BatchStatus): boolean {
   return RUNNING_STATUSES.includes(status)
 }
 
-/** 이력 행. manualName 이 있으면 다시 실행 가능, requestedBy 가 없으면 정기 실행 */
-export interface BatchExecutionRow {
-  id: number
-  jobName: string
-  manualName: string | null
-  status: BatchStatus
-  exitCode: string | null
-  createTime: string
-  startTime: string | null
-  endTime: string | null
-  elapsedMs: number | null
-  requestedBy: string | null
-  parameters: Record<string, string>
-}
+/** 이력 행. manualName 이 있으면 다시 실행 가능, requestedBy 가 없으면 정기 실행. status 는 BatchStatus 로 좁힌다 */
+export type BatchExecutionRow = Omit<Schemas['BatchExecutionRow'], 'status'> & { status: BatchStatus }
 
-export interface BatchStepRow {
-  name: string
-  status: BatchStatus
-  readCount: number
-  writeCount: number
-  filterCount: number
-  skipCount: number
-  commitCount: number
-  rollbackCount: number
-  startTime: string | null
-  endTime: string | null
-  exitMessage: string | null
-}
+export type BatchStepRow = Omit<Schemas['BatchStepRow'], 'status'> & { status: BatchStatus }
 
-export interface BatchExecutionDetail {
+export type BatchExecutionDetail = Omit<Schemas['BatchExecutionDetail'], 'execution' | 'steps'> & {
   execution: BatchExecutionRow
-  exitMessage: string | null
-  lastUpdated: string | null
   steps: BatchStepRow[]
 }
 

@@ -536,23 +536,23 @@ export interface components {
             traceId?: string;
         };
         AuditLogRow: {
-            action?: string;
-            actorLoginId?: string;
-            actorRole?: string;
-            clientIp?: string;
-            detail?: string;
-            errorCode?: string;
+            action: string;
+            actorLoginId: string;
+            actorRole: string | null;
+            clientIp: string | null;
+            detail: string | null;
+            errorCode: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
-            occurredAt?: string;
-            reason?: string;
-            result?: string;
+            occurredAt: string;
+            reason: string | null;
+            result: string;
             /** Format: int32 */
-            targetCount?: number;
-            targetIds?: string;
-            targetType?: string;
-            traceId?: string;
+            targetCount: number | null;
+            targetIds: string | null;
+            targetType: string | null;
+            traceId: string | null;
         };
         AuditLogSearch: {
             action?: string;
@@ -567,37 +567,37 @@ export interface components {
         };
         AuditVerifyResult: {
             /** Format: int64 */
-            checked?: number;
+            checked: number;
             /** Format: int64 */
-            firstBrokenId?: number;
-            valid?: boolean;
+            firstBrokenId: number | null;
+            valid: boolean;
         };
         BatchExecutionDetail: {
-            execution?: components["schemas"]["BatchExecutionRow"];
-            exitMessage?: string;
+            execution: components["schemas"]["BatchExecutionRow"];
+            exitMessage: string | null;
             /** Format: date-time */
-            lastUpdated?: string;
-            steps?: components["schemas"]["BatchStepRow"][];
+            lastUpdated: string | null;
+            steps: components["schemas"]["BatchStepRow"][];
         };
         BatchExecutionRow: {
             /** Format: date-time */
-            createTime?: string;
+            createTime: string;
             /** Format: int64 */
-            elapsedMs?: number;
+            elapsedMs: number | null;
             /** Format: date-time */
-            endTime?: string;
-            exitCode?: string;
+            endTime: string | null;
+            exitCode: string | null;
             /** Format: int64 */
-            id?: number;
-            jobName?: string;
-            manualName?: string;
-            parameters?: {
+            id: number;
+            jobName: string;
+            manualName: string | null;
+            parameters: {
                 [key: string]: string;
             };
-            requestedBy?: string;
+            requestedBy: string | null;
             /** Format: date-time */
-            startTime?: string;
-            status?: string;
+            startTime: string | null;
+            status: string;
         };
         BatchExecutionSearch: {
             /** Format: date */
@@ -609,25 +609,25 @@ export interface components {
             toExclusive?: string;
         };
         BatchJobInfo: {
-            description?: string;
-            jobName?: string;
-            label?: string;
-            name?: string;
-            parameters?: components["schemas"]["BatchParam"][];
-            running?: boolean;
+            description: string;
+            jobName: string;
+            label: string;
+            name: string;
+            parameters: components["schemas"]["BatchParam"][];
+            running: boolean;
         };
         BatchParam: {
-            defaultValue?: string;
-            description?: string;
-            label?: string;
+            defaultValue: string | null;
+            description: string;
+            label: string;
             /** Format: int64 */
-            max?: number;
+            max: number | null;
             /** Format: int64 */
-            min?: number;
-            name?: string;
-            required?: boolean;
+            min: number | null;
+            name: string;
+            required: boolean;
             /** @enum {string} */
-            type?: "STRING" | "LONG" | "DATE";
+            type: "STRING" | "LONG" | "DATE";
         };
         BatchResult: {
             /** Format: int64 */
@@ -639,24 +639,24 @@ export interface components {
         };
         BatchStepRow: {
             /** Format: int64 */
-            commitCount?: number;
+            commitCount: number;
             /** Format: date-time */
-            endTime?: string;
-            exitMessage?: string;
+            endTime: string | null;
+            exitMessage: string | null;
             /** Format: int64 */
-            filterCount?: number;
-            name?: string;
+            filterCount: number;
+            name: string;
             /** Format: int64 */
-            readCount?: number;
+            readCount: number;
             /** Format: int64 */
-            rollbackCount?: number;
+            rollbackCount: number;
             /** Format: int64 */
-            skipCount?: number;
+            skipCount: number;
             /** Format: date-time */
-            startTime?: string;
-            status?: string;
+            startTime: string | null;
+            status: string;
             /** Format: int64 */
-            writeCount?: number;
+            writeCount: number;
         };
         ErrorBody: {
             code?: string;
