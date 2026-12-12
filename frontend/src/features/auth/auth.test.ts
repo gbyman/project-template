@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { fail, ok, server } from '@/test/server'
 import { testAdmin, testUser } from '@/test/render'
+import { api, refreshAccessToken } from '@/shared/api/client'
+import { streamSse } from '@/shared/api/stream'
 import { login, logout, restoreSession } from './api'
 import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 
@@ -102,6 +104,105 @@ describe('isAdmin', () => {
 
 describe('explicit logout and session restore', () => {
   const restored = () => ok({ accessToken: 'restored', expiresIn: 1800, user: testUser })
+
+  function deferred() {
+    let resolve!: () => void
+    const promise = new Promise<void>((done) => (resolve = done))
+    return { promise, resolve }
+  }
+
+  it.each([
+    ['HTTP', () => api.get('/api/test/logout-race')],
+    ['SSE', () => streamSse('/api/test/logout-race', {}, { onDelta: () => {} })],
+  ] as const)('does not refresh when a %s request from before logout returns 401', async (_transport, request) => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const started = deferred()
+    const respond = deferred()
+    let refreshCalls = 0
+    server.use(
+      http.all('/api/test/logout-race', async () => {
+        started.resolve()
+        await respond.promise
+        return fail(401, 'A001', '인증이 필요합니다.')
+      }),
+      http.post('/api/auth/logout', () => ok(null)),
+      http.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return restored()
+      }),
+    )
+
+    const result = request().catch((error: unknown) => error)
+    await started.promise
+    try {
+      await logout()
+    } finally {
+      respond.resolve()
+    }
+
+    expect(await result).toMatchObject({ status: 401, code: 'SESSION_ENDED' })
+    expect(refreshCalls).toBe(0)
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, status: 'anonymous', loggedOut: true })
+  })
+
+  it('clears the session immediately and logs out after the in-flight cookie refresh settles', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const started = deferred()
+    const respond = deferred()
+    const responses: string[] = []
+    server.use(
+      http.post('/api/auth/refresh', async () => {
+        started.resolve()
+        await respond.promise
+        responses.push('refresh')
+        return restored()
+      }),
+      http.post('/api/auth/logout', () => {
+        responses.push('logout')
+        return ok(null)
+      }),
+    )
+
+    const refresh = refreshAccessToken().catch((error: unknown) => error)
+    await started.promise
+    const loggingOut = logout()
+    const stateAtLogout = useAuthStore.getState().status
+    respond.resolve()
+
+    await loggingOut
+    expect(await refresh).toMatchObject({ code: 'SESSION_ENDED' })
+    expect(stateAtLogout).toBe('anonymous')
+    expect(responses).toEqual(['refresh', 'logout'])
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, status: 'anonymous', loggedOut: true })
+  })
+
+  it('finishes the logout request before sending a new login', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const started = deferred()
+    const respond = deferred()
+    const responses: string[] = []
+    server.use(
+      http.post('/api/auth/logout', async () => {
+        started.resolve()
+        await respond.promise
+        responses.push('logout')
+        return ok(null)
+      }),
+      http.post('/api/auth/login', () => {
+        responses.push('login')
+        return ok({ accessToken: 'new-login', expiresIn: 1800, user: testAdmin })
+      }),
+    )
+
+    const loggingOut = logout()
+    await started.promise
+    const loggingIn = login('admin', 'Admin1234!')
+    respond.resolve()
+    await Promise.all([loggingOut, loggingIn])
+
+    expect(responses).toEqual(['logout', 'login'])
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'new-login', user: testAdmin, loggedOut: false })
+  })
 
   it('does not revive the session from the refresh cookie after a logout whose server call failed', async () => {
     // 공용 PC: 네트워크 장애로 서버가 refresh cookie 를 폐기하지 못했어도 다음 사람의 새로고침이 이전 세션을 살리면 안 된다

@@ -1,4 +1,11 @@
-import { api, isSessionRejected, postWithoutToken, refreshAccessToken } from '@/shared/api/client'
+import {
+  api,
+  assertCurrentSession,
+  isSessionRejected,
+  postWithoutToken,
+  refreshAccessToken,
+  waitForPendingRefresh,
+} from '@/shared/api/client'
 import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/authStore'
 
 /**
@@ -6,6 +13,7 @@ import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/a
  * 표시가 있는 동안은 새로고침해도 그 cookie 로 세션을 되살리지 않는다 (공용 PC 의 다음 사용자 보호).
  */
 const LOGGED_OUT_KEY = 'auth.loggedOut'
+let logoutRequest: Promise<void> | undefined
 
 function setLoggedOutMark(on: boolean) {
   try {
@@ -30,24 +38,34 @@ function applySession(res: TokenResponse): AuthUser {
 }
 
 export async function login(loginId: string, password: string): Promise<AuthUser> {
-  const user = applySession(await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password }))
+  // 늦게 온 로그아웃 응답이 새 로그인 쿠키를 지우지 않도록 먼저 완료를 기다린다.
+  if (logoutRequest) await logoutRequest.catch(() => {})
+  const epoch = useAuthStore.getState().sessionEpoch
+  const session = await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password })
+  assertCurrentSession(epoch)
   setLoggedOutMark(false)
-  return user
+  return applySession(session)
 }
 
-/** 서버 호출이 실패하면 reject 한다 (세션 정리와 로그아웃 표시는 항상 한다) - 화면은 실패를 알려야 한다 */
-export async function logout(): Promise<void> {
-  try {
-    await postWithoutToken<void>('/api/auth/logout')
-  } finally {
-    setLoggedOutMark(true)
-    useAuthStore.getState().clear({ loggedOut: true })
-  }
+/** 화면 세션은 즉시 지운다. 서버 호출 실패는 호출자에게 전파한다. */
+export function logout(): Promise<void> {
+  if (logoutRequest) return logoutRequest
+  setLoggedOutMark(true)
+  useAuthStore.getState().clear({ loggedOut: true })
+  logoutRequest = waitForPendingRefresh()
+    .then(() => postWithoutToken<void>('/api/auth/logout'))
+    .finally(() => {
+      logoutRequest = undefined
+    })
+  return logoutRequest
 }
 
 /** 본인 비밀번호 변경 - 성공하면 새 토큰으로 세션 갱신 (변경 강제 해제, 다른 기기 세션은 서버가 폐기) */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
-  return applySession(await api.post<TokenResponse>('/api/auth/password', { currentPassword, newPassword }))
+  const epoch = useAuthStore.getState().sessionEpoch
+  const session = await api.post<TokenResponse>('/api/auth/password', { currentPassword, newPassword })
+  assertCurrentSession(epoch)
+  return applySession(session)
 }
 
 /** 일시 장애(네트워크·5xx)일 때 다시 시도하기 전 대기 시간 - 그 사이 화면은 'initializing'(로딩) */
@@ -59,14 +77,16 @@ const RESTORE_RETRY_DELAYS_MS = [1_000, 3_000]
  */
 export async function restoreSession({ retryDelaysMs = RESTORE_RETRY_DELAYS_MS } = {}): Promise<void> {
   if (hasLoggedOutMark()) {
-    useAuthStore.getState().clear()
+    useAuthStore.getState().clear({ loggedOut: true })
     return
   }
-  for (let attempt = 0; ; attempt++) {
+  const epoch = useAuthStore.getState().sessionEpoch
+  for (let attempt = 0; useAuthStore.getState().sessionEpoch === epoch; attempt++) {
     try {
       await refreshAccessToken()
       return
     } catch (e) {
+      if (useAuthStore.getState().sessionEpoch !== epoch) return
       if (isSessionRejected(e) || attempt >= retryDelaysMs.length) {
         useAuthStore.getState().clear()
         return
