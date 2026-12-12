@@ -39,7 +39,7 @@ jobs:
         # 판단은 init 스크립트 자신에게 맡긴다 (dry-run 은 초기화된 프로젝트를 거부). 파일 경로를 적으면 make init 이 그 경로도 바꿔버린다
         run: |
           if make -s init DRY_RUN=1 GROUP=com.acme PROJECT=portal > /dev/null 2>&1; then
-            make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"
+            make init GROUP=com.acme PROJECT=portal TITLE="O'Brien 포털"
           else
             echo "이미 초기화된 프로젝트 - make init 건너뜀"
           fi

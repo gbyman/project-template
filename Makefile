@@ -5,8 +5,9 @@ SHELL := /bin/bash
 help: ## 명령 목록
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
+init: export INIT_TITLE := $(value TITLE)
 init: ## 고객사 프로젝트로 초기화 (예: make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털", 미리보기: DRY_RUN=1)
-	./scripts/init-project.sh $(if $(DRY_RUN),--dry-run) "$(GROUP)" "$(PROJECT)" "$(TITLE)"
+	./scripts/init-project.sh $(if $(DRY_RUN),--dry-run) "$$GROUP" "$$PROJECT" "$$INIT_TITLE"
 
 remove-samples: ## 샘플(공지·AI 어시스턴트·예제) 삭제 - 첫 도메인을 만든 뒤 (미리보기: DRY_RUN=1)
 	./scripts/remove-samples.sh $(if $(DRY_RUN),--dry-run)

@@ -81,6 +81,21 @@ JAVA_BASES="backend/src/main/java backend/src/test/java"
 
 # ---------- 사전 검사: 파일을 하나라도 바꾸기 전에 모두 확인 ----------
 
+# Java 예약어와 boolean/null 리터럴은 패키지의 어느 구간에도 쓸 수 없다.
+IFS=. read -r -a package_parts <<< "$NEW_PKG"
+for part in "${package_parts[@]}"; do
+  case "$part" in
+    abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|\
+    final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|package|private|\
+    protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|\
+    void|volatile|while|true|false|null)
+      die "Java 패키지 이름으로 사용할 수 없는 단어입니다: $part" ;;
+  esac
+done
+if [[ "$TITLE" == *$'\n'* || "$TITLE" == *$'\r'* ]]; then
+  die "화면 제목은 한 줄로 입력하세요."
+fi
+
 # 결과를 git diff 로 확인하고 되돌릴 수 있어야 한다
 TOPLEVEL="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$TOPLEVEL" || "$(cd "$TOPLEVEL" && pwd -P)" != "$ROOT" ]]; then
@@ -183,8 +198,22 @@ while IFS= read -r -d '' f; do
     s/\Q$ENV{OLD_PKG}\E/$ENV{NEW_PKG}/g;
     s/\Q$ENV{OLD_DIR}\E/$ENV{NEW_DIR}/g;
     s/ProjectTemplateApplication/$ENV{PASCAL}Application/g;
-    s/Project Template/$ENV{TITLE}/g;
     s/project-template/$ENV{PROJECT}/g;
+    if (index($_, "Project Template") >= 0) {
+      my $title = $ENV{TITLE};
+      if ($ARGV =~ /\.(?:js|ts)$/) {
+        $title =~ s/([\\\x27])/\\$1/g;   # 작은따옴표 문자열
+      } elsif ($ARGV =~ /\.java$/) {
+        $title =~ s/([\\"])/\\$1/g;
+      } elsif ($ARGV =~ /\.html$/) {
+        $title =~ s/&/&amp;/g;
+        $title =~ s/</&lt;/g;
+        $title =~ s/>/&gt;/g;
+      } elsif ($ARGV eq "frontend/nginx/40-generate-env-js.sh") {
+        $title =~ s/\x27/\x27\\\x27\x27/g;   # 셸 작은따옴표를 닫고 리터럴 따옴표를 넣은 뒤 다시 연다
+      }
+      s/Project Template/$title/g;
+    }
   ' -- "$f"
 done
 

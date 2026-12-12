@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =========================================================
-# scripts/init-project.sh 테스트 (Docker 불필요)
+# scripts/init-project.sh 테스트 (화면 제목 확인에 Node.js 사용, Docker 불필요)
 #   ./scripts/test-init-project.sh
 # 현재 작업 트리를 임시 폴더(경로에 공백 포함)에 복사해 새 git 저장소를 만들고,
 # 사본 밖의 디렉터리에서 초기화 스크립트를 실행해 결과를 검사한다. 원본 저장소는 건드리지 않는다.
@@ -119,6 +119,12 @@ revert_problem() {
 
 new_sandbox
 expect_fail_unchanged "same package is rejected" "원본 패키지(com.project.template)와 같거나 겹칩니다" com.project template
+
+new_sandbox
+expect_fail_unchanged "reserved project name" "사용할 수 없는 단어입니다: class" com.acme class
+expect_fail_unchanged "reserved group segment in dry-run" "사용할 수 없는 단어입니다: int" --dry-run com.int.customer portal
+expect_fail_unchanged "literal as a package segment" "사용할 수 없는 단어입니다: null" com.acme.null portal
+expect_fail_unchanged "multiline title" "한 줄로 입력하세요" com.acme portal $'ACME\n포털'
 
 new_sandbox
 expect_fail_unchanged "sub package is rejected" "원본 패키지(com.project.template)와 같거나 겹칩니다" com.project.template x
@@ -241,6 +247,27 @@ if expect_success "prefix-only init passes the post-run check" com.project templ
   else
     pass "prefix-only init passes the post-run check"
   fi
+fi
+
+# make 인자 전달부터 로컬 JS와 컨테이너 기동 시 생성되는 JS까지 같은 제목이어야 한다.
+new_sandbox
+title="O'Brien 포털"
+title+=' "R&D" <팀> $5 \ HQ'
+if (cd "$SANDBOX" && make -s init GROUP=com.acme PROJECT=portal "TITLE=$title") >"$TMP_ROOT/make.log" 2>&1 &&
+   sed "s|/usr/share/nginx/html/env.js|runtime-env.js|" "$SANDBOX/frontend/nginx/40-generate-env-js.sh" > "$TMP_ROOT/runtime.sh" &&
+   (cd "$TMP_ROOT" && APP_TITLE= sh runtime.sh) &&
+   node - "$title" "$SANDBOX/frontend/public/env.js" "$TMP_ROOT/runtime-env.js" <<'JS'
+const [title, ...files] = process.argv.slice(2)
+for (const file of files) {
+  global.window = {}
+  require('node:vm').runInThisContext(require('node:fs').readFileSync(file, 'utf8'))
+  require('node:assert/strict').equal(window.__ENV__.APP_TITLE, title)
+}
+JS
+then
+  pass "make init preserves a quoted title in local and container JavaScript"
+else
+  fail "make init preserves a quoted title in local and container JavaScript" "$(tail -5 "$TMP_ROOT/make.log")"
 fi
 
 new_sandbox
