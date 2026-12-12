@@ -7,7 +7,7 @@
 | 항목 | 상태 |
 |---|---|
 | 1. 초기화 후 문법 오류 | 반영 (`78b0262`: Java 예약어 거부, js/ts 제목 이스케이프, 회귀 테스트) |
-| 2. 설정 값 전달 경로 (Vite 제목·`API_BASE_URL`·로컬 `JWT_REFRESH_REUSE_GRACE`) | 진행 중 |
+| 2. 설정 값 전달 경로 (Vite 제목·`API_BASE_URL`·로컬 `JWT_REFRESH_REUSE_GRACE`) | 반영 (`2dd97ff`: 로컬 `env.js` 빈 설정, 운영 frontend 에 `API_BASE_URL`, 로컬 compose 에 유예 시간, 설정 검사 추가) |
 | 3. 작은 화면 메뉴 | 반영 (`fef7d23`, `e4fd2ab`: Radix Dialog 드로어, 375px 헤더 정리) |
 | 4. 폐쇄망 이미지 명령·개발 기동 안내 | 반영 (이미지별 `docker pull`, `make be`·`make fe` 별도 터미널) |
 | 5-1. 로그인 응답 시간 설명 | 반영 (README·CONVENTIONS: 없는 계정도 bcrypt 비교 1회로 표현) |
