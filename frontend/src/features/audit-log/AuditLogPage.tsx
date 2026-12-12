@@ -11,8 +11,9 @@ import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
 import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { isApiError } from '@/shared/api/types'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
-import { auditLogKeys, useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
+import { auditLogKeys, useAuditLogs, useVerifyAuditLogs } from './api'
 import {
   actionLabel,
   AUDIT_ACTIONS,
@@ -52,7 +53,6 @@ export default function AuditLogPage() {
   const { form, setForm, search, pageParams, tableProps } = list
   const { data, isFetching, error } = useAuditLogs(search, pageParams)
   const verifyMutation = useVerifyAuditLogs()
-  const tooLong = verifyRangeTooLong(search.from, search.to)
 
   const columns = useMemo<ColumnDef<AuditLogRow, unknown>[]>(
     () => [
@@ -112,10 +112,12 @@ export default function AuditLogPage() {
     verifyMutation.mutate({ from: search.from, to: search.to })
   }
 
-  // 확인한 기간이 지금 조건과 같을 때만 결과를 보인다 (뒤로가기 등으로 기간이 바뀌면 이전 결과는 다른 기간의 것)
+  // 확인한 기간이 지금 조건과 같을 때만 결과와 서버의 기간 오류를 보인다.
   const verifiedRange = verifyMutation.variables
-  const verified =
-    verifiedRange && verifiedRange.from === search.from && verifiedRange.to === search.to ? verifyMutation.data : undefined
+  const isCurrentRange = verifiedRange?.from === search.from && verifiedRange?.to === search.to
+  const verified = isCurrentRange ? verifyMutation.data : undefined
+  const rangeError =
+    isCurrentRange && isApiError(verifyMutation.error) ? verifyMutation.error.fieldErrors[0]?.reason : undefined
 
   return (
     <div>
@@ -123,14 +125,14 @@ export default function AuditLogPage() {
         title="감사 로그"
         description="개인정보 접속기록 - 누가 언제 어디서 어떤 정보를 처리했는지. 월 1회 이상 점검하고, 무결성 확인으로 변조·삭제를 찾습니다."
         actions={
-          <Button variant="outline" onClick={onVerify} disabled={tooLong} loading={verifyMutation.isPending}>
+          <Button variant="outline" onClick={onVerify} loading={verifyMutation.isPending}>
             <ShieldCheck /> 무결성 확인
           </Button>
         }
       />
 
       <div className="mb-3 text-sm" aria-live="polite">
-        {tooLong && <p className="text-muted-foreground">무결성 확인은 31일 이내 기간만 가능합니다.</p>}
+        {rangeError && <p className="text-destructive">{rangeError}</p>}
         {verified?.valid && <p className="text-muted-foreground">{verified.checked}건 확인, 이상 없음</p>}
         {verified && !verified.valid && (
           <p className="font-medium text-destructive">#{verified.firstBrokenId} 부터 기록이 맞지 않습니다</p>

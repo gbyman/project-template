@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.ControlChars;
 
 /**
  * 개인정보 다운로드 사유 - {@code X-Access-Reason} 헤더 (프론트가 encodeURIComponent 로 보낸다. 헤더는 ASCII 만 안전).
@@ -22,10 +23,10 @@ public final class AccessReason {
     private AccessReason() {
     }
 
-    /** 디코드·trim 한 사유. 없거나(디코드 실패 포함) 500자를 넘으면 400 C001 (fieldErrors reason) */
+    /** 디코드 후 제어문자와 앞뒤 공백을 제거한 사유. 비어 있거나 500자를 넘으면 400 C001 (fieldErrors reason) */
     public static String require(String rawHeader) {
         String reason = decode(rawHeader);
-        if (reason == null || reason.isEmpty()) {
+        if (reason == null || reason.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, FIELD, MISSING_MESSAGE);
         }
         if (reason.codePointCount(0, reason.length()) > MAX_LENGTH) {
@@ -39,7 +40,7 @@ public final class AccessReason {
             return null;
         }
         try {
-            return URLDecoder.decode(raw, StandardCharsets.UTF_8).strip();
+            return ControlChars.strip(URLDecoder.decode(raw, StandardCharsets.UTF_8)).strip();
         } catch (IllegalArgumentException e) {
             return null;   // 잘못된 인코딩은 사유 없음과 같게 거부한다
         }

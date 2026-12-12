@@ -48,13 +48,19 @@ public class AuditLogQueryService {
 
     /**
      * 기간 안 행을 id 순으로 다시 계산해 대조한다. 첫 행의 prev_hash 는 바로 앞 행(기간 밖)의 hash 와 대조하므로
-     * 기간 경계 앞의 삭제도 드러난다. 최대 31일.
+     * 기간 경계 앞의 삭제도 드러난다. 기간은 1~31일.
      */
     public AuditVerifyResult verify(LocalDate from, LocalDate toExclusive) {
         LocalDate start = fromOrDefault(from);
         LocalDate end = toOrDefault(toExclusive);
-        if (DateTimeUtils.daysBetween(start, end) > MAX_VERIFY_DAYS) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "무결성 확인 기간은 31일 이내여야 합니다.");
+        long days = DateTimeUtils.daysBetween(start, end);
+        if (days <= 0) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "toExclusive",
+                    "무결성 확인 기간은 최소 하루여야 합니다. 시작일과 종료일을 확인하세요.");
+        }
+        if (days > MAX_VERIFY_DAYS) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "toExclusive",
+                    "무결성 확인 기간은 %d일 이내여야 합니다.".formatted(MAX_VERIFY_DAYS));
         }
         return verifyRange(mapper.idRange(DateTimeUtils.startOfDay(start), DateTimeUtils.startOfDay(end)));
     }

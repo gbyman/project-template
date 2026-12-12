@@ -71,8 +71,17 @@ public class AuditLogWriter {
         return new AuditEvent(e.actorId(), cut(clean(e.actorLoginId()), 100), cut(clean(e.actorRole()), 20),
                 cut(clean(e.clientIp()), 45), cut(clean(e.traceId()), 64), e.action(), cut(clean(e.targetType()), 50),
                 clean(e.targetIds()), e.targetCount(),
-                cut(MaskingUtils.maskAll(clean(e.reason())), AccessReason.MAX_LENGTH), e.result(),
+                sanitizeReason(e.reason()), e.result(),
                 cut(clean(e.errorCode()), 20), cut(MaskingUtils.maskAll(clean(e.detail())), MAX_DETAIL));
+    }
+
+    private static String sanitizeReason(String value) {
+        String reason = MaskingUtils.maskAll(clean(value));
+        int max = AccessReason.MAX_LENGTH;
+        if (reason == null || reason.codePointCount(0, reason.length()) <= max) {
+            return reason;
+        }
+        return reason.substring(0, reason.offsetByCodePoints(0, max));
     }
 
     private static String clean(String value) {

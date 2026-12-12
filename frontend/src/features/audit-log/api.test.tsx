@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PageResponse } from '@/shared/api/types'
 import { createTestQueryClient } from '@/test/render'
 import { ok, server } from '@/test/server'
-import { auditLogKeys, useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
+import { auditLogKeys, useAuditLogs, useVerifyAuditLogs } from './api'
 import type { AuditLogRow } from './types'
 
 function wrapperWith(client = createTestQueryClient()) {
@@ -59,28 +59,5 @@ describe('useVerifyAuditLogs', () => {
     expect(verified).toEqual({ checked: 3, valid: true, firstBrokenId: null })
     expect(Object.fromEntries(query!)).toEqual({ from: '2026-12-01', toExclusive: '2026-12-08' })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: auditLogKeys.all })
-  })
-})
-
-describe('verifyRangeTooLong', () => {
-  it('is true only over 31 days', () => {
-    expect(verifyRangeTooLong('2026-01-01', '2026-01-31')).toBe(false)
-    expect(verifyRangeTooLong('2026-01-01', '2026-02-01')).toBe(true)
-  })
-})
-
-describe('verifyRangeTooLong with empty dates', () => {
-  // 백엔드 기본값과 같게: 시작일 없음 = 7일 전(오늘 포함 7일), 종료일 없음 = 오늘
-  it('uses the backend defaults instead of treating an empty date as OK', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-12T03:00:00Z')) // KST 12:00
-    try {
-      expect(verifyRangeTooLong('2020-01-01', '')).toBe(true)
-      expect(verifyRangeTooLong('', '2030-01-01')).toBe(true)
-      expect(verifyRangeTooLong('', '')).toBe(false)
-      expect(verifyRangeTooLong('2026-11-20', '')).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })

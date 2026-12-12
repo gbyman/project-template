@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayInputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,32 @@ class UserExcelIntegrationTest extends ApiIntegrationTestBase {
 
         Map<String, Object> row = AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_DOWNLOAD, admin.getLoginId());
         assertThat(row).isNotNull().containsEntry("result", "FAILURE").containsEntry("error_code", "C001");
+    }
+
+    @Test
+    void excelWithOnlyControlsInReasonIs400AndRecorded() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        String reason = URLEncoder.encode("\u0001", StandardCharsets.UTF_8);
+        mvc.perform(get("/api/admin/users/excel")
+                        .header(AUTHORIZATION, bearer(admin)).header(AccessReason.HEADER, reason))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("C001"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("reason"));
+
+        assertThat(AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_DOWNLOAD, admin.getLoginId()))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "C001").containsEntry("reason", null);
+    }
+
+    @Test
+    void excelRecordsAll500CodePointsOfAnAcceptedReason() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        String reason = "가".repeat(499) + "🙂";
+        mvc.perform(get("/api/admin/users/excel").header(AUTHORIZATION, bearer(admin))
+                        .header(AccessReason.HEADER, URLEncoder.encode(reason, StandardCharsets.UTF_8)))
+                .andExpect(status().isOk());
+
+        assertThat(AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_DOWNLOAD, admin.getLoginId()))
+                .containsEntry("result", "SUCCESS").containsEntry("reason", reason);
     }
 
     @Test

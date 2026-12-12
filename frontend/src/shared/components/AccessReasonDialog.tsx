@@ -1,7 +1,5 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { toast } from 'sonner'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -9,18 +7,16 @@ import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
 import { isApiError } from '@/shared/api/types'
 import { errorMessage } from '@/shared/lib/form'
-import { ACCESS_REASON_MAX, accessReasonSchema } from '@/shared/lib/accessReason'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   title?: string
-  /** 사유(trim)로 다운로드. 실패하면 throw - 사유 오류는 입력칸에, 그 밖은 토스트로 보여주고 창을 유지한다 */
+  /** 입력한 사유로 다운로드. 서버의 사유 오류는 입력칸에, 그 밖의 실패는 토스트로 표시한다. */
   onConfirm: (reason: string) => Promise<void>
 }
 
-const schema = z.object({ reason: accessReasonSchema })
-type FormValues = z.infer<typeof schema>
+type FormValues = { reason: string }
 
 /**
  * 개인정보 다운로드 사유 입력 - 사유는 감사 로그에 남는다 (백엔드 @AuditLog(requireReason = true)).
@@ -35,7 +31,7 @@ export function AccessReasonDialog({ open, onOpenChange, title = '개인정보 �
     reset,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { reason: '' } })
+  } = useForm<FormValues>({ defaultValues: { reason: '' } })
 
   useEffect(() => {
     if (open) reset({ reason: '' })
@@ -69,7 +65,6 @@ export function AccessReasonDialog({ open, onOpenChange, title = '개인정보 �
             <Input
               id="access-reason"
               placeholder="예: 월간 회원 현황 점검"
-              maxLength={ACCESS_REASON_MAX + 100}
               aria-invalid={!!errors.reason}
               {...register('reason')}
             />
