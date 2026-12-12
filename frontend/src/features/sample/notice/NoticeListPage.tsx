@@ -10,12 +10,12 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/form'
 import { formatNumber } from '@/shared/lib/utils'
-import { downloadNoticeExcel, useNoticeList } from './api'
+import { downloadNoticeExcel, noticeKeys, useNoticeList } from './api'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
 import { NoticeFormDialog } from './NoticeFormDialog'
 import {
@@ -33,8 +33,8 @@ function parseNoticeSearch(params: URLSearchParams, defaults: NoticeSearch): Not
   return {
     keyword: params.get('keyword') ?? defaults.keyword,
     category: enumParam(params, 'category', NOTICE_CATEGORIES, defaults.category),
-    from: params.get('from') ?? defaults.from,
-    to: params.get('to') ?? defaults.to,
+    from: dateParam(params, 'from', defaults.from ?? ''),
+    to: dateParam(params, 'to', defaults.to ?? ''),
   }
 }
 
@@ -50,6 +50,7 @@ export default function NoticeListPage() {
       page: NOTICE_PAGE,
       normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
       parse: parseNoticeSearch,
+      listKey: noticeKeys.lists(),
     },
   )
 

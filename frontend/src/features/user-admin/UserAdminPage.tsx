@@ -16,7 +16,7 @@ import { booleanParam, enumParam, useListSearch } from '@/shared/hooks/useListSe
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/shared/auth/authStore'
-import { downloadUserExcel, useChangeUserRole, useUserAction, useUserList, type UserAction } from './api'
+import { downloadUserExcel, useChangeUserRole, userAdminKeys, useUserAction, useUserList, type UserAction } from './api'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
@@ -75,6 +75,7 @@ export default function UserAdminPage() {
       page: USER_PAGE,
       normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
       parse: parseUserSearch,
+      listKey: userAdminKeys.lists(),
     },
   )
   const [createOpen, setCreateOpen] = useState(false)

@@ -8,6 +8,7 @@ import type { AuditLogRow, AuditLogSearch, AuditVerifyResult } from './types'
 /** 감사 로그 (ADMIN) - 조회·무결성 확인도 감사 로그에 남으므로 확인 후 목록을 다시 읽는다 */
 export const auditLogKeys = {
   all: ['admin-audit-logs'] as const,
+  lists: () => [...auditLogKeys.all, 'list'] as const,
   list: (search: AuditLogSearch, page: PageParams) => [...auditLogKeys.all, 'list', search, page] as const,
 }
 

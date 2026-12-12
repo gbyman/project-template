@@ -1,5 +1,5 @@
 import { http as mock, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { waitFor } from '@testing-library/react'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { env } from '@/shared/config/env'
@@ -99,6 +99,8 @@ describe('streamSse', () => {
     expect(deltas).toEqual(['부분'])
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ code: 'C999', message: '일시적인 오류가 발생했습니다.', traceId: 'err-1' })
+    // 스트림 중 오류는 HTTP 상태가 아니다 - 첫 응답의 200 을 그대로 두면 상태로 판단하는 코드가 성공으로 본다
+    expect((error as ApiError).status).not.toBe(200)
   })
 
   it('rejects with STREAM_INTERRUPTED when the body ends without done or error', async () => {
@@ -131,6 +133,25 @@ describe('streamSse', () => {
     expect(deltas).toEqual(['ok'])
     expect(refreshCalls).toBe(1)
     expect(useAuthStore.getState().accessToken).toBe('fresh')
+  })
+
+  it('releases the first 401 response body before resending', async () => {
+    useAuthStore.getState().setSession('expired', testUser)
+    server.use(
+      mock.post(PATH, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer fresh'
+          ? sseResponse([sseEvent('done', {})])
+          : fail(401, 'A002', '인증이 만료되었습니다.'),
+      ),
+      mock.post('/api/auth/refresh', () => ok({ accessToken: 'fresh', expiresIn: 1800, user: testUser })),
+    )
+    const cancel = vi.spyOn(ReadableStream.prototype, 'cancel')
+    try {
+      await streamSse(PATH, {}, { onDelta: () => {} })
+      expect(cancel).toHaveBeenCalled()
+    } finally {
+      cancel.mockRestore()
+    }
   })
 
   it('does not retry more than once when 401 persists after refresh', async () => {

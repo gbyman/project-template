@@ -88,7 +88,7 @@ export function NoticeFormDialog({ open, onOpenChange, target }: Props) {
                 name="category"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
+                    <SelectTrigger aria-label="분류">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

@@ -211,6 +211,31 @@ describe('http 401 handling (token refresh)', () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: 'new-login', user: testAdmin, status: 'authenticated' })
   })
 
+  it('retries with an already refreshed token instead of refreshing again', async () => {
+    // A 의 401 로 이미 갱신된 뒤 B 의 401 이 늦게 오면, B 는 새 토큰으로 다시 보내기만 한다 (refresh token 을 또 회전하지 않는다)
+    let refreshCalls = 0
+    let releaseB!: () => void
+    const gateB = new Promise<void>((resolve) => (releaseB = resolve))
+    server.use(
+      protectedEndpoint('/api/a'),
+      mock.get('/api/b', async ({ request }) => {
+        if (request.headers.get('authorization') === 'Bearer fresh') return ok('/api/b')
+        await gateB
+        return fail(401, 'A001', '인증이 필요합니다.')
+      }),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return tokenResponse('fresh')
+      }),
+    )
+
+    const b = api.get('/api/b')
+    await expect(api.get('/api/a')).resolves.toBe('/api/a')
+    releaseB()
+    await expect(b).resolves.toBe('/api/b')
+    expect(refreshCalls).toBe(1)
+  })
+
   it('does not loop when the retried request is still 401', async () => {
     let refreshCalls = 0
     server.use(

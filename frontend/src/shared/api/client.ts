@@ -95,8 +95,11 @@ http.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true
+      // 다른 요청이 이미 갱신했으면(보낸 토큰 ≠ 지금 토큰) refresh token 을 또 회전하지 않고 새 토큰으로 다시 보낸다.
       // refresh 실패 → 그 에러로 reject, 로그인 화면으로 (ProtectedRoute 가 status 변화를 감지해 이동)
-      const token = await refreshAccessToken()
+      const current = useAuthStore.getState().accessToken
+      const token =
+        current && original.headers.get('Authorization') !== `Bearer ${current}` ? current : await refreshAccessToken()
       original.headers.set('Authorization', `Bearer ${token}`)
       return http(original)
     }

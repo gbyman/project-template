@@ -9,6 +9,7 @@ import { USER_ADMIN_PATH, type UserCreateForm, type UserList, type UserRole, typ
 /** 사용자 관리 (ADMIN) - 모든 변경 후 목록을 다시 읽는다 */
 export const userAdminKeys = {
   all: ['admin-users'] as const,
+  lists: () => [...userAdminKeys.all, 'list'] as const,
   list: (search: UserSearch, page: PageParams) => [...userAdminKeys.all, 'list', search, page] as const,
 }
 

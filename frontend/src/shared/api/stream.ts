@@ -34,6 +34,7 @@ interface SseEvent {
 export async function streamSse(path: string, body: unknown, { onDelta, signal }: StreamOptions): Promise<void> {
   let res = await send(path, body, signal)
   if (res.status === 401) {
+    void res.body?.cancel().catch(() => {}) // 읽지 않은 401 본문의 연결을 바로 놓는다 (정리를 기다리지는 않는다)
     await refreshAccessToken() // 실패하면 세션 정리 후 ApiError 로 reject
     res = await send(path, body, signal)
   }
@@ -59,7 +60,8 @@ export async function streamSse(path: string, body: unknown, { onDelta, signal }
         return
       } else if (event === 'error') {
         const e = errorPayload(data)
-        throw new ApiError({ status: res.status, code: e.code, message: e.message, traceId: e.traceId ?? traceId })
+        // 스트림 중 오류는 HTTP 상태가 아니다 (첫 응답은 200) - 0 으로 두어 상태로 판단하는 코드가 성공으로 보지 않게
+        throw new ApiError({ status: 0, code: e.code, message: e.message, traceId: e.traceId ?? traceId })
       }
     }
   } catch (e) {
