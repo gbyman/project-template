@@ -58,7 +58,7 @@ export default function NoticeListPage() {
   const [editTarget, setEditTarget] = useState<NoticeDetail | null>(null)
   const [downloading, setDownloading] = useState(false)
 
-  const { data, isFetching } = useNoticeList(search, pageParams)
+  const { data, isFetching, error } = useNoticeList(search, pageParams)
 
   const columns = useMemo<ColumnDef<NoticeRow, unknown>[]>(
     () => [
@@ -180,6 +180,7 @@ export default function NoticeListPage() {
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
         loading={isFetching}
+        error={error}
         getRowId={(r) => String(r.id)}
         onRowClick={(r) => setDetailId(r.id)}
         {...tableProps}

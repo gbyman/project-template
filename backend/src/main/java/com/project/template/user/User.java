@@ -16,10 +16,14 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Getter
 @Entity
 @Table(name = "users")
+// 바뀐 컬럼만 UPDATE - 본인 비밀번호 변경·로그인(bcrypt 수백 ms)이 처음 읽은 값으로 전체 컬럼을 다시 쓰면
+// 그 사이 커밋된 관리자 사용 중지·역할 변경이 되돌아간다
+@DynamicUpdate
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
 

@@ -2,12 +2,13 @@ import { Eye, FileText, Pin } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { QueryError } from '@/shared/components/QueryError'
 import { formatNumber } from '@/shared/lib/utils'
 import { useNoticeStats } from '@/features/sample/notice/api'
 import { CATEGORY_LABEL } from '@/features/sample/notice/types'
 
 export default function DashboardPage() {
-  const { data, isLoading } = useNoticeStats()
+  const { data, isLoading, error } = useNoticeStats()
 
   const total = data?.reduce((sum, s) => sum + s.total, 0) ?? 0
   const pinned = data?.reduce((sum, s) => sum + s.pinnedCount, 0) ?? 0
@@ -19,9 +20,19 @@ export default function DashboardPage() {
     { label: '누적 조회수', value: views, icon: Eye },
   ]
 
+  const header = <PageHeader title="샘플 대시보드" description="MyBatis 집계 쿼리(/api/notices/stats)" />
+  if (error && !data) {
+    return (
+      <div>
+        {header}
+        <QueryError error={error} fallback="통계를 불러오지 못했습니다." />
+      </div>
+    )
+  }
+
   return (
     <div>
-      <PageHeader title="샘플 대시보드" description="MyBatis 집계 쿼리(/api/notices/stats)" />
+      {header}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {kpis.map((k) => (

@@ -82,7 +82,7 @@ export default function UserAdminPage() {
   const [resetTarget, setResetTarget] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
 
-  const { data, isFetching } = useUserList(search, pageParams)
+  const { data, isFetching, error } = useUserList(search, pageParams)
   const userAction = useUserAction()
   const roleMutation = useChangeUserRole()
 
@@ -245,6 +245,7 @@ export default function UserAdminPage() {
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
         loading={isFetching}
+        error={error}
         getRowId={(r) => String(r.id)}
         {...tableProps}
       />

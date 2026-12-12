@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.project.template.common.api.PageQuery;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.GlobalExceptionHandler;
 import com.project.template.common.masking.MaskingUtils;
@@ -29,7 +30,8 @@ import org.springframework.web.servlet.HandlerMapping;
  */
 public class AuditLogInterceptor implements HandlerInterceptor {
 
-    static final int MAX_TARGETS = 100;
+    /** 목록 한 페이지 최대 크기와 같다 - 화면에 보인 정보주체가 모두 접속기록에 남아야 한다 */
+    static final int MAX_TARGETS = PageQuery.MAX_SIZE;
 
     private final AuditLogWriter writer;
 
@@ -81,7 +83,7 @@ public class AuditLogInterceptor implements HandlerInterceptor {
                 detail));
     }
 
-    /** 대상 식별자 쉼표 연결 - 최대 100개, 넘으면 끝에 ",..." */
+    /** 대상 식별자 쉼표 연결 - 최대 {@link #MAX_TARGETS}개, 넘으면 끝에 ",..." */
     static String joinTargets(Collection<?> ids) {
         if (ids.isEmpty()) {
             return null;

@@ -43,6 +43,11 @@ http.interceptors.request.use((config) => {
 
 let refreshPromise: Promise<string> | null = null
 
+/** refresh 실패가 "세션 끝"(토큰 거부 401·403)인지 - 아니면 일시 장애라 다시 시도할 수 있다 */
+export function isSessionRejected(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403)
+}
+
 /** access token 재발급. 동시에 여러 401 이 와도 refresh 요청은 1번만 보낸다 */
 export function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
@@ -52,7 +57,8 @@ export function refreshAccessToken(): Promise<string> {
         return data.accessToken
       })
       .catch((e: unknown) => {
-        useAuthStore.getState().clear()
+        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다
+        if (isSessionRejected(e)) useAuthStore.getState().clear()
         throw e
       })
       .finally(() => {

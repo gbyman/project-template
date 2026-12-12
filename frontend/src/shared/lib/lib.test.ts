@@ -4,6 +4,19 @@ import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, toExclusive
 import { cleanParams, cn, formatNumber, newTraceId } from './utils'
 
 describe('utils', () => {
+  it('newTraceId works without crypto.randomUUID (plain HTTP intranet host)', () => {
+    // randomUUID 는 HTTPS·localhost(secure context)에만 있다 - http://10.0.0.5 같은 사내망 주소에서는 undefined
+    const real = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: real.getRandomValues.bind(real) })
+    try {
+      const ids = new Set(Array.from({ length: 50 }, newTraceId))
+      expect(ids.size).toBe(50)
+      ids.forEach((id) => expect(id).toMatch(/^[a-zA-Z0-9]{16}$/))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('newTraceId matches backend TraceIdFilter rule and is unique', () => {
     const ids = new Set(Array.from({ length: 100 }, newTraceId))
     expect(ids.size).toBe(100)

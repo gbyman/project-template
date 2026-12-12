@@ -12,6 +12,7 @@ import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
 import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { QueryError } from '@/shared/components/QueryError'
 import { formatDateTime } from '@/shared/lib/date'
 import { AFTER_RUN_POLL_MS, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
 import { BatchExecutionDialog } from './BatchExecutionDialog'
@@ -50,9 +51,9 @@ export default function BatchAdminPage() {
   /** 실행 직후 잠깐 이력·실행 중 표시를 촘촘히 다시 읽는다 (비동기 실행이라 응답 직후에는 기록이 아직 없을 수 있다) */
   const [pollUntil, setPollUntil] = useState<number | undefined>()
 
-  const { data: jobs, isPending: jobsPending } = useBatchJobs(pollUntil)
+  const { data: jobs, isPending: jobsPending, error: jobsError } = useBatchJobs(pollUntil)
   const { data: jobNames } = useBatchJobNames()
-  const { data, isFetching } = useBatchExecutions(search, pageParams, pollUntil)
+  const { data, isFetching, error } = useBatchExecutions(search, pageParams, pollUntil)
 
   const rerun = useCallback(
     (row: BatchExecutionRow) => {
@@ -119,6 +120,8 @@ export default function BatchAdminPage() {
       <section className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="실행 가능한 배치">
         {jobsPending ? (
           <Skeleton className="h-24 w-full" />
+        ) : jobsError && !jobs ? (
+          <QueryError error={jobsError} fallback="배치 목록을 불러오지 못했습니다." />
         ) : jobs && jobs.length > 0 ? (
           jobs.map((job) => (
             <Card key={job.name}>
@@ -189,6 +192,7 @@ export default function BatchAdminPage() {
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
         loading={isFetching}
+        error={error}
         emptyMessage="실행 이력이 없습니다."
         getRowId={(r) => String(r.id)}
         {...tableProps}

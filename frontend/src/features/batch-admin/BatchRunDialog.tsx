@@ -60,7 +60,7 @@ export function BatchRunDialog({ job, initial, onOpenChange, onStarted }: Props)
       toast.success('배치를 실행했습니다. 결과는 실행 이력에서 확인하세요.')
       onOpenChange(false)
     } catch (e) {
-      applyFieldErrors(e, setError)
+      applyFieldErrors(e, setError, params.map((p) => p.name))
     }
   }
 

@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/types'
 import { DataTable, type DataTableProps } from './DataTable'
 import { DataTablePagination } from './DataTablePagination'
 
@@ -27,6 +28,29 @@ function renderTable(props: Partial<DataTableProps<Row>> = {}) {
 }
 
 const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]).queryAllByRole('row')
+
+describe('DataTable load error and page clamp', () => {
+  it('shows the load error instead of the empty message', () => {
+    renderTable({ data: [], totalElements: 0, error: new ApiError({ status: 500, code: 'C999', message: '서버 오류입니다.' }) })
+    expect(screen.getByRole('alert')).toHaveTextContent('서버 오류입니다.')
+    expect(screen.queryByText('조회된 데이터가 없습니다.')).not.toBeInTheDocument()
+  })
+
+  it('moves to the last page when the current page no longer exists', () => {
+    // 2페이지의 마지막 한 건을 지운 뒤: 전체 20건 · 20건씩 → 1페이지뿐
+    const { onPageChange } = renderTable({ data: [], totalElements: 20, pageIndex: 1, pageSize: 20 })
+    expect(onPageChange).toHaveBeenCalledWith(0)
+  })
+
+  it('does not move while loading, on error, or when nothing matches', () => {
+    const a = renderTable({ data: [], totalElements: 20, pageIndex: 1, pageSize: 20, loading: true })
+    expect(a.onPageChange).not.toHaveBeenCalled()
+    const b = renderTable({ data: [], totalElements: 20, pageIndex: 1, pageSize: 20, error: new Error('x') })
+    expect(b.onPageChange).not.toHaveBeenCalled()
+    const c = renderTable({ data: [], totalElements: 0, pageIndex: 3, pageSize: 20 })
+    expect(c.onPageChange).not.toHaveBeenCalled()
+  })
+})
 
 describe('DataTable', () => {
   it('renders rows and handles row click', async () => {

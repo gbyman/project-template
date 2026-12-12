@@ -15,7 +15,7 @@ import org.springframework.data.domain.Sort;
 public record PageQuery(Integer page, Integer size, String sort, String direction) {
 
     private static final int DEFAULT_SIZE = 20;
-    private static final int MAX_SIZE = 1000;
+    public static final int MAX_SIZE = 1000;
 
     public PageQuery {
         page = (page == null || page < 0) ? 0 : page;

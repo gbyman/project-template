@@ -145,6 +145,24 @@ describe('http 401 handling (token refresh)', () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: null, user: null, status: 'anonymous' })
   })
 
+  it('keeps the session when refresh fails with a server error', async () => {
+    // 배포 중 재시작 등 - refresh cookie 는 아직 유효하므로 로그인 화면으로 보내지 않는다
+    server.use(
+      protectedEndpoint('/api/me'),
+      mock.post('/api/auth/refresh', () => fail(503, 'HTTP_503', '서비스 점검 중입니다.')),
+    )
+
+    await expect(api.get('/api/me')).rejects.toMatchObject({ status: 503 })
+    expect(useAuthStore.getState()).toMatchObject({ user: testUser, status: 'authenticated' })
+  })
+
+  it('keeps the session when refresh fails with a network error', async () => {
+    server.use(protectedEndpoint('/api/me'), mock.post('/api/auth/refresh', () => HttpResponse.error()))
+
+    await expect(api.get('/api/me')).rejects.toMatchObject({ status: 0 })
+    expect(useAuthStore.getState()).toMatchObject({ user: testUser, status: 'authenticated' })
+  })
+
   it('does not loop when the retried request is still 401', async () => {
     let refreshCalls = 0
     server.use(
