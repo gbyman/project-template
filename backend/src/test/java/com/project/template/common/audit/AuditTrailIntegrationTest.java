@@ -156,7 +156,9 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         User a = createUser(UserRole.ADMIN);
         User b = createUser(UserRole.ADMIN);
         String bToken = bearer(b);
-        changeRole(bearer(a), b.getLoginId(), UserRole.USER).andExpect(status().isOk());
+        // API 로 강등하면 세션 버전이 올라 예전 토큰은 인증에서 401 (SessionInvalidationIntegrationTest).
+        // 여기서는 DB 만 바뀐 경우의 2차 방어(ActiveAdminGuard)가 실패를 기록하는지 본다
+        jdbc.update("UPDATE users SET role = 'USER' WHERE id = ?", b.getId());
 
         changeRole(bToken, a.getLoginId(), UserRole.USER).andExpect(status().isForbidden());
         assertThat(latest(AuditActions.USER_ROLE_CHANGE, b.getLoginId()))

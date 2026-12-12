@@ -148,9 +148,9 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
         String token = bearer(admin);
         jdbcTemplate.update("UPDATE users SET enabled = false WHERE id = ?", admin.getId());
 
+        // 사용 중지된 계정의 토큰은 인증 단계(세션 검사)에서 거부된다
         create(token, uniqueId("evil"), "ADMIN", "Welcome1234!")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());
     }
 
     // ---------------- 목록 ----------------

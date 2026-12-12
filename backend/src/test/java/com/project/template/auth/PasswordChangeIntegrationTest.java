@@ -180,9 +180,9 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
         String token = bearer(user);
         jdbcTemplate.update("UPDATE users SET enabled = false WHERE id = ?", user.getId());
 
+        // 사용 중지된 계정의 토큰은 인증(세션 검사)에서 거부된다 - 서비스의 DISABLED_USER 검사보다 앞
         changePassword(token, DEFAULT_PASSWORD, NEW_PASSWORD)
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A101"))
+                .andExpect(status().isUnauthorized())
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
         assertThat(passwordEncoder.matches(DEFAULT_PASSWORD,
                 userRepository.findById(user.getId()).orElseThrow().getPassword())).isTrue();

@@ -198,6 +198,22 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         }
 
         @Test
+        void reusingARotatedTokenAfterGraceRevokesTheWholeChain() throws Exception {
+            // 쿠키를 훔친 사람이 먼저 갱신하면 원래 사용자의 다음 갱신이 "회전된 토큰 재사용"이 된다 →
+            // 그 사용자의 refresh token 을 모두 폐기해 훔친 쪽 사슬도 끊는다
+            User user = createUser(UserRole.USER);
+            Cookie first = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());
+            Cookie second = refreshCookie(mvc.perform(post("/api/auth/refresh").cookie(first))
+                    .andExpect(status().isOk()).andReturn());
+
+            jdbcTemplate.update("UPDATE refresh_token SET rotated_at = rotated_at - interval '1 hour' WHERE token_hash = ?",
+                    HashUtils.sha256Hex(first.getValue()));
+            mvc.perform(post("/api/auth/refresh").cookie(first)).andExpect(status().isUnauthorized());
+
+            mvc.perform(post("/api/auth/refresh").cookie(second)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
         void concurrentRefreshWithSameCookie_bothSucceedWithinGrace() throws Exception {
             User user = createUser(UserRole.USER);
             Cookie cookie = refreshCookie(login(user.getLoginId(), DEFAULT_PASSWORD).andReturn());

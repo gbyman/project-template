@@ -81,7 +81,7 @@ public class AuthService {
      * Refresh Token Rotation: 사용된 토큰은 app.jwt.refresh-reuse-grace 뒤에 폐기하고 새 토큰 발급.
      * grace 동안의 재사용은 동시 refresh(여러 탭·브라우저 복원)로 보고 허용한다.
      */
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)   // 재사용 감지 시 폐기는 예외를 던져도 커밋
     public TokenResult refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);
@@ -91,7 +91,15 @@ public class AuthService {
         if (stored.isExpired()) {
             throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);   // 만료 토큰은 정리 스케줄러가 삭제
         }
-        stored.rotate(DateTimeUtils.now().plus(jwtProps.refreshReuseGrace()));
+        LocalDateTime now = DateTimeUtils.now();
+        if (stored.isReusedAfter(now, jwtProps.refreshReuseGrace())) {
+            // 다른 쪽이 이미 이 토큰으로 갱신했다 - 어느 쪽이 탈취자인지 모르므로 그 사용자의 세션을 모두 끊는다
+            refreshTokenRepository.deleteAllByUserId(stored.getUserId());
+            userRepository.findById(stored.getUserId()).ifPresent(User::endAllSessions);
+            log.warn("[Auth] rotated refresh token reused after grace - all sessions revoked userId={}", stored.getUserId());
+            throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        stored.rotate(now);
         User user = userRepository.findById(stored.getUserId())
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN));

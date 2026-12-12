@@ -11,9 +11,9 @@ important 먼저. 항목마다 실패하는 테스트 먼저 → 수정 → 통�
 - [x] I4 `EMAIL` 정규식 제곱 시간 (긴 입력으로 CPU 소모)
 
 ## Pre-existing
-- [ ] P1 첨부 다운로드·공지 수정/삭제의 관리자 허용이 토큰 역할만 봄 → DB 확인
-- [ ] P2 refresh token 재사용 감지 없음 → `rotated_at`, grace 뒤 재사용이면 그 사용자 토큰 전부 폐기 (V9)
-- [ ] P3 비밀번호 초기화 등 뒤에도 기존 access token 유효 → `users.sessions_valid_after` + 인증 시 iat 비교 (V9)
+- [x] P1 첨부 다운로드·공지 수정/삭제의 관리자 허용이 토큰 역할만 봄 → P3 로 해결 (역할 변경 시 예전 토큰 401)
+- [x] P2 refresh token 재사용 감지 없음 → `rotated_at`, grace 뒤 재사용이면 그 사용자 토큰 전부 폐기 (V9)
+- [x] P3 비밀번호 초기화 등 뒤에도 기존 access token 유효 → `users.session_version` + 토큰 `sv` claim 비교 (V9, iat 는 초 단위라 버전 번호로)
 
 ## Nit
 - [ ] N1 `AuditArchiveScheduler` 에 `lockAtLeastFor` 없음

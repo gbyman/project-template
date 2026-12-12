@@ -241,20 +241,17 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
         User admin = createUser(UserRole.ADMIN);
         String token = bearer(admin);
         User reloaded = userRepository.findById(admin.getId()).orElseThrow();
-        reloaded.changeRole(UserRole.USER);
+        reloaded.changeRole(UserRole.USER);   // 세션 버전이 올라 예전 토큰은 인증에서 401
         userRepository.save(reloaded);
 
         mvc.perform(post("/api/admin/batch/test-echo").header(AUTHORIZATION, token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/admin/batch/test-echo/async").header(AUTHORIZATION, token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/admin/batch/executions/{id}/recover", 1L).header(AUTHORIZATION, token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/batch/jobs").header(AUTHORIZATION, token))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());   // 조회도 - 예전 토큰 자체가 무효
     }
 
     @Test

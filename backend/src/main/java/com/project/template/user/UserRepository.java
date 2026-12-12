@@ -40,4 +40,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     void recordLoginFailure(@Param("id") Long id, @Param("maxFailures") int maxFailures,
                             @Param("lockUntil") LocalDateTime lockUntil);
+
+    /** access token 검증용 - 사용 여부와 세션 버전만 (매 요청 PK 조회) */
+    @Query("select u.enabled as enabled, u.sessionVersion as sessionVersion from User u where u.id = :id")
+    Optional<SessionState> findSessionState(@Param("id") Long id);
+
+    interface SessionState {
+        boolean isEnabled();
+
+        int getSessionVersion();
+    }
 }

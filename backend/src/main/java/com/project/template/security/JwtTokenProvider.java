@@ -19,6 +19,8 @@ public class JwtTokenProvider {
     public static final String CLAIM_USER_ID = "uid";
     public static final String CLAIM_NAME = "name";
     public static final String CLAIM_ROLES = "roles";
+    /** 세션 버전 (users.session_version) - 다르면 SessionVersionValidator 가 거부 */
+    public static final String CLAIM_SESSION_VERSION = "sv";
     /** 비밀번호 변경 필요 (true 일 때만 넣는다) → PasswordChangeRequiredFilter 가 허용 API 외 403 A103 */
     public static final String CLAIM_PASSWORD_CHANGE_REQUIRED = "pwc";
 
@@ -40,7 +42,8 @@ public class JwtTokenProvider {
                 .subject(user.getLoginId())
                 .claim(CLAIM_USER_ID, user.getId())
                 .claim(CLAIM_NAME, user.getName())
-                .claim(CLAIM_ROLES, List.of(user.getRole().name()));
+                .claim(CLAIM_ROLES, List.of(user.getRole().name()))
+                .claim(CLAIM_SESSION_VERSION, user.getSessionVersion());
         if (user.isPasswordChangeRequired()) {
             claims.claim(CLAIM_PASSWORD_CHANGE_REQUIRED, true);
         }
