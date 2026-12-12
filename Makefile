@@ -15,6 +15,10 @@ remove-samples: ## 샘플(공지·AI 어시스턴트·예제) 삭제 - 첫 도�
 secrets: ## JWT_SECRET / AES_KEY 생성
 	./scripts/gen-secrets.sh
 
+doctor: export MODE ?= compose
+doctor: ## 개발 환경 사전 점검 (서비스별 로컬 실행은 MODE=local)
+	@./scripts/doctor.sh "$$MODE"
+
 db: ## PostgreSQL 만 기동 (로컬 개발)
 	docker compose up -d postgres
 
@@ -109,4 +113,4 @@ gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 �
 check-api: ## 실행 중인 백엔드의 OpenAPI 계약과 체크인된 프론트 타입 비교
 	cd frontend && npm run gen:api -- --check
 
-.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down prod-backup prod-restore-check prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api check-api
+.PHONY: help init remove-samples secrets doctor db up smoke down prod-env-check prod-config prod-up prod-down prod-backup prod-restore-check prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api check-api

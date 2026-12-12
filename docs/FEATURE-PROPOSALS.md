@@ -8,7 +8,7 @@
 | 2 | 백업 복원 점검 | 내장 DB와 첨부파일 볼륨 대상으로 구현 | 완료 | PostgreSQL·백엔드 이미지와 Python 3 필요 |
 | 3 | 감사 로그 외부 보관(WORM·SIEM) 내보내기 | JSONL 내보내기와 디렉터리 저장소 구현 | 완료 | 고객사 수집기는 디렉터리에서 파일을 가져가거나 저장소 구현을 교체 |
 | 4 | OpenAPI 계약 변경 검사 | 사용자 목록 타입 연결과 CI 비교 구현 | 완료 | 생성 도구는 npm 의존성으로 반입 |
-| 5 | 개발 환경 사전 점검 명령 | 폐쇄망 또는 여러 고객사에 템플릿을 배포할 때 | 소 (반나절) | 없음 |
+| 5 | 개발 환경 사전 점검 명령 | `make doctor`와 `make doctor MODE=local`로 구현 | 완료 | Compose 모드는 호스트 JDK·Node.js 없이 실행 |
 
 순서는 "실제로 장애가 났던 경로 → 운영 의무 → 개발 편의" 기준이다. 1번 경로(HTTPS·쿠키·출처)는 이미 두 번 수정됐고(`f6c82f4` 브라우저 로그인 복구, `dd36809` HTTPS origin 보존), 2·3번은 운영 중 문제가 생긴 뒤에는 되돌릴 수 없다.
 
@@ -32,6 +32,4 @@ CI의 `stack-smoke`는 기동된 백엔드의 `/v3/api-docs/contract`로 TypeScr
 
 ### 5. 실행 방식별 개발 환경 사전 점검 명령
 
-README에는 요구 버전이 있고 `make help`에는 실행 명령이 있다. 신규 투입자가 Compose로만 실행할지, Java·Node를 직접 실행할지에 따라 필요한 도구가 달라진다. 첫 빌드를 기다리기 전에 실패 원인을 짧게 확인할 수 있다. [빠른 시작](../README.md#빠른-시작) · [Makefile](../Makefile) · [폐쇄망 가이드](AIRGAP.md)
-
-**최소 범위와 완료 기준** — `make doctor`는 Compose 버전과 Docker 데몬 연결을 확인한다. 서비스별 로컬 개발 모드에서는 Java·Node 버전과 선택한 포트 점유도 확인한다. 필요한 도구가 없을 때 항목명·기대 버전·해결 방법을 출력하고 실패 코드로 끝내며, Compose 전용 환경에서는 호스트 JDK나 Node 설치를 요구하지 않는다.
+`make doctor`는 Docker Compose 버전과 Docker 데몬 연결을 확인한다. `MODE=local`을 선택하면 Java와 백엔드 JDK, Node.js와 npm, PostgreSQL·백엔드·Vite가 사용할 TCP 포트도 확인한다. 실패한 항목과 해결 방법을 출력하고 실패 코드로 종료한다. CI의 `stack-smoke`에서 실제 Docker 점검과 도구 누락·구버전·연결 실패·포트 충돌 회귀 테스트를 실행한다. [빠른 시작](../README.md#빠른-시작) · [Makefile](../Makefile) · [폐쇄망 가이드](AIRGAP.md)

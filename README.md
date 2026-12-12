@@ -31,6 +31,7 @@ make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"             # 커밋
 ### 1-A) 전체 스택 한 번에 실행 (Docker Compose)
 
 ```bash
+make doctor      # Docker Compose 버전과 데몬 연결 확인
 make up          # postgres + backend + frontend 빌드·기동, 모두 healthy 될 때까지 대기 (최대 5분)
 make smoke       # nginx 경유 화면 · /healthz · 로그인 · 사용자 조회(DB) 확인
 make down        # 전체 중지
@@ -44,6 +45,8 @@ make down        # 전체 중지
 ### 1-B) 서비스별 로컬 실행 (개발용)
 
 ```bash
+make doctor MODE=local      # Docker, Java/JDK, Node.js/npm과 로컬 TCP 포트 확인
+
 # 1) DB
 make db                     # postgres:17 (127.0.0.1:5432, fde/fde)
 
@@ -58,6 +61,9 @@ make gen-api
 make check-api              # 백엔드 계약과 저장된 타입 비교
 ```
 
+- `make doctor MODE=local`은 Gradle 실행용 Java 17 이상과 백엔드용 JDK 25를 확인한다. Gradle이 이미 내려받은 JDK 25도 사용할 수 있다.
+- 포트 점검은 Compose에 적용된 PostgreSQL 공개 포트(기본 5432), `SERVER_PORT`(기본 8080), Vite의 5173을 확인한다. PostgreSQL이 같은 Compose 프로젝트에서 해당 포트로 실행 중이면 통과한다.
+- 점검에 실패하면 해결 방법과 함께 0이 아닌 종료 코드를 반환한다.
 - 운영용 `JWT_SECRET` / `AES_KEY` 는 `make secrets` 로 만든다
 - `make help` 로 전체 명령 목록을 본다
 
@@ -137,7 +143,7 @@ CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 검증 범위:
 <!-- >>> sample -->
 - `init-script` / `remove-samples`: `scripts/test-remove-samples.sh` 및 `make remove-samples` 적용 후 백엔드·프론트 전체 빌드·테스트
 <!-- <<< sample -->
-- `stack-smoke`: `make init` → `make up` → `make smoke` (nginx 경유 화면·로그인·사용자 조회)와 `make check-api` (OpenAPI 계약 비교)
+- `stack-smoke`: `make init` → `make doctor` → `make up` → `make smoke` (nginx 경유 화면·로그인·사용자 조회), 사전 점검 회귀 테스트, `make check-api` (OpenAPI 계약 비교)
 - `prod-compose`: 배포 설정, 내장 DB 기동·관리자 복구, DB·첨부파일 백업과 복원 점검을 검증한다. [배포 가이드](docs/DEPLOY.md#내장-postgresql과-첨부파일-볼륨-복원-점검)
 - `https-browser`: Chromium으로 임시 TLS 프록시를 경유해 관리자 로그인, 보호 화면 새로고침 후 세션 복원, 로그아웃을 검증한다.
 
