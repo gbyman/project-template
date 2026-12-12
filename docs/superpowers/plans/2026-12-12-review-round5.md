@@ -26,5 +26,5 @@ important 먼저. 항목마다 실패하는 테스트 먼저 → 수정 → 통�
 - [x] N8 감사 로그·배치 타입이 손으로 작성됨 → `schema.d.ts` 생성 타입
 
 ## 검증
-- [ ] `cd backend && ./gradlew build`
-- [ ] `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
+- [x] `cd backend && ./gradlew build`
+- [x] `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
