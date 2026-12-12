@@ -17,15 +17,17 @@ export function FilterSelect<T extends string>({
   options,
   optionLabel = String,
   onChange,
+  className,
 }: {
   label: string
   value: T | undefined
   options: readonly T[]
   optionLabel?: (value: T) => string
   onChange: (value: T | undefined) => void
+  className?: string
 }) {
   return (
-    <FormField label={label}>
+    <FormField label={label} className={className}>
       <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? undefined : (v as T))}>
         <SelectTrigger aria-label={label}>
           <SelectValue />

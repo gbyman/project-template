@@ -7,6 +7,7 @@ import {
   waitForPendingRefresh,
 } from '@/shared/api/client'
 import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/authStore'
+import { broadcastAuthEvent } from '@/shared/auth/authSync'
 
 /**
  * 명시적 로그아웃 표시 (다음 로그인까지). 로그아웃 요청이 실패하면 서버의 refresh cookie 가 살아 있으므로,
@@ -44,7 +45,9 @@ export async function login(loginId: string, password: string): Promise<AuthUser
   const session = await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password })
   assertCurrentSession(epoch)
   setLoggedOutMark(false)
-  return applySession(session)
+  const user = applySession(session)
+  broadcastAuthEvent({ type: 'USER_CHANGED', userId: user.id })
+  return user
 }
 
 /** 화면 세션은 즉시 지운다. 서버 호출 실패는 호출자에게 전파한다. */
@@ -52,6 +55,7 @@ export function logout(): Promise<void> {
   if (logoutRequest) return logoutRequest
   setLoggedOutMark(true)
   useAuthStore.getState().clear({ loggedOut: true })
+  broadcastAuthEvent({ type: 'LOGOUT' })
   logoutRequest = waitForPendingRefresh()
     .then(() => postWithoutToken<void>('/api/auth/logout'))
     .finally(() => {

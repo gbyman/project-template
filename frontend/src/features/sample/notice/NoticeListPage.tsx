@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { DateRangeFields } from '@/shared/components/DateRangeFields'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
@@ -138,8 +139,8 @@ export default function NoticeListPage() {
 
       <Card className="mb-4">
         <CardContent className="pt-5">
-          <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[1fr_160px_auto_auto] md:items-end">
-            <FormField label="검색어" htmlFor="keyword">
+          <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
+            <FormField label="검색어" htmlFor="keyword" className="min-w-48 flex-1">
               <Input
                 id="keyword"
                 placeholder="제목 또는 내용"
@@ -153,26 +154,16 @@ export default function NoticeListPage() {
               options={NOTICE_CATEGORIES}
               optionLabel={(c) => CATEGORY_LABEL[c]}
               onChange={(v) => setForm((f) => ({ ...f, category: v }))}
+              className="w-40"
             />
-            <FormField label="작성일">
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="date"
-                  aria-label="작성일 시작"
-                  className="w-40"
-                  value={form.from ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
-                />
-                <span className="text-muted-foreground">~</span>
-                <Input
-                  type="date"
-                  aria-label="작성일 종료"
-                  className="w-40"
-                  value={form.to ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
-                />
-              </div>
-            </FormField>
+            <DateRangeFields
+              label="작성일"
+              fromLabel="작성일 시작"
+              toLabel="작성일 종료"
+              from={form.from}
+              to={form.to}
+              onChange={({ from, to }) => setForm((f) => ({ ...f, from, to }))}
+            />
             <SearchActions onReset={onReset} />
           </form>
         </CardContent>

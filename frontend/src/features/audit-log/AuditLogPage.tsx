@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { DateRangeFields } from '@/shared/components/DateRangeFields'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
@@ -143,24 +144,15 @@ export default function AuditLogPage() {
         <CardContent className="pt-5">
           <form
             onSubmit={onSearch}
-            className="grid gap-3 md:grid-cols-[150px_150px_1fr_160px_120px_1fr_auto] md:items-end"
+            className="flex flex-wrap items-end gap-3"
           >
-            <FormField label="시작일" htmlFor="from">
-              <Input
-                id="from"
-                type="date"
-                value={form.from}
-                onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="종료일" htmlFor="to">
-              <Input
-                id="to"
-                type="date"
-                value={form.to}
-                onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
-              />
-            </FormField>
+            <DateRangeFields
+              fromId="from"
+              toId="to"
+              from={form.from}
+              to={form.to}
+              onChange={({ from, to }) => setForm((f) => ({ ...f, from, to }))}
+            />
             <FormField label="아이디" htmlFor="actor">
               <Input
                 id="actor"
