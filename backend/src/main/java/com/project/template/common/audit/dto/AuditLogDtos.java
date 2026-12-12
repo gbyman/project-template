@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 
 import com.project.template.common.audit.AuditResult;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 
@@ -23,10 +24,10 @@ public final class AuditLogDtos {
     public record AuditLogSearch(
             @DateTimeFormat(iso = ISO.DATE) LocalDate from,
             @DateTimeFormat(iso = ISO.DATE) LocalDate toExclusive,
-            String actor,
-            String action,
+            @Size(max = 50) String actor,
+            @Size(max = 50) String action,
             AuditResult result,
-            String target) {
+            @Size(max = 100) String target) {
     }
 
     /** MyBatis 검색 파라미터 (기간 계산·LIKE 이스케이프 후) */

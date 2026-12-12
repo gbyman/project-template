@@ -19,6 +19,7 @@ import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -83,7 +84,7 @@ public class BatchAdminController {
 
     @Operation(summary = "실행 이력 (정기·수동, 최신순). 기간은 [from, toExclusive)")
     @GetMapping("/executions")
-    public ApiResponse<PageResponse<BatchExecutionRow>> executions(@ModelAttribute BatchExecutionSearch cond,
+    public ApiResponse<PageResponse<BatchExecutionRow>> executions(@Valid @ModelAttribute BatchExecutionSearch cond,
                                                                    @ModelAttribute PageQuery page) {
         return ok(batchAdminService.executions(cond, page));
     }
