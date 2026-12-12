@@ -147,11 +147,33 @@ class AuditLogInterceptorIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
-    void manyTargetsAreCapped() {
-        List<Integer> ids = IntStream.range(0, 101).boxed().toList();
+    void fullMaxSizePageOfTargetsIsKept() {
+        // 목록 API 는 한 페이지 최대 1000건 - 그 전부가 접속기록 대상으로 남아야 한다
+        List<Integer> ids = IntStream.range(0, 1000).boxed().toList();
         String joined = AuditLogInterceptor.joinTargets(ids);
-        assertThat(joined).endsWith(",...").startsWith("0,1,2");
-        assertThat(joined.split(",")).hasSize(101);   // 100개 + "..."
+        assertThat(joined).startsWith("0,1,2").endsWith(",998,999");
+        assertThat(joined.split(",")).hasSize(1000);
         assertThat(AuditLogInterceptor.joinTargets(List.of(1, 2))).isEqualTo("1,2");
+    }
+
+    @Test
+    void targetsBeyondTheMaxPageSizeAreCapped() {
+        String joined = AuditLogInterceptor.joinTargets(IntStream.range(0, 1001).boxed().toList());
+        assertThat(joined).endsWith(",999,...");
+        assertThat(joined.split(",")).hasSize(1001);   // 1000개 + "..."
+    }
+
+    @Test
+    void adminUserSearchOfMaxPageRecordsEveryUser() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        String keyword = uniqueId("pg");
+        List<String> loginIds = IntStream.range(0, 120).mapToObj(i -> keyword + "-" + i).toList();
+        loginIds.forEach(id -> createUser(id, UserRole.USER, DEFAULT_PASSWORD));
+
+        mvc.perform(get("/api/admin/users?keyword=" + keyword + "&size=1000").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk());
+
+        Map<String, Object> row = AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_VIEW, admin.getLoginId());
+        assertThat(((String) row.get("target_ids")).split(",")).containsExactlyInAnyOrderElementsOf(loginIds);
     }
 }
