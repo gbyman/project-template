@@ -11,7 +11,8 @@
 | 응답 예외 | 파일/엑셀 다운로드: `ResponseEntity<Resource>` 또는 `void` + `HttpServletResponse`. 스트림(SSE): `SseEmitter` (아래 "스트림 응답") |
 | 응답 검증 | `ControllerResponseConventionTest`(반환 타입 강제), `ApiResponseContractIntegrationTest`(JSON 형태 = 프론트 계약) |
 | 목록 | query string: `page`(0부터), `size`(기본 20, 최대 1000), `sort`, `direction`(ASC/DESC) → `PageResponse<T>` |
-| 에러 코드 | 공통 `C/A/F/B` + 도메인 prefix (예: `O001` = Order). 한 번 정한 코드는 변경 금지 (프론트 분기 키) |
+| 기간 검색 | `from`(포함) · `toExclusive`(미포함) 날짜. 화면의 종료일 `to` 는 프론트 `rangeParams` 가 다음 날로 바꿔 보낸다 |
+| 에러 코드 | 공통 `C`(일반)·`A`(인증)·`F`(파일), 템플릿 모듈 `B`(배치)·`U`(사용자) + 도메인 prefix (예: `O001` = Order). 한 번 정한 코드는 변경 금지 (프론트 분기 키) |
 | 날짜 | 요청/응답 모두 ISO-8601 문자열 (`2026-12-01`, `2026-12-01T09:30:00`), KST 기준 |
 
 ### 스트림 응답 (SSE) — AI 답변처럼 생성되는 대로 보낼 때
@@ -58,6 +59,9 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - MyBatis 로 암호화 컬럼을 읽으면 암호문 그대로 → `AesGcmCipher.decrypt()`
 - `${}` 는 SQL Injection 위험. 정렬 컬럼만, `PageQuery.safeSort()` whitelist 통과 값만 사용
 - record 파라미터: `#{cond.keyword}` 는 OK, `<if test>` 는 `cond.keyword()` 로 호출
+- 목록 응답: `PageResponse.of(rows, page, () -> mapper.count(cond))`. 결과가 한 페이지를 못 채우면(마지막 페이지) 전체 건수를 계산하고 COUNT 쿼리는 실행하지 않는다
+- 기간 검색: 검색 record 가 `DateRangeCondition`(`from()`, `toExclusive()`) 구현 → SQL 은 `#{cond.fromDateTime}` · `#{cond.toExclusiveDateTime}` 으로 `[from, toExclusive)` (`>=` · `<`)
+- 목록 쿼리와 엑셀 쿼리는 같은 컬럼을 `<sql id="rowColumns">` 조각으로 함께 쓴다
 
 ## 3. DB / Flyway
 
@@ -109,6 +113,9 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 ## 8. 보안
 
 - Access Token: 메모리 보관(30분). Refresh Token: HttpOnly + SameSite=Strict cookie, DB 에 해시만, 사용 시 회전
+  - 회전된 토큰은 `JWT_REFRESH_REUSE_GRACE`(10s) 뒤 만료 — 그 사이 여러 탭의 동시 refresh 는 허용, 이후 재사용은 401
+  - 공개 API(로그인·refresh·로그아웃, actuator health·info, Swagger, `/error`)는 Bearer 헤더를 읽지 않는다 (`SecurityConfig.PUBLIC_ENDPOINTS` 한 곳). 만료된 토큰이 붙어 와도 401 이 아니다
+  - 로그인은 없는 아이디도 비밀번호 비교 시간을 같게 해 아이디 존재 여부가 드러나지 않게 한다
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
   - 규칙: 10자 이상 72바이트 이하(bcrypt 한도, 한글은 1자=3바이트), 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
     프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`
@@ -168,6 +175,13 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 
 - 폴더: `features/{도메인}` 에 types · api · Page · Dialog 를 모은다. 공용은 `shared/`
 - 서버 상태 = TanStack Query, 전역 클라이언트 상태 = zustand, 폼 상태 = react-hook-form
+  - 로그인 사용자가 바뀌면(로그아웃 · refresh 실패 · 다른 계정 로그인) 쿼리 캐시를 모두 비운다 (`app/queryClient.ts`)
+- 목록 화면: `DataTable`(서버 페이징) + `useListSearch`(검색폼·페이지·정렬 상태, `{...tableProps}` 로 전달)
+  - 검색폼 부품: `FormField`(라벨 + 입력), `FilterSelect`("전체" 포함 선택), `SearchActions`(초기화 · 검색 버튼)
+  - 쿼리 파라미터: `cleanParams`(빈 값 제거), 기간이 있으면 `rangeParams`(`to` → `toExclusive`)
+  - 변경 mutation: `useInvalidatingMutation(xxxKeys.all, fn)` → 성공 시 그 도메인 쿼리 갱신. 에러 토스트는 전역 처리
+  - 전체 데이터를 스크롤로 보여줄 때만 `VirtualTable`
+- 폼: react-hook-form + zod. 서버 `fieldErrors` 는 `catch (e) { applyFieldErrors(e, setError) }` 로 칸에 표시
 - 스트림 응답(SSE)은 `useSseStream()`(`shared/hooks`) 사용: `{ text, status, error, start, stop }`. 캐시할 서버 상태가 아니므로 TanStack Query 예외. 언마운트 시 자동 중지
 - 스타일: Tailwind token class 만 사용. 고객사 브랜드 변경은 `src/styles/index.css` 의 `:root` 값만 수정
 - 직접 구현하지 말 것: Modal/Dialog, Select/Combobox, DatePicker, Dropdown, Tooltip → Radix 기반 `shared/ui`

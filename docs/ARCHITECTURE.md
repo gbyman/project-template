@@ -21,8 +21,11 @@
 TraceIdFilter          X-Trace-Id 수신/생성 → MDC.traceId, 응답 헤더
 RequestLoggingFilter   [REQ] METHOD URI | status | ms  (+ body, local)
 Spring Security        BearerTokenAuthenticationFilter (JWT 검증)
+                       (공개 API 는 Bearer 헤더를 읽지 않는다 - 만료 토큰이 붙어 와도 401 아님)
   UserMdcFilter        MDC.userId
+  PasswordChangeRequiredFilter  pwc 토큰은 /api/auth/me · /api/auth/password 외 403 A103
   실패 → RestAuthenticationEntryPoint / RestAccessDeniedHandler → HandlerExceptionResolver
+AuditLogInterceptor    @AuditLog 붙은 핸들러: 사유 확인(requireReason) → 응답 후 audit_log 기록
 Controller             @Valid 검증 → Service
 Service                @Transactional (JpaTransactionManager) ─┬─ JPA Repository
                                                               └─ MyBatis Mapper (같은 커넥션)
@@ -40,12 +43,16 @@ GlobalExceptionHandler 모든 예외 → ApiResponse.fail(code, message, fieldEr
 [API 호출] Authorization: Bearer {accessToken}
 
 [만료]     401 → axios interceptor 가 POST /api/auth/refresh (cookie 자동 전송)
-           → 기존 refresh 삭제 + 새 refresh 발급(rotation) → 원요청 재시도
-           (동시 401 이 여러 개여도 refresh 요청은 1번 - single-flight)
+           → 새 refresh 발급(rotation) → 원요청 재시도
+             기존 refresh 는 JWT_REFRESH_REUSE_GRACE(10s) 뒤 만료 - 그 사이 다른 탭의 동시 refresh 는 허용,
+             이후 재사용은 401
+           (동시 401 이 여러 개여도 refresh 요청은 1번 - single-flight. SSE streamSse 도 시작 전 401 이면 같은 refresh 후 1회 재시도)
+
+[pwc]      관리자가 등록·초기화한 계정 → 403 A103 → 프론트가 /password 로 이동 (axios · SSE 공통)
 
 [새로고침] 메모리의 accessToken 소실 → 앱 시작 시 /api/auth/refresh 로 복구
 
-[로그아웃] POST /api/auth/logout → DB refresh 삭제 + cookie 만료
+[로그아웃] POST /api/auth/logout → DB refresh 삭제 + cookie 만료 → 프론트 쿼리 캐시 비움 (로그인 사용자가 바뀌면 항상)
 ```
 
 고객사 SSO 연동 시
@@ -70,14 +77,18 @@ GlobalExceptionHandler 모든 예외 → ApiResponse.fail(code, message, fieldEr
 src/
 ├── app/            App(Provider), router(lazy), queryClient(전역 에러 정책)
 ├── shared/
-│   ├── api/        client(axios + interceptors), types(ApiResponse/ApiError), schema.d.ts(생성)
+│   ├── api/        client(axios + interceptors), stream(SSE), query(useInvalidatingMutation),
+│   │               types(ApiResponse/ApiError), schema.d.ts(생성)
+│   ├── auth/       authStore (access token · 사용자, zustand)
 │   ├── ui/         shadcn 방식 원자 컴포넌트 (코드 소유)
-│   ├── components/ DataTable, VirtualTable, ErrorBoundary, FormField, FilterSelect, SearchActions, PageHeader
-│   ├── lib/        utils(cn), date(dayjs), download
+│   ├── components/ DataTable, VirtualTable, ErrorBoundary, FormField, FilterSelect, SearchActions, PageHeader,
+│   │               AccessReasonDialog
+│   ├── hooks/      useListSearch, useSseStream, useDebounce
+│   ├── lib/        utils(cn, cleanParams), date(dayjs, rangeParams), download, form(applyFieldErrors), password
 │   └── config/     env (window.__ENV__ 런타임 값)
-├── features/       도메인별 (auth, home, 업무 도메인 ...)
+├── features/       auth, home, user-admin, batch-admin, audit-log, 업무 도메인 ...
 └── layouts/        AppLayout(사이드바 + 헤더)
 ```
 
-그리드 교체 전략: 화면은 `DataTable` props 계약(columns/data/totalElements/page/sort 콜백)에만 의존한다.
+그리드 교체 전략: 화면은 `DataTable` props 계약(`columns` · `data` · `totalElements` · `pageIndex`/`pageSize` · `onPageChange` · `sorting`/`onSortingChange`)에만 의존한다.
 고객사가 AG Grid·상용 그리드(RealGrid, IBSheet 등)를 지정하면 `DataTable` 내부 구현만 바꾼다.
