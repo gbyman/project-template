@@ -1,5 +1,6 @@
 package com.project.template.common.audit.archive;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -14,8 +15,12 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import com.project.template.common.audit.AuditChain;
 import com.project.template.common.audit.AuditLogEntry;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.SerializationFeature;
 
@@ -25,12 +30,16 @@ final class DirectoryAuditArchiveStore implements AuditArchiveStore {
     private static final Pattern ARCHIVE_FILE = Pattern.compile("audit-[0-9]{19}-[0-9]{19}\\.jsonl");
 
     private final Path directory;
-    private final ObjectMapper mapper;
+    private final AuditChain chain;
+    private final ObjectReader rangeReader;
+    private final ObjectReader rowReader;
     private final ObjectWriter jsonLine;
 
-    DirectoryAuditArchiveStore(Path directory, ObjectMapper mapper) throws IOException {
+    DirectoryAuditArchiveStore(Path directory, ObjectMapper mapper, AuditChain chain) throws IOException {
         this.directory = Files.createDirectories(directory);
-        this.mapper = mapper;
+        this.chain = chain;
+        this.rangeReader = mapper.readerFor(Range.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.rowReader = mapper.readerFor(AuditLogEntry.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         this.jsonLine = mapper.writer().without(SerializationFeature.INDENT_OUTPUT);
     }
 
@@ -53,15 +62,41 @@ final class DirectoryAuditArchiveStore implements AuditArchiveStore {
             if (metadata == null) {
                 throw new IOException("감사 로그 보관 파일에 범위 정보가 없습니다: " + latest.getFileName());
             }
-            Range range = mapper.readValue(metadata, Range.class);
+            Range range = rangeReader.readValue(metadata);
             if (range == null || !fileName(range).equals(latest.getFileName().toString())) {
                 throw new IOException("감사 로그 보관 파일 이름과 범위가 일치하지 않습니다: " + latest.getFileName());
             }
+            verifyBody(reader, range, latest);
             return Optional.of(range);
-        } catch (tools.jackson.core.JacksonException e) {
+        } catch (JacksonException e) {
             // JSON 파싱 오류에 감사 로그 본문이 노출되지 않게 파일명만 기록한다.
-            throw new IOException("감사 로그 보관 파일의 범위 정보가 올바르지 않습니다: " + latest.getFileName());
+            throw new IOException("감사 로그 보관 파일의 JSONL 형식이 올바르지 않습니다: " + latest.getFileName());
         }
+    }
+
+    private void verifyBody(BufferedReader reader, Range range, Path file) throws IOException {
+        long lastId = 0;
+        String lastHash = null;
+        String line;
+        while ((line = reader.readLine()) != null) {
+            AuditLogEntry row = rowReader.readValue(line);
+            // 롤백 등으로 ID에 빈 번호가 생길 수 있으므로 누락은 ID 범위와 HMAC 연결로 검사한다.
+            if (row == null || row.id() == null || row.id() <= lastId || row.id() > range.lastId()
+                    || (lastId == 0 && row.id() != range.firstId())
+                    || (lastHash != null && !lastHash.equals(row.prevHash()))
+                    || !chain.hash(row).equals(row.hash())) {
+                throw invalidBody(file);
+            }
+            lastId = row.id();
+            lastHash = row.hash();
+        }
+        if (lastId != range.lastId() || !range.lastHash().equals(lastHash)) {
+            throw invalidBody(file);
+        }
+    }
+
+    private static IOException invalidBody(Path file) {
+        return new IOException("감사 로그 보관 파일의 본문 범위 또는 HMAC 체인이 일치하지 않습니다: " + file.getFileName());
     }
 
     @Override

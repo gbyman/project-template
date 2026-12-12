@@ -2,6 +2,7 @@ package com.project.template.common.audit.archive;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 import com.project.template.batch.ManualBatchJob;
 import com.project.template.common.audit.AuditChain;
@@ -17,7 +18,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
+import org.springframework.transaction.interceptor.RollbackRuleAttribute;
+import org.springframework.transaction.interceptor.RuleBasedTransactionAttribute;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -30,12 +32,12 @@ class AuditArchiveJobConfig {
 
     @Bean
     @ConditionalOnProperty(name = "app.audit-archive.store", havingValue = "directory", matchIfMissing = true)
-    AuditArchiveStore auditArchiveStore(AppProperties properties, ObjectMapper mapper) throws IOException {
+    AuditArchiveStore auditArchiveStore(AppProperties properties, ObjectMapper mapper, AuditChain chain) throws IOException {
         String directory = properties.auditArchive().directory();
         if (!StringUtils.hasText(directory)) {
             throw new IllegalStateException("감사 로그 외부 보관을 켜려면 AUDIT_ARCHIVE_DIR을 지정하세요.");
         }
-        return new DirectoryAuditArchiveStore(Path.of(directory), mapper);
+        return new DirectoryAuditArchiveStore(Path.of(directory), mapper, chain);
     }
 
     @Bean
@@ -43,8 +45,10 @@ class AuditArchiveJobConfig {
                         AuditLogMapper mapper, AuditChain chain, AuditArchiveStore store,
                         AppProperties properties) {
         AuditArchiveExport export = new AuditArchiveExport(mapper, chain, store);
-        var transaction = new DefaultTransactionAttribute();
+        var transaction = new RuleBasedTransactionAttribute();
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        // TaskletStep은 롤백 대상으로 지정된 예외를 다시 던진다. 파일 읽기·게시 실패도 배치를 실패시킨다.
+        transaction.setRollbackRules(List.of(new RollbackRuleAttribute(IOException.class)));
         var step = new StepBuilder("auditArchiveStep", repository)
                 .tasklet((contribution, context) -> {
                     var chunk = context.getStepContext();
@@ -81,7 +85,7 @@ class AuditArchiveJobConfig {
 
             @Override
             public String description() {
-                return "마지막으로 보관한 행을 검증하고 신규 감사 로그를 JSONL로 내보냅니다.";
+                return "마지막 보관 범위를 검증하고 신규 감사 로그를 JSONL로 내보냅니다.";
             }
         };
     }
