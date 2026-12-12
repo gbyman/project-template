@@ -72,8 +72,11 @@ export function refreshAccessToken(): Promise<string> {
         return data.accessToken
       })
       .catch((e: unknown) => {
-        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다
-        if (isSessionRejected(e)) useAuthStore.getState().clear()
+        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다.
+        // refresh 중에 세션이 이미 바뀌었으면(로그아웃·다른 로그인) 건드리지 않는다 - 로그아웃 표시나 새 세션을 지우게 된다
+        if (isSessionRejected(e) && useAuthStore.getState().sessionEpoch === startedEpoch) {
+          useAuthStore.getState().clear()
+        }
         throw e
       })
       .finally(() => {

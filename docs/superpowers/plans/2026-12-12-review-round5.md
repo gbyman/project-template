@@ -7,7 +7,7 @@ important 먼저. 항목마다 실패하는 테스트 먼저 → 수정 → 통�
 ## Important (앞 라운드에서 생긴 것 먼저)
 - [x] I1 `SECRET_JSON_FIELD` 가 긴 값에서 StackOverflowError → 감사 기록 유실 (정규식 + writer 가 Error 도 잡기)
 - [x] I2 바인딩 실패(typeMismatch) 기본 메시지에 입력값 포함 → 응답·로그 노출
-- [ ] I3 늦은 refresh 응답 처리(SESSION_ENDED)가 다시 `clear()` → loggedOut 해제·새 세션 삭제
+- [x] I3 늦은 refresh 응답 처리(SESSION_ENDED)가 다시 `clear()` → loggedOut 해제·새 세션 삭제
 - [x] I4 `EMAIL` 정규식 제곱 시간 (긴 입력으로 CPU 소모)
 
 ## Pre-existing
