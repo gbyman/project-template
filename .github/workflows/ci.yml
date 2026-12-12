@@ -162,7 +162,7 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
       - name: Trivy 취약점·시크릿·설정 점검
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
