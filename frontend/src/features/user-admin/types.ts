@@ -10,9 +10,7 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   ADMIN: '관리자',
 }
 
-/** 백엔드 User.LOGIN_ID_REGEX / LOGIN_ID_MESSAGE 와 같은 값 */
-export const LOGIN_ID_PATTERN = /^[A-Za-z0-9._-]{3,50}$/
-export const LOGIN_ID_MESSAGE = '아이디는 영문·숫자·._- 3~50자입니다.'
+export { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN } from '@/shared/auth/loginId'
 
 export interface UserRow {
   id: number

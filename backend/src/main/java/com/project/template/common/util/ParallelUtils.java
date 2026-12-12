@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -48,9 +49,10 @@ public final class ParallelUtils {
         Semaphore permits = new Semaphore(maxConcurrency);
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            ExecutorCompletionService<R> completion = new ExecutorCompletionService<>(executor);
             List<Future<R>> futures = new ArrayList<>(items.size());
             for (T item : items) {
-                futures.add(executor.submit(() -> {
+                futures.add(completion.submit(() -> {
                     MdcUtils.restore(callerMdc);
                     permits.acquire();
                     try {
@@ -61,7 +63,7 @@ public final class ParallelUtils {
                     }
                 }));
             }
-            return collect(futures);
+            return collect(futures, completion);
         }
     }
 
@@ -73,13 +75,13 @@ public final class ParallelUtils {
         }, maxConcurrency);
     }
 
-    private static <R> List<R> collect(List<Future<R>> futures) {
-        List<R> results = new ArrayList<>(futures.size());
+    /** 끝나는 순서대로 확인한다 - 하나라도 실패하면 앞서 제출된 느린 작업을 기다리지 않고 나머지를 취소한다. 결과는 입력 순서 */
+    private static <R> List<R> collect(List<Future<R>> futures, ExecutorCompletionService<R> completion) {
         try {
-            for (Future<R> future : futures) {
-                results.add(future.get());
+            for (int i = 0; i < futures.size(); i++) {
+                completion.take().get();
             }
-            return results;
+            return futures.stream().map(Future::resultNow).toList();
         } catch (ExecutionException e) {
             futures.forEach(f -> f.cancel(true));
             Throwable cause = e.getCause();

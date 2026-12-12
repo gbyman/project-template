@@ -1,8 +1,11 @@
 import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
+import { trackUnhandledRejections } from '@/test/node'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
+import { server } from '@/test/server'
 import { AppLayout } from './AppLayout'
 
 function renderWithRoutes() {
@@ -17,6 +20,29 @@ function renderWithRoutes() {
 }
 
 describe('AppLayout', () => {
+  it('goes to the login page even when the logout request fails', async () => {
+    const unhandled = trackUnhandledRejections()
+    try {
+      useAuthStore.getState().setSession('tok', testUser)
+      server.use(http.post('/api/auth/logout', () => HttpResponse.error()))
+      const { user } = renderWithProviders(
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<p>홈 화면</p>} />
+          </Route>
+          <Route path="login" element={<p>로그인 화면</p>} />
+        </Routes>,
+      )
+
+      await user.click(screen.getByRole('button', { name: '로그아웃' }))
+      expect(await screen.findByText('로그인 화면')).toBeInTheDocument()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(unhandled.reasons).toEqual([])
+    } finally {
+      unhandled.stop()
+    }
+  })
+
   it('shows the admin menus only to admins', () => {
     useAuthStore.getState().setSession('tok', testAdmin)
     const { unmount } = renderWithProviders(<AppLayout />)

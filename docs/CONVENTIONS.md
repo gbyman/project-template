@@ -137,7 +137,8 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 <!-- <<< sample -->
 - 파일 업로드: 확장자 whitelist, 저장명 UUID. 다운로드는 업로더 본인 · ADMIN 만 기본 허용
   - 업무 첨부(예: 게시글 첨부는 게시글을 볼 수 있으면 다운로드)는 `AttachmentAccessPolicy` bean 으로 허용 규칙 추가
-- 로그인 잠금: 연속 `LOGIN_MAX_FAILURES`(5)회 실패 시 `LOGIN_LOCK_DURATION`(15m) 동안 잠금(429, A102). 성공 시 초기화
+- 로그인 잠금: 연속 `LOGIN_MAX_FAILURES`(5)회 실패 시 `LOGIN_LOCK_DURATION`(15m) 동안 잠금. 성공 시 초기화
+  - 로그인 응답은 잠김을 따로 알리지 않는다: 없는 아이디·틀린 비밀번호와 같은 401 A003 · 같은 bcrypt 비용 (계정 존재 여부 노출 방지). 로그인한 뒤의 비밀번호 변경만 429 A102
   - 즉시 해제: 관리자가 `POST /api/admin/users/{loginId}/unlock` (잠금 + 실패 횟수 초기화)
 - IP 기준 요청 제한 (frontend nginx `limit_req`): 로그인 `RATE_LIMIT_LOGIN`(10r/m), 그 외 API `RATE_LIMIT_API`(30r/s). 초과 시 429(C429)
   - **nginx 앞에 LB/사내 프록시/ingress 가 있으면 `TRUSTED_PROXIES` 에 그 대역을 반드시 지정**. 안 하면 전 직원이 프록시 IP 하나로 묶여 함께 차단된다

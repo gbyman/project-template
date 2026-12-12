@@ -35,6 +35,13 @@ public interface AuditLogMapper {
 
     IdRange allIdRange();
 
+    long latestId();
+
+    AuditLogEntry findById(@Param("id") long id);
+
+    List<AuditLogEntry> archiveRows(@Param("afterId") long afterId, @Param("throughId") long throughId,
+                                    @Param("limit") int limit);
+
     /** id 바로 앞 행의 hash (없으면 null) */
     String hashBefore(@Param("id") long id);
 

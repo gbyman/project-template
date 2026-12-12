@@ -60,7 +60,11 @@ export function AppLayout() {
   }
 
   const onLogout = async () => {
-    await logout()
+    try {
+      await logout()
+    } catch {
+      /* 서버 호출이 실패해도 세션은 이미 지웠다 (refresh token 은 만료되면 정리된다) - 로그인 화면으로 간다 */
+    }
     navigate('/login', { replace: true, state: null })
   }
 

@@ -1,0 +1,99 @@
+package com.project.template.common.audit.archive;
+
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import com.project.template.common.audit.AuditLogEntry;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.SerializationFeature;
+
+/** 파일 첫 줄은 범위와 마지막 해시, 이어지는 줄은 원본 감사 로그 행이다. */
+final class DirectoryAuditArchiveStore implements AuditArchiveStore {
+
+    private static final Pattern ARCHIVE_FILE = Pattern.compile("audit-[0-9]{19}-[0-9]{19}\\.jsonl");
+
+    private final Path directory;
+    private final ObjectMapper mapper;
+    private final ObjectWriter jsonLine;
+
+    DirectoryAuditArchiveStore(Path directory, ObjectMapper mapper) throws IOException {
+        this.directory = Files.createDirectories(directory);
+        this.mapper = mapper;
+        this.jsonLine = mapper.writer().without(SerializationFeature.INDENT_OUTPUT);
+    }
+
+    @Override
+    public Optional<Range> latest() throws IOException {
+        Path latest;
+        try (var paths = Files.list(directory)) {
+            // 정상 실행에서는 먼저 게시된 범위가 나중 범위의 첫 id보다 항상 작다.
+            latest = paths.filter(path -> ARCHIVE_FILE.matcher(path.getFileName().toString()).matches())
+                    .max(Comparator.comparing(path -> path.getFileName().toString())).orElse(null);
+        }
+        if (latest == null) {
+            return Optional.empty();
+        }
+        if (!Files.isRegularFile(latest, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("감사 로그 보관 파일이 일반 파일이 아닙니다: " + latest.getFileName());
+        }
+        try (var reader = Files.newBufferedReader(latest, StandardCharsets.UTF_8)) {
+            String metadata = reader.readLine();
+            if (metadata == null) {
+                throw new IOException("감사 로그 보관 파일에 범위 정보가 없습니다: " + latest.getFileName());
+            }
+            Range range = mapper.readValue(metadata, Range.class);
+            if (range == null || !fileName(range).equals(latest.getFileName().toString())) {
+                throw new IOException("감사 로그 보관 파일 이름과 범위가 일치하지 않습니다: " + latest.getFileName());
+            }
+            return Optional.of(range);
+        } catch (tools.jackson.core.JacksonException e) {
+            // JSON 파싱 오류에 감사 로그 본문이 노출되지 않게 파일명만 기록한다.
+            throw new IOException("감사 로그 보관 파일의 범위 정보가 올바르지 않습니다: " + latest.getFileName());
+        }
+    }
+
+    @Override
+    public void publish(Range range, List<AuditLogEntry> rows) throws IOException {
+        Path target = directory.resolve(fileName(range));
+        Path temporary = Files.createTempFile(directory, ".audit-", ".tmp");
+        try {
+            try (var out = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                out.write(jsonLine.writeValueAsString(range));
+                out.write('\n');
+                for (AuditLogEntry row : rows) {
+                    out.write(jsonLine.writeValueAsString(row));
+                    out.write('\n');
+                }
+            }
+            try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
+            try {
+                // 같은 디렉터리에서 완성된 파일만 원자적으로 노출하며 기존 파일을 덮어쓰지 않는다.
+                Files.createLink(target, temporary);
+            } catch (FileAlreadyExistsException e) {
+                if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) || Files.mismatch(target, temporary) != -1) {
+                    throw new IOException("이미 게시된 감사 로그 파일과 내용이 다릅니다: " + target.getFileName());
+                }
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static String fileName(Range range) {
+        return String.format(Locale.ROOT, "audit-%019d-%019d.jsonl", range.firstId(), range.lastId());
+    }
+}

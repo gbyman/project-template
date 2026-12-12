@@ -3,7 +3,9 @@ package com.project.template.common.util;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
@@ -63,5 +65,28 @@ class ParallelUtilsTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    @Test
+    void failsFastWhenALaterTaskFailsWhileAnEarlierOneIsStillRunning() {
+        AtomicBoolean slowTaskFinished = new AtomicBoolean();
+        long start = System.nanoTime();
+
+        assertThatThrownBy(() -> ParallelUtils.mapConcurrently(List.of(0, 1), i -> {
+            if (i == 1) {
+                throw new IllegalArgumentException("boom");
+            }
+            try {
+                Thread.sleep(5_000);
+                slowTaskFinished.set(true);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return i;
+        }, 2)).isInstanceOf(IllegalArgumentException.class).hasMessage("boom");
+
+        // 먼저 제출된 느린 작업을 기다리지 않고 바로 실패하고, 그 작업은 취소(interrupt)된다
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        assertThat(slowTaskFinished).isFalse();
     }
 }

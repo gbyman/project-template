@@ -42,6 +42,14 @@ function serveDetail(d: BatchExecutionDetail) {
 }
 
 describe('BatchExecutionDialog', () => {
+  it('omits "N분 전" when the execution has no last-updated time', async () => {
+    serveDetail(detail({ status: 'STARTED', endTime: null, elapsedMs: null, exitCode: 'UNKNOWN' }, { lastUpdated: null }))
+    renderWithProviders(<BatchExecutionDialog executionId={42} onOpenChange={() => {}} />)
+
+    expect(await screen.findByRole('button', { name: '멈춘 실행 정리' })).toBeInTheDocument()
+    expect(screen.queryByText(/분 전/)).not.toBeInTheDocument()
+  })
+
   it('shows the load error instead of an endless skeleton', async () => {
     server.use(http.get('/api/admin/batch/executions/:id', () => fail(500, 'C999', '서버 오류가 발생했습니다.')))
     renderWithProviders(<BatchExecutionDialog executionId={42} onOpenChange={() => {}} />)

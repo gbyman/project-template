@@ -3,6 +3,7 @@ package com.project.template.auth.dto;
 import com.project.template.user.Password;
 import com.project.template.user.User;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class AuthDtos {
@@ -11,7 +12,8 @@ public final class AuthDtos {
     }
 
     public record LoginRequest(
-            @NotBlank @Size(max = 50) String loginId,
+            // 계정 아이디 형식만 받는다 - 입력값이 로그·감사 기록에 남으므로 개행이나 잘못 친 비밀번호가 들어가지 않게
+            @NotBlank @Pattern(regexp = User.LOGIN_ID_REGEX, message = User.LOGIN_ID_MESSAGE) String loginId,
             @NotBlank @Size(max = 100) String password) {
     }
 

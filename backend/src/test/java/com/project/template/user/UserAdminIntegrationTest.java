@@ -92,7 +92,7 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     void adminUnlocksLockedAccount() throws Exception {
         User locked = createUser(UserRole.USER);
         failTimes(locked, MAX_FAILURES);
-        login(locked, DEFAULT_PASSWORD).andExpect(status().isTooManyRequests());
+        login(locked, DEFAULT_PASSWORD).andExpect(status().isUnauthorized());   // 잠김도 A003 (계정 존재 여부 비노출)
 
         unlock(createUser(UserRole.ADMIN), locked.getLoginId()).andExpect(status().isOk());
 
@@ -119,7 +119,7 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
         unlock(createUser(UserRole.USER), locked.getLoginId())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("A100"));
-        login(locked, DEFAULT_PASSWORD).andExpect(status().isTooManyRequests());
+        login(locked, DEFAULT_PASSWORD).andExpect(status().isUnauthorized());   // 잠김도 A003 (계정 존재 여부 비노출)
     }
 
     @Test

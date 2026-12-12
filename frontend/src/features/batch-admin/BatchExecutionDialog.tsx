@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from '@/shared/ui/skeleton'
 import { QueryError } from '@/shared/components/QueryError'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { dayjs, formatDateTime } from '@/shared/lib/date'
+import { formatDateTime, minutesSince } from '@/shared/lib/date'
 import { useBatchExecution, useRecoverExecution } from './api'
 import { formatElapsed, formatParams } from './format'
 import { StatusBadge } from './StatusBadge'
@@ -75,8 +75,9 @@ export function BatchExecutionDialog({ executionId, onOpenChange, onRerun }: Pro
             {running && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
                 <span className="text-muted-foreground">
-                  마지막 갱신 {data.lastUpdated ? dayjs().diff(dayjs(data.lastUpdated), 'minute') : '-'}분 전
-                  {data.lastUpdated && ` (${formatDateTime(data.lastUpdated)})`}
+                  {data.lastUpdated
+                    ? `마지막 갱신 ${minutesSince(data.lastUpdated)}분 전 (${formatDateTime(data.lastUpdated)})`
+                    : '마지막 갱신 기록 없음'}
                 </span>
                 <Button size="sm" variant="destructive" onClick={() => setConfirmRecover(true)}>
                   멈춘 실행 정리

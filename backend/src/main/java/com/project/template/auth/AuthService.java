@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
+@Transactional(readOnly = true)
 public class AuthService {
 
     private final UserRepository userRepository;
@@ -59,8 +60,10 @@ public class AuthService {
         }
         LocalDateTime now = DateTimeUtils.now();
         if (user.isLocked(now)) {
+            // 잠김도 없는 아이디·틀린 비밀번호와 같은 응답·같은 비용 - 다르면 잠김으로 계정 존재 여부가 드러난다
+            passwordEncoder.matches(rawPassword, dummyPasswordHash);
             log.warn("[Login] locked loginId={} until={}", loginId, user.getLockedUntil());
-            throw new BusinessException(CommonErrorCode.LOGIN_LOCKED);
+            throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         if (!matchesOrRecordFailure(user, rawPassword, now)) {
             log.warn("[Login] password mismatch loginId={}", loginId);
@@ -109,7 +112,6 @@ public class AuthService {
         return owner;
     }
 
-    @Transactional(readOnly = true)
     public UserInfo me(Long userId) {
         return userRepository.findById(userId).map(UserInfo::from)
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));

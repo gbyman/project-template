@@ -25,7 +25,7 @@ RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 FROM ${JRE_IMAGE} AS runtime
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home /app app \
-    && mkdir -p /app/logs /app/data && chown -R app:app /app
+    && mkdir -p /app/logs /app/data /app/audit-archive && chown -R app:app /app
 COPY --from=extract /extract/extracted/dependencies/ ./
 COPY --from=extract /extract/extracted/spring-boot-loader/ ./
 COPY --from=extract /extract/extracted/snapshot-dependencies/ ./

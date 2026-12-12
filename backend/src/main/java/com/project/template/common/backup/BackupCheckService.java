@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class BackupCheckService {
 
     private final JdbcTemplate jdbc;
@@ -21,7 +22,6 @@ public class BackupCheckService {
     private final AesGcmCipher cipher;
     private final AuditLogQueryService auditLogs;
 
-    @Transactional(readOnly = true)
     public Result verify() {
         long attachments = scan("SELECT id, storage_key, size_bytes FROM attachment", row -> {
             long id = row.getLong("id");

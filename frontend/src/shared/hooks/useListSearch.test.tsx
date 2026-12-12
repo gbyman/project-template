@@ -64,6 +64,21 @@ function DetailProbe() {
 }
 
 describe('useListSearch', () => {
+  it('keeps typed but unsubmitted conditions when the page changes', async () => {
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<ListProbe />} />
+      </Routes>,
+      { route: '/list' },
+    )
+
+    await user.type(screen.getByLabelText('검색어'), '입력 중')
+    await user.click(screen.getByRole('button', { name: '3페이지' }))
+
+    expect(screen.getByTestId('state')).toHaveTextContent('"page":2')
+    expect(screen.getByLabelText('검색어')).toHaveValue('입력 중')
+  })
+
   it('preserves applied search, filters and page after navigating away and back', async () => {
     const { user } = renderWithProviders(
       <Routes>

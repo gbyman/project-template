@@ -111,6 +111,18 @@
         SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM audit_log
     </select>
 
+    <select id="latestId" resultType="long">
+        SELECT COALESCE(MAX(id), 0) FROM audit_log
+    </select>
+
+    <select id="findById" resultMap="entryMap">
+        SELECT * FROM audit_log WHERE id = #{id}
+    </select>
+
+    <select id="archiveRows" resultMap="entryMap">
+        SELECT * FROM audit_log WHERE id &gt; #{afterId} AND id &lt;= #{throughId} ORDER BY id LIMIT #{limit}
+    </select>
+
     <select id="hashBefore" resultType="string">
         SELECT hash FROM audit_log WHERE id &lt; #{id} ORDER BY id DESC LIMIT 1
     </select>
