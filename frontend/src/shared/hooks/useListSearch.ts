@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
@@ -133,6 +134,7 @@ export function useListSearch<T extends object>(
   initialSearch: () => T,
   { page: defaultPage = FIRST_PAGE, normalize, parse }: Options<T> = {},
 ) {
+  const queryClient = useQueryClient()
   const [defaults] = useState<T>(initialSearch)
   const [searchParams, setSearchParams] = useSearchParams()
   const searchKey = searchParams.toString()
@@ -174,7 +176,13 @@ export function useListSearch<T extends object>(
     e?.preventDefault()
     const next = normalize ? normalize(form) : form
     setForm(next)
-    updateUrl(next, { ...pageParams, page: 0 })
+    const params = buildSearchParams(next, defaults, { ...pageParams, page: 0 }, defaultPage)
+    if (params.toString() === searchKey) {
+      // 조건이 그대로면 URL·query key 가 같아 다시 읽지 않는다 - "조회"는 화면을 새로 읽는 버튼이기도 하다
+      void queryClient.refetchQueries({ type: 'active' })
+      return
+    }
+    setSearchParams(params, { replace: true })
   }
 
   const onReset = () => {

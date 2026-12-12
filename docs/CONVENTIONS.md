@@ -141,6 +141,7 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   - 로그인 응답은 잠김을 따로 알리지 않는다: 없는 아이디·틀린 비밀번호와 같은 401 A003 · 같은 bcrypt 비용 (계정 존재 여부 노출 방지). 로그인한 뒤의 비밀번호 변경만 429 A102
   - 즉시 해제: 관리자가 `POST /api/admin/users/{loginId}/unlock` (잠금 + 실패 횟수 초기화)
 - IP 기준 요청 제한 (frontend nginx `limit_req`): 로그인 `RATE_LIMIT_LOGIN`(10r/m), 그 외 API `RATE_LIMIT_API`(30r/s). 초과 시 429(C429)
+  - 감사 기록 양도 이 제한이 묶는다 (로그인 실패·403 은 요청마다 한 행). 앱은 접속기록을 버리거나 합치지 않으므로, nginx 를 거치지 않는 배포는 앞단에 같은 제한을 둔다
   - **nginx 앞에 LB/사내 프록시/ingress 가 있으면 `TRUSTED_PROXIES` 에 그 대역을 반드시 지정**. 안 하면 전 직원이 프록시 IP 하나로 묶여 함께 차단된다
   - 비워두면 `X-Forwarded-For` 를 무시한다 (헤더 위조로 우회 불가)
   - 이 nginx 를 거치지 않는 배포(K8s ingress 직결 등)는 ingress 에서 같은 제한 설정 (예: `nginx.ingress.kubernetes.io/limit-rps`)

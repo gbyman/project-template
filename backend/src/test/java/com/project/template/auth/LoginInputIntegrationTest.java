@@ -6,10 +6,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.project.template.ApiIntegrationTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** 로그인 아이디는 계정 아이디 형식(User.LOGIN_ID_REGEX)만 받는다 - 로그·감사 기록에 입력값이 그대로 남기 때문 */
+@ExtendWith(OutputCaptureExtension.class)
 class LoginInputIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
@@ -30,5 +34,15 @@ class LoginInputIntegrationTest extends ApiIntegrationTestBase {
 
         Long rows = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_login_id = ?", Long.class, typed);
         assertThat(rows).isZero();
+    }
+
+    @Test
+    void rejectedLoginIdIsNeitherEchoedBackNorLogged(CapturedOutput output) throws Exception {
+        String typed = "Pw!" + uniqueId("");   // 아이디 칸에 잘못 친 비밀번호
+        String body = login(typed, "whatever").andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(typed);
+        assertThat(output.getAll()).doesNotContain(typed);
     }
 }

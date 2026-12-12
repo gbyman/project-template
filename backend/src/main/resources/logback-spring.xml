@@ -3,21 +3,23 @@
   로그 정책
   - local/dev : 컬러 텍스트(console) + 일 단위 rolling file
   - prod      : stdout JSON (logstash 포맷) → 컨테이너 로그 수집기(ELK/Loki/Azure Monitor)
-  - 공통      : 모든 로그 라인에 traceId/userId (MDC), 메시지 개인정보 마스킹(%mask)
+  - 공통      : 모든 로그 라인에 traceId/userId (MDC), 메시지·스택트레이스 개인정보 마스킹(%mask, %maskEx)
 -->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
     <!-- %mask : 주민번호/전화번호/이메일/카드번호/비밀번호/토큰을 마스킹한 메시지 -->
     <conversionRule conversionWord="mask" class="com.project.template.common.logging.MaskingMessageConverter"/>
+    <!-- %maskEx : 스택트레이스(예외 메시지 포함)도 같은 규칙으로 마스킹 (%wEx 대신) -->
+    <conversionRule conversionWord="maskEx" class="com.project.template.common.logging.MaskingThrowableConverter"/>
 
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="app"/>
     <property name="LOG_PATH" value="${LOG_PATH:-./logs}"/>
 
     <property name="CONSOLE_PATTERN"
-              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%X{traceId:-}]){magenta} %clr([%X{userId:-}]){blue} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %mask%n%wEx"/>
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%X{traceId:-}]){magenta} %clr([%X{userId:-}]){blue} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %mask%n%maskEx"/>
     <property name="FILE_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-}] [%X{userId:-}] [%t] %-40.40logger{39} : %mask%n%wEx"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-}] [%X{userId:-}] [%t] %-40.40logger{39} : %mask%n%maskEx"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>

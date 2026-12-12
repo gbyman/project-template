@@ -6,6 +6,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 import com.project.template.common.audit.mapper.AuditLogMapper;
 import com.project.template.common.masking.MaskingUtils;
+import com.project.template.common.util.ControlChars;
 import com.project.template.common.util.DateTimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -67,16 +68,8 @@ public class AuditLogWriter {
                 cut(clean(e.errorCode()), 20), cut(MaskingUtils.maskAll(clean(e.detail())), MAX_DETAIL));
     }
 
-    /**
-     * 제어문자(NUL·CR·LF 등) 제거. 요청에서 온 값(쿼리 문자열·사유 헤더·입력 아이디)에 섞일 수 있는데,
-     * PostgreSQL 은 NUL 을 거부해 insert 가 실패하고 그 기록이 조용히 사라진다.
-     */
     private static String clean(String value) {
-        if (value == null || value.chars().noneMatch(Character::isISOControl)) {
-            return value;
-        }
-        return value.codePoints().filter(c -> !Character.isISOControl(c))
-                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+        return ControlChars.strip(value);   // NUL 은 PostgreSQL 이 거부해 insert 가 실패하고 기록이 사라진다
     }
 
     private static String cut(String value, int max) {

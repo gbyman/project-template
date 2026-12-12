@@ -67,9 +67,10 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         if (audit == null || ctx == null || ctx.recorded()) {
             return;
         }
-        boolean success = ex == null && response.getStatus() < 400 && ctx.failureCode() == null;
-        Object errorCode = ctx.failureCode() != null ? ctx.failureCode()
-                : request.getAttribute(GlobalExceptionHandler.ERROR_CODE_ATTRIBUTE);
+        Object handledError = request.getAttribute(GlobalExceptionHandler.ERROR_CODE_ATTRIBUTE);
+        // 응답을 이미 보낸 뒤 실패하면 상태 코드는 200 으로 남는다 - 처리된 오류 코드가 있으면 실패
+        boolean success = ex == null && response.getStatus() < 400 && ctx.failureCode() == null && handledError == null;
+        Object errorCode = ctx.failureCode() != null ? ctx.failureCode() : handledError;
         record(request, audit, ctx, success ? AuditResult.SUCCESS : AuditResult.FAILURE,
                 success || errorCode == null ? null : errorCode.toString());
     }

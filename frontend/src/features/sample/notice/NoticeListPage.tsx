@@ -157,6 +157,7 @@ export default function NoticeListPage() {
               <div className="flex items-center gap-1.5">
                 <Input
                   type="date"
+                  aria-label="작성일 시작"
                   className="w-40"
                   value={form.from ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
@@ -164,6 +165,7 @@ export default function NoticeListPage() {
                 <span className="text-muted-foreground">~</span>
                 <Input
                   type="date"
+                  aria-label="작성일 종료"
                   className="w-40"
                   value={form.to ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}

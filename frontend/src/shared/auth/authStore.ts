@@ -26,6 +26,8 @@ interface AuthState {
   status: AuthStatus
   /** 명시적 로그아웃 직후 여부 — 로그아웃 후 뒤로가기 시 이전 사용자 경로가 state.from 에 남지 않게 한다 */
   loggedOut: boolean
+  /** 세션을 지울 때마다 1 증가 - 그 전에 시작한 refresh 의 응답이 지운 세션을 되살리지 않게 한다 */
+  sessionEpoch: number
   setSession: (accessToken: string, user: AuthUser) => void
   clear: (options?: { loggedOut?: boolean }) => void
   /** 서버가 A103(비밀번호 변경 필요)을 주면 표시 → ProtectedRoute 가 /password 로 보낸다 */
@@ -37,8 +39,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   status: 'initializing',
   loggedOut: false,
+  sessionEpoch: 0,
   setSession: (accessToken, user) => set({ accessToken, user, status: 'authenticated', loggedOut: false }),
-  clear: (options) => set({ accessToken: null, user: null, status: 'anonymous', loggedOut: options?.loggedOut ?? false }),
+  clear: (options) =>
+    set((s) => ({
+      accessToken: null,
+      user: null,
+      status: 'anonymous',
+      loggedOut: options?.loggedOut ?? false,
+      sessionEpoch: s.sessionEpoch + 1,
+    })),
   requirePasswordChange: () => set((s) => (s.user ? { user: { ...s.user, passwordChangeRequired: true } } : {})),
 }))
 

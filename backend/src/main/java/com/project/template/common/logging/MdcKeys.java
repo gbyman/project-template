@@ -6,6 +6,11 @@ public final class MdcKeys {
     public static final String TRACE_ID = "traceId";
     /** 인증된 사용자 loginId */
     public static final String USER_ID = "userId";
+    /**
+     * 같은 loginId 를 요청 속성으로도 둔다 - 보안 체인 바깥의 요청 로그 필터는 MDC 가 이미 지워진 뒤에 기록하므로
+     * 이 속성에서 다시 읽는다 (UserMdcFilter → RequestLoggingFilter)
+     */
+    public static final String USER_ID_ATTRIBUTE = MdcKeys.class.getName() + ".userId";
 
     public static final String TRACE_ID_HEADER = "X-Trace-Id";
 

@@ -47,6 +47,7 @@ public record ApiResponse<T>(
     public record ErrorBody(String code, String message, List<FieldErrorDetail> fieldErrors) {
     }
 
+    /** rejectedValue 는 항상 null (입력값을 되돌려주지 않는다 - GlobalExceptionHandler). API 계약 호환용으로만 남아 있다 */
     public record FieldErrorDetail(String field, Object rejectedValue, String reason) {
     }
 }

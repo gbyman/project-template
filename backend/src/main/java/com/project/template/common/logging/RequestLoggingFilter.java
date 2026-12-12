@@ -11,6 +11,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -75,10 +76,22 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             String query = request.getQueryString();
             String path = request.getRequestURI() + (query != null ? "?" + MaskingUtils.maskAll(query) : "");
 
-            if (elapsedMs >= SLOW_REQUEST_MS) {
-                log.warn("[REQ][SLOW] {} {} | {} | {}ms", request.getMethod(), path, status, elapsedMs);
-            } else {
-                log.info("[REQ] {} {} | {} | {}ms", request.getMethod(), path, status, elapsedMs);
+            // 이 필터는 보안 체인 바깥이라 UserMdcFilter 가 넣은 userId 가 이미 지워졌다 - 요청 속성에서 다시 넣는다
+            Object userId = request.getAttribute(MdcKeys.USER_ID_ATTRIBUTE);
+            boolean putUserId = userId != null && MDC.get(MdcKeys.USER_ID) == null;
+            if (putUserId) {
+                MDC.put(MdcKeys.USER_ID, userId.toString());
+            }
+            try {
+                if (elapsedMs >= SLOW_REQUEST_MS) {
+                    log.warn("[REQ][SLOW] {} {} | {} | {}ms", request.getMethod(), path, status, elapsedMs);
+                } else {
+                    log.info("[REQ] {} {} | {} | {}ms", request.getMethod(), path, status, elapsedMs);
+                }
+            } finally {
+                if (putUserId) {
+                    MDC.remove(MdcKeys.USER_ID);
+                }
             }
 
             if (captureBody) {

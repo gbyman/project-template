@@ -19,7 +19,7 @@ import com.project.template.common.api.PageQuery;
 import com.project.template.common.api.PageResponse;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
-import com.project.template.user.ActiveAdminGuard;
+import com.project.template.security.ActiveAdminGuard;
 import com.project.template.user.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

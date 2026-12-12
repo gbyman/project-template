@@ -155,6 +155,18 @@ export function DataTable<TData>({
                   key={row.id}
                   className={cn(onRowClick && 'cursor-pointer')}
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  // 클릭할 수 있는 행은 키보드로도 연다 (Tab 으로 이동, Enter·Space)
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            onRowClick(row.original)
+                          }
+                        }
+                      : undefined
+                  }
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>

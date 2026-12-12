@@ -1,11 +1,11 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { http as mock, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { fail, ok, server } from '@/test/server'
 import { testUser } from '@/test/render'
 import { api, http, postWithoutToken, refreshAccessToken, toApiError } from './client'
-import { ApiError } from './types'
+import { ApiError, DEFAULT_ERROR_MESSAGE } from './types'
 
 function axiosError(status: number, data: unknown) {
   const headers = new AxiosHeaders({ 'x-trace-id': 'hdr-trace' })
@@ -51,7 +51,8 @@ describe('toApiError', () => {
   it('returns ApiError as-is and wraps unknown errors', () => {
     const original = new ApiError({ status: 409, code: 'X', message: 'dup' })
     expect(toApiError(original)).toBe(original)
-    expect(toApiError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', message: 'boom' })
+    // JS 예외 메시지("Cannot read properties of undefined ...")를 사용자에게 보이지 않는다
+    expect(toApiError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', message: DEFAULT_ERROR_MESSAGE })
   })
 })
 
@@ -161,6 +162,29 @@ describe('http 401 handling (token refresh)', () => {
 
     await expect(api.get('/api/me')).rejects.toMatchObject({ status: 0 })
     expect(useAuthStore.getState()).toMatchObject({ user: testUser, status: 'authenticated' })
+  })
+
+  it('drops a refresh result that arrives after the user logged out', async () => {
+    // 401 → refresh 요청 중에 로그아웃 → 늦게 온 refresh 응답이 세션을 되살리면 안 된다 (공용 PC)
+    let refreshStarted = false
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      protectedEndpoint('/api/me'),
+      mock.post('/api/auth/refresh', async () => {
+        refreshStarted = true
+        await gate
+        return tokenResponse('fresh')
+      }),
+    )
+
+    const call = api.get('/api/me').catch((e: unknown) => e)
+    await vi.waitFor(() => expect(refreshStarted).toBe(true))
+    useAuthStore.getState().clear({ loggedOut: true })
+    release()
+
+    expect(await call).toBeInstanceOf(ApiError)
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, user: null, status: 'anonymous' })
   })
 
   it('does not loop when the retried request is still 401', async () => {

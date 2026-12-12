@@ -1,5 +1,6 @@
 package com.project.template.common.crypto;
 
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -84,7 +85,8 @@ public class AesGcmCipher {
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
             return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
-        } catch (GeneralSecurityException | IllegalArgumentException e) {
+        } catch (GeneralSecurityException | IllegalArgumentException | BufferUnderflowException e) {
+            // BufferUnderflow: IV(12바이트)보다 짧은 값 - 앱 밖에서 넣은 빈 값·잘린 값
             throw new IllegalStateException("복호화 실패 (키 불일치 또는 데이터 손상)", e);
         }
     }

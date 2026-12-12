@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { House, KeyRound, ListChecks, LogOut, Menu, ShieldCheck, Users } from 'lucide-react'
 import { Button, buttonVariants } from '@/shared/ui/button'
@@ -54,6 +54,17 @@ export function AppLayout() {
 
   // 모바일 드로어는 화면이 바뀌면(메뉴 선택 · 뒤로가기 등) 닫는다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  // 드로어를 연 채 화면이 md 이상으로 넓어지면 닫는다 (드로어 버튼이 숨겨져 오버레이·포커스 잠금만 남는다)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const desktop = window.matchMedia('(min-width: 768px)')
+    const onChange = (e: { matches: boolean }) => {
+      if (e.matches) setMobileMenuOpen(false)
+    }
+    desktop.addEventListener('change', onChange)
+    return () => desktop.removeEventListener('change', onChange)
+  }, [])
   const [prevLocationKey, setPrevLocationKey] = useState(location.key)
   if (prevLocationKey !== location.key) {
     setPrevLocationKey(location.key)

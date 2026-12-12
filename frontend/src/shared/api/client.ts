@@ -2,7 +2,14 @@ import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestCo
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
 import { useAuthStore, type TokenResponse } from '@/shared/auth/authStore'
-import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER, type ApiResponse } from './types'
+import {
+  ApiError,
+  apiErrorFromBody,
+  DEFAULT_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  TRACE_ID_HEADER,
+  type ApiResponse,
+} from './types'
 
 /**
  * 공통 axios 인스턴스
@@ -29,6 +36,9 @@ export function postWithoutToken<T>(url: string, body?: unknown): Promise<T> {
     .then(unwrap<T>, (e: unknown) => Promise.reject(toApiError(e)))
 }
 
+/** refresh 도중 로그아웃된 경우 (프론트 전용 코드) */
+const SESSION_ENDED = 'SESSION_ENDED'
+
 /** 백엔드 CommonErrorCode.PASSWORD_CHANGE_REQUIRED */
 const PASSWORD_CHANGE_REQUIRED = 'A103'
 
@@ -51,8 +61,13 @@ export function isSessionRejected(error: unknown): boolean {
 /** access token 재발급. 동시에 여러 401 이 와도 refresh 요청은 1번만 보낸다 */
 export function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
+    const startedEpoch = useAuthStore.getState().sessionEpoch
     refreshPromise = postWithoutToken<TokenResponse>('/api/auth/refresh')
       .then((data) => {
+        if (useAuthStore.getState().sessionEpoch !== startedEpoch) {
+          // refresh 중에 로그아웃(세션 삭제)됐다 - 늦게 온 응답으로 세션을 되살리지 않는다
+          throw new ApiError({ status: 401, code: SESSION_ENDED, message: '로그아웃되었습니다.' })
+        }
         useAuthStore.getState().setSession(data.accessToken, data.user)
         return data.accessToken
       })
@@ -120,7 +135,9 @@ export function toApiError(error: unknown): ApiError {
     }
     return new ApiError({ status: 0, code: 'NETWORK', message: NETWORK_ERROR_MESSAGE })
   }
-  return new ApiError({ status: 0, code: 'UNKNOWN', message: (error as Error)?.message ?? '알 수 없는 오류' })
+  // 코드 오류(TypeError 등)의 메시지는 사용자에게 보이지 않는다 - 개발자 도구에만 남긴다
+  console.error('[api] unexpected error', error)
+  return new ApiError({ status: 0, code: 'UNKNOWN', message: DEFAULT_ERROR_MESSAGE })
 }
 
 function headerTraceId(error: AxiosError): string | undefined {

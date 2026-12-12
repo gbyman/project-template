@@ -12,6 +12,7 @@ import com.project.template.common.excel.ExcelExporter;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
+import com.project.template.security.ActiveAdminGuard;
 import com.project.template.security.SecurityUtils;
 import com.project.template.user.dto.UserAdminDtos.UserCreateRequest;
 import com.project.template.user.dto.UserAdminDtos.UserRow;
@@ -58,6 +59,7 @@ public class UserAdminService {
     private final ActiveAdminGuard activeAdminGuard;
 
     public PageResponse<UserRow> search(UserSearchCondition cond, PageQuery page) {
+        activeAdminGuard.require();   // 개인정보 조회 - 강등·사용 중지된 관리자의 남은 토큰 거부
         String sortKey = page.safeSort(SORT_COLUMNS.keySet(), "createdAt");
         List<UserRow> rows = userQueryMapper.search(cond, SORT_COLUMNS.get(sortKey), page.asc(), DateTimeUtils.now(),
                 page.offset(), page.size());
@@ -66,6 +68,7 @@ public class UserAdminService {
 
     /** 엑셀 다운로드 (검색 조건 기준 전체, 스트리밍). @return 내려보낸 행 수 (감사 기록 건수) */
     public int exportExcel(UserSearchCondition cond, OutputStream out) {
+        activeAdminGuard.require();   // 개인정보 다운로드
         return ExcelExporter.write(out, "사용자", EXCEL_COLUMNS, userQueryMapper.streamForExcel(cond, DateTimeUtils.now()));
     }
 

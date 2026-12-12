@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
 import { toast } from 'sonner'
@@ -89,5 +89,28 @@ describe('AppLayout', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(openButton).toHaveFocus()
+  })
+})
+
+describe('AppLayout mobile drawer', () => {
+  it('closes the drawer when the window grows to the desktop layout', async () => {
+    const listeners: ((e: { matches: boolean }) => void)[] = []
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.push(l),
+      removeEventListener: () => {},
+    }))
+    try {
+      useAuthStore.getState().setSession('tok', testUser)
+      const { user } = renderWithProviders(<AppLayout />)
+      await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      act(() => listeners.forEach((l) => l({ matches: true })))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

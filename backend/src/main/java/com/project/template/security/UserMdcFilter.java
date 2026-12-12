@@ -25,7 +25,10 @@ public class UserMdcFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        SecurityUtils.currentLoginId().ifPresent(id -> MDC.put(MdcKeys.USER_ID, id));
+        SecurityUtils.currentLoginId().ifPresent(id -> {
+            MDC.put(MdcKeys.USER_ID, id);
+            request.setAttribute(MdcKeys.USER_ID_ATTRIBUTE, id);
+        });
         try {
             chain.doFilter(request, response);
         } finally {

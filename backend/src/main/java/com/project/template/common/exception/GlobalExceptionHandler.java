@@ -2,13 +2,13 @@ package com.project.template.common.exception;
 
 import java.util.List;
 
+import com.project.template.common.api.ApiResponse.FieldErrorDetail;
+import com.project.template.common.api.ApiResponse;
 import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditEvents;
-import com.project.template.common.audit.AuditLogWriter;
 import jakarta.servlet.http.HttpServletRequest;
-import com.project.template.common.api.ApiResponse;
-import com.project.template.common.api.ApiResponse.FieldErrorDetail;
-import com.project.template.common.masking.MaskingUtils;
+import com.project.template.common.audit.AuditLogWriter;
+import com.project.template.common.util.ControlChars;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -64,7 +64,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public ResponseEntity<ApiResponse<Void>> handleBind(BindException e) {
         List<FieldErrorDetail> errors = e.getBindingResult().getFieldErrors().stream()
-                .map(fe -> fieldError(fe.getField(), fe.getRejectedValue(), fe.getDefaultMessage()))
+                .map(fe -> fieldError(fe.getField(), fe.getDefaultMessage()))
                 .toList();
         return validationFailed(errors);
     }
@@ -74,8 +74,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMethodValidation(HandlerMethodValidationException e) {
         List<FieldErrorDetail> errors = e.getParameterValidationResults().stream()
                 .flatMap(r -> r.getResolvableErrors().stream()
-                        .map(err -> fieldError(r.getMethodParameter().getParameterName(), r.getArgument(),
-                                err.getDefaultMessage())))
+                        .map(err -> fieldError(r.getMethodParameter().getParameterName(), err.getDefaultMessage())))
                 .toList();
         return validationFailed(errors);
     }
@@ -83,23 +82,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraint(ConstraintViolationException e) {
         List<FieldErrorDetail> errors = e.getConstraintViolations().stream()
-                .map(v -> fieldError(v.getPropertyPath().toString(), v.getInvalidValue(), v.getMessage()))
+                .map(v -> fieldError(v.getPropertyPath().toString(), v.getMessage()))
                 .toList();
         return validationFailed(errors);
     }
 
-    private static FieldErrorDetail fieldError(String field, Object rejectedValue, String reason) {
-        return new FieldErrorDetail(field, safeValue(field, rejectedValue), reason);
+    /**
+     * 거부된 입력값은 응답·로그에 남기지 않는다 - 아이디 칸에 잘못 친 비밀번호, 형식이 틀린 개인정보 등
+     * 필드 이름만으로는 비밀값인지 알 수 없다. rejectedValue 는 API 계약 호환용으로 남겨 두고 항상 null.
+     */
+    private static FieldErrorDetail fieldError(String field, String reason) {
+        return new FieldErrorDetail(field, null, reason);
     }
 
     private static ResponseEntity<ApiResponse<Void>> validationFailed(List<FieldErrorDetail> errors) {
-        log.warn("[Validation] {}", errors);
+        log.warn("[Validation] {}", errors.stream().map(e -> e.field() + ": " + e.reason()).toList());
         return respond(CommonErrorCode.INVALID_INPUT, errors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        log.warn("[TypeMismatch] param={} value={}", e.getName(), e.getValue());
+        log.warn("[TypeMismatch] param={} value={}", e.getName(), ControlChars.strip(e.getValue()));   // 로그 위조 방지
         return respond(CommonErrorCode.INVALID_TYPE,
                 CommonErrorCode.INVALID_TYPE.message() + " (" + e.getName() + ")", null);
     }
@@ -125,7 +128,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException e) {
-        log.warn("[NotFound] {}", e.getResourcePath());
+        log.warn("[NotFound] {}", ControlChars.strip(e.getResourcePath()));
         return respond(CommonErrorCode.NOT_FOUND);
     }
 
@@ -189,14 +192,6 @@ public class GlobalExceptionHandler {
         }
         log.error("[UnexpectedException] {}", e.getMessage(), e);
         return respond(CommonErrorCode.INTERNAL_ERROR);
-    }
-
-    /**
-     * 비밀번호·토큰 같은 필드의 거부된 값은 로그·응답에 남기지 않는다 (규칙 위반 값은 실제 값과 비슷한 경우가 많다).
-     * 텍스트 마스킹(maskAll)은 FieldErrorDetail 의 rejectedValue 를 거치지 않으므로 여기서 지운다.
-     */
-    private static Object safeValue(String field, Object value) {
-        return MaskingUtils.isSecretName(field) ? null : value;
     }
 
     private static ResponseEntity<ApiResponse<Void>> respond(ErrorCode code) {

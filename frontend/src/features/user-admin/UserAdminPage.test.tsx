@@ -69,7 +69,12 @@ describe('UserAdminPage role change', () => {
     renderWithProviders(<UserAdminPage />)
     const button = await screen.findByRole('button', { name: '사용자로 변경' })
     expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('title', '자기 자신의 권한은 바꿀 수 없습니다.')
+    // 비활성 버튼은 마우스 이벤트를 받지 않아(pointer-events-none) title 이 안 뜬다 - 감싼 요소가 설명을 보인다
+    const hint = screen.getByTitle('자기 자신의 권한은 바꿀 수 없습니다.')
+    expect(hint).not.toBeDisabled()
+    expect(hint).toContainElement(button)
+    const disable = screen.getByRole('button', { name: '사용 중지' })
+    expect(screen.getByTitle('자기 자신은 사용 중지할 수 없습니다.')).toContainElement(disable)
   })
 })
 
