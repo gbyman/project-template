@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { House, KeyRound, ListChecks, LogOut, Menu, ShieldCheck, Users, X } from 'lucide-react'
+import { House, KeyRound, ListChecks, LogOut, Menu, ShieldCheck, Users } from 'lucide-react'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
@@ -50,21 +51,13 @@ export function AppLayout() {
   const navigate = useNavigate()
   const menus = MENUS.filter((m) => !m.roles || (user != null && m.roles.includes(user.role)))
 
+  // 모바일 드로어는 화면이 바뀌면(메뉴 선택 · 뒤로가기 등) 닫는다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [prevLocationKey, setPrevLocationKey] = useState(location.key)
   if (prevLocationKey !== location.key) {
     setPrevLocationKey(location.key)
     if (mobileMenuOpen) setMobileMenuOpen(false)
   }
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [mobileMenuOpen])
 
   const onLogout = async () => {
     await logout()
@@ -83,36 +76,29 @@ export function AppLayout() {
         <NavItems menus={menus} />
       </aside>
 
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="메뉴">
-          <div className="fixed inset-0 bg-black/40" aria-hidden="true" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 flex w-64 max-w-[80vw] flex-col bg-sidebar text-sidebar-foreground shadow-lg">
-            <div className="flex h-14 items-center justify-between px-4 text-base font-semibold">
-              <span className="truncate">{env.appTitle}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="메뉴 닫기"
-                className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-            <NavItems menus={menus} onSelect={() => setMobileMenuOpen(false)} />
-          </aside>
-        </div>
-      )}
-
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between gap-3 border-b bg-background px-4 md:justify-end md:px-6">
-          <div className="flex items-center gap-2 md:hidden">
-            <Button variant="ghost" size="icon" aria-label="메뉴 열기" onClick={() => setMobileMenuOpen(true)}>
-              <Menu className="size-5" />
-            </Button>
+          {/* md 미만: 같은 메뉴를 왼쪽 드로어로 (Radix Dialog - focus trap · ESC · 배경 스크롤 잠금 · 닫으면 버튼으로 포커스 복귀) */}
+          <div className="flex min-w-0 items-center gap-1 md:hidden">
+            <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <DialogTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="메뉴 열기">
+                  <Menu className="size-5" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                aria-describedby={undefined}
+                className="top-0 left-0 flex h-full max-h-none w-64 max-w-[80vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-sidebar p-0 text-sidebar-foreground sm:max-w-[80vw] [&>button]:top-5 [&>button]:text-sidebar-foreground"
+              >
+                <DialogTitle className="flex h-14 items-center truncate pr-12 pl-5 text-base">
+                  {env.appTitle}
+                </DialogTitle>
+                <NavItems menus={menus} onSelect={() => setMobileMenuOpen(false)} />
+              </DialogContent>
+            </Dialog>
             <span className="truncate text-sm font-semibold">{env.appTitle}</span>
           </div>
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex shrink-0 items-center gap-1 md:gap-3">
             <span className="hidden text-sm sm:inline">
               {user?.name} <span className="text-muted-foreground">({user?.loginId})</span>
             </span>
@@ -121,16 +107,17 @@ export function AppLayout() {
               to="/password"
               replace={!canVoluntaryPasswordChange}
               state={passwordLinkState}
+              aria-label="비밀번호 변경"
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
-              <KeyRound /> 비밀번호 변경
+              <KeyRound /> <span className="hidden sm:inline">비밀번호 변경</span>
             </Link>
-            <Button variant="ghost" size="sm" onClick={onLogout}>
-              <LogOut /> 로그아웃
+            <Button variant="ghost" size="sm" aria-label="로그아웃" onClick={onLogout}>
+              <LogOut /> <span className="hidden sm:inline">로그아웃</span>
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-4 md:p-6">
           <ErrorBoundary resetKey={location.key}>
             <Outlet />
           </ErrorBoundary>

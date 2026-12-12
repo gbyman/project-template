@@ -1,8 +1,20 @@
 import { screen, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { AppLayout } from './AppLayout'
+
+function renderWithRoutes() {
+  return renderWithProviders(
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<p>홈 화면</p>} />
+        <Route path="admin/users" element={<p>사용자 관리 화면</p>} />
+      </Route>
+    </Routes>,
+  )
+}
 
 describe('AppLayout', () => {
   it('shows the admin menus only to admins', () => {
@@ -21,15 +33,30 @@ describe('AppLayout', () => {
     expect(screen.getByRole('link', { name: /비밀번호 변경/ })).toHaveAttribute('href', '/password')
   })
 
-  it('opens and closes the mobile navigation drawer', async () => {
+  // 작은 화면에서는 사이드바가 숨겨지므로(md:flex) 헤더의 메뉴 버튼이 같은 메뉴를 드로어로 연다
+  it('closes the mobile drawer after navigating from it', async () => {
     useAuthStore.getState().setSession('tok', testAdmin)
-    const { user } = renderWithProviders(<AppLayout />)
+    const { user } = renderWithRoutes()
 
     await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
-    const drawer = screen.getByRole('dialog', { name: '메뉴' })
-    expect(within(drawer).getByRole('link', { name: /사용자 관리/ })).toHaveAttribute('href', '/admin/users')
+    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: /사용자 관리/ }))
+
+    expect(screen.getByText('사용자 관리 화면')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('filters the mobile drawer by role, closes it with Escape and returns focus', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const { user } = renderWithRoutes()
+
+    const openButton = screen.getByRole('button', { name: '메뉴 열기' })
+    await user.click(openButton)
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByRole('link', { name: /홈/ })).toHaveAttribute('href', '/')
+    expect(within(drawer).queryByRole('link', { name: /사용자 관리/ })).not.toBeInTheDocument()
 
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: '메뉴' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(openButton).toHaveFocus()
   })
 })

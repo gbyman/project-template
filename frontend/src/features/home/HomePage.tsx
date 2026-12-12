@@ -11,7 +11,7 @@ export default function HomePage() {
     <div>
       <PageHeader title={`${user?.name ?? ''}님, 환영합니다`} description={env.appTitle} />
       <Card>
-        <CardContent className="py-6 text-sm text-muted-foreground">왼쪽 메뉴에서 업무를 선택하세요.</CardContent>
+        <CardContent className="py-6 text-sm text-muted-foreground">메뉴에서 업무를 선택하세요.</CardContent>
       </Card>
     </div>
   )
