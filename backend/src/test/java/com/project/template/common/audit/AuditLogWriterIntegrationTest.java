@@ -41,13 +41,13 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
     @Autowired
     DataSource dataSource;
 
-    private static AuditEvent event(String action, String detail) {
-        return new AuditEvent(1L, "writer-test", "ADMIN", "127.0.0.1", "trace", action, "USER", "a,b", 2,
+    private static AuditEvent event(String action, String traceId, String detail) {
+        return new AuditEvent(1L, "writer-test", "ADMIN", "127.0.0.1", traceId, action, "USER", "a,b", 2,
                 null, AuditResult.SUCCESS, null, detail);
     }
 
-    private List<Map<String, Object>> rowsWithDetailPrefix(String prefix) {
-        return jdbc.queryForList("SELECT * FROM audit_log WHERE detail LIKE ? ORDER BY id", prefix + "%");
+    private List<Map<String, Object>> rowsForTrace(String traceId) {
+        return jdbc.queryForList("SELECT * FROM audit_log WHERE trace_id = ? ORDER BY id", traceId);
     }
 
     private String hashBefore(long id) {
@@ -66,19 +66,21 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
                 (String) r.get("prev_hash"), (String) r.get("hash"));
     }
 
-    private long anyRowId() {
-        String detail = "any-" + UUID.randomUUID();
-        writer.write(event("TEST_WRITE", detail));
-        return ((Number) rowsWithDetailPrefix(detail).getFirst().get("id")).longValue();
+    private long appendRow(String detail) {
+        String traceId = UUID.randomUUID().toString();
+        writer.write(event("TEST_WRITE", traceId, detail));
+        List<Map<String, Object>> rows = rowsForTrace(traceId);
+        assertThat(rows).as("audit row for trace %s", traceId).hasSize(1);
+        return ((Number) rows.getFirst().get("id")).longValue();
     }
 
     @Test
     void appendsWithChainedHashes() {
-        String prefix = "w-" + UUID.randomUUID();
-        writer.write(event("TEST_WRITE", prefix + "-1"));
-        writer.write(event("TEST_WRITE", prefix + "-2"));
+        String traceId = UUID.randomUUID().toString();
+        writer.write(event("TEST_WRITE", traceId, "chain start"));
+        writer.write(event("TEST_WRITE", traceId, "chain next"));
 
-        List<Map<String, Object>> rows = rowsWithDetailPrefix(prefix);
+        List<Map<String, Object>> rows = rowsForTrace(traceId);
         assertThat(rows).hasSize(2);
         for (Map<String, Object> row : rows) {
             AuditLogEntry entry = toEntry(row);
@@ -92,7 +94,7 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
 
     @Test
     void updateIsRejected() {
-        long id = anyRowId();
+        long id = appendRow("update guard");
         assertThatThrownBy(() -> jdbc.update("UPDATE audit_log SET detail = 'x' WHERE id = ?", id))
                 .isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
@@ -100,7 +102,7 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
 
     @Test
     void deleteIsRejected() {
-        long id = anyRowId();
+        long id = appendRow("delete guard");
         assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_log WHERE id = ?", id))
                 .isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
@@ -108,59 +110,61 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
 
     @Test
     void truncateIsRejected() {
-        anyRowId();
+        // UUID 일부가 카드번호 패턴과 일치해 detail이 마스킹되어도 행을 찾을 수 있어야 한다.
+        long id = appendRow("any-abcd1234-5678-4123-8123-abcdefabcdef");
         assertThatThrownBy(() -> jdbc.execute("TRUNCATE audit_log"))
                 .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
+                .hasMessageContaining("audit_log 는 추가만 할 수 있습니다 (TRUNCATE)");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE id = ?", Long.class, id)).isEqualTo(1L);
     }
 
     @Test
     void writeFailureIsSwallowed(CapturedOutput output) {
-        String detail = "fail-" + UUID.randomUUID();
-        writer.write(event("X".repeat(51), detail));   // action VARCHAR(50) 초과 → DB 오류
+        String traceId = UUID.randomUUID().toString();
+        writer.write(event("X".repeat(51), traceId, "rejected write"));   // action VARCHAR(50) 초과 → DB 오류
 
-        assertThat(rowsWithDetailPrefix(detail)).isEmpty();
+        assertThat(rowsForTrace(traceId)).isEmpty();
         assertThat(output.getAll()).contains("[Audit] write failed");
     }
 
     @Test
     void secretsInDetailAreMasked() {
-        String prefix = "mask-" + UUID.randomUUID();
-        writer.write(event("TEST_WRITE", prefix + " password=Secret123! phone=010-1234-5678"));
-        String detail = (String) rowsWithDetailPrefix(prefix).getFirst().get("detail");
+        String traceId = UUID.randomUUID().toString();
+        writer.write(event("TEST_WRITE", traceId, "password=Secret123! phone=010-1234-5678"));
+        String detail = (String) rowsForTrace(traceId).getFirst().get("detail");
         assertThat(detail).doesNotContain("Secret123!").doesNotContain("1234-5678").contains("010-****-5678");
     }
 
     @Test
     void controlCharactersAreStrippedSoTheRowIsStillWritten() {
         // PostgreSQL 은 text 의 NUL(0x00) 을 거부한다 - 그대로 넣으면 insert 가 실패하고 write() 가 삼켜 기록이 사라진다
-        String prefix = "nul-" + UUID.randomUUID();
-        writer.write(new AuditEvent(1L, "writer\u0000test", "ADMIN", "127.0.0.1", "trace", "TEST_WRITE", "USER",
-                "a\u0000b", 2, "why\u0000", AuditResult.SUCCESS, null, prefix + " q=\u0000x\r\ny"));
+        String traceId = UUID.randomUUID().toString();
+        writer.write(new AuditEvent(1L, "writer\u0000test", "ADMIN", "127.0.0.1", traceId, "TEST_WRITE", "USER",
+                "a\u0000b", 2, "why\u0000", AuditResult.SUCCESS, null, "fixture q=\u0000x\r\ny"));
 
-        List<Map<String, Object>> rows = rowsWithDetailPrefix(prefix);
+        List<Map<String, Object>> rows = rowsForTrace(traceId);
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst()).containsEntry("actor_login_id", "writertest")
                 .containsEntry("target_ids", "ab").containsEntry("reason", "why")
-                .containsEntry("detail", prefix + " q=xy");
+                .containsEntry("detail", "fixture q=xy");
     }
 
     @Test
     void longTargetListIsStoredInFull() {
         // 목록 한 페이지(최대 1000건)의 대상 아이디(최대 50자)가 잘리지 않아야 접속기록에서 정보주체가 빠지지 않는다
-        String prefix = "targets-" + UUID.randomUUID();
+        String traceId = UUID.randomUUID().toString();
         String targetIds = String.join(",", IntStream.range(0, 1000).mapToObj(i -> "u" + "x".repeat(45) + i).toList());
-        writer.write(new AuditEvent(1L, "writer-test", "ADMIN", "127.0.0.1", "trace", "TEST_WRITE", "USER",
-                targetIds, 1000, null, AuditResult.SUCCESS, null, prefix));
+        writer.write(new AuditEvent(1L, "writer-test", "ADMIN", "127.0.0.1", traceId, "TEST_WRITE", "USER",
+                targetIds, 1000, null, AuditResult.SUCCESS, null, "long target list"));
 
-        assertThat(rowsWithDetailPrefix(prefix).getFirst()).containsEntry("target_ids", targetIds);
+        assertThat(rowsForTrace(traceId).getFirst()).containsEntry("target_ids", targetIds);
     }
 
     @Test
     void writersWaitingForTheChainLockDoNotHoldPoolConnections() throws Exception {
         // 다른 인스턴스가 체인 잠금을 쥔 상황: 대기하는 쓰기마다 커넥션을 잡으면 요청이 몰릴 때 풀이 고갈된다
         HikariPoolMXBean pool = ((HikariDataSource) dataSource).getHikariPoolMXBean();
-        String prefix = "wait-" + UUID.randomUUID();
+        String traceId = UUID.randomUUID().toString();
         List<Thread> threads;
         try (Connection holder = dataSource.getConnection()) {
             holder.setAutoCommit(false);
@@ -168,7 +172,8 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
                 st.execute("SELECT pg_advisory_xact_lock(7240011)");
             }
             threads = IntStream.range(0, 5)
-                    .mapToObj(i -> Thread.ofVirtual().start(() -> writer.write(event("TEST_WRITE", prefix + "-" + i))))
+                    .mapToObj(i -> Thread.ofVirtual().start(() ->
+                            writer.write(event("TEST_WRITE", traceId, "waiting " + i))))
                     .toList();
             Thread.sleep(700);
             // holder 1개 + 잠금을 기다리는 쓰기 1개까지만 (예전에는 쓰기 5개가 전부 커넥션을 잡고 기다렸다)
@@ -178,16 +183,16 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
         for (Thread t : threads) {
             t.join(10_000);
         }
-        assertThat(rowsWithDetailPrefix(prefix)).hasSize(5);
+        assertThat(rowsForTrace(traceId)).hasSize(5);
     }
 
     @Test
     void concurrentWritesKeepChain() {
-        String prefix = "c-" + UUID.randomUUID();
+        String traceId = UUID.randomUUID().toString();
         ParallelUtils.runConcurrently(IntStream.range(0, 20).boxed().toList(),
-                i -> writer.write(event("TEST_WRITE", prefix + "-" + i)), 20);
+                i -> writer.write(event("TEST_WRITE", traceId, "concurrent " + i)), 20);
 
-        List<Map<String, Object>> rows = rowsWithDetailPrefix(prefix);
+        List<Map<String, Object>> rows = rowsForTrace(traceId);
         assertThat(rows).hasSize(20);
         for (Map<String, Object> row : rows) {
             AuditLogEntry entry = toEntry(row);
