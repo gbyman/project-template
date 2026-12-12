@@ -12,6 +12,7 @@ import com.project.template.common.audit.dto.AuditLogDtos.AuditLogSearch;
 import com.project.template.common.audit.dto.AuditLogDtos.AuditVerifyResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
@@ -33,7 +34,7 @@ public class AuditLogController {
     @Operation(summary = "감사 로그 검색 (최신순). 기간은 [from, toExclusive), from 없으면 최근 7일")
     @AuditLog(action = AuditActions.AUDIT_LOG_VIEW)
     @GetMapping
-    public ApiResponse<PageResponse<AuditLogRow>> search(@ModelAttribute AuditLogSearch cond,
+    public ApiResponse<PageResponse<AuditLogRow>> search(@Valid @ModelAttribute AuditLogSearch cond,
                                                          @ModelAttribute PageQuery page) {
         return ok(auditLogQueryService.search(cond, page));
     }

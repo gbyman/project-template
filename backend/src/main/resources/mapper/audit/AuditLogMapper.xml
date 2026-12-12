@@ -115,12 +115,18 @@
         SELECT COALESCE(MAX(id), 0) FROM audit_log
     </select>
 
+    <!-- entryMap(생성자 매핑) 컬럼 순서와 일치해야 한다 -->
+    <sql id="entryColumns">
+        id, occurred_at, actor_id, actor_login_id, actor_role, client_ip, trace_id, action,
+        target_type, target_ids, target_count, reason, result, error_code, detail, prev_hash, hash
+    </sql>
+
     <select id="findById" resultMap="entryMap">
-        SELECT * FROM audit_log WHERE id = #{id}
+        SELECT <include refid="entryColumns"/> FROM audit_log WHERE id = #{id}
     </select>
 
     <select id="archiveRows" resultMap="entryMap">
-        SELECT * FROM audit_log WHERE id &gt; #{afterId} AND id &lt;= #{throughId} ORDER BY id LIMIT #{limit}
+        SELECT <include refid="entryColumns"/> FROM audit_log WHERE id &gt; #{afterId} AND id &lt;= #{throughId} ORDER BY id LIMIT #{limit}
     </select>
 
     <select id="hashBefore" resultType="string">
@@ -128,6 +134,6 @@
     </select>
 
     <select id="streamRange" resultMap="entryMap" fetchSize="1000" resultOrdered="true">
-        SELECT * FROM audit_log WHERE id BETWEEN #{fromId} AND #{toId} ORDER BY id
+        SELECT <include refid="entryColumns"/> FROM audit_log WHERE id BETWEEN #{fromId} AND #{toId} ORDER BY id
     </select>
 </mapper>

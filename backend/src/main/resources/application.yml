@@ -30,6 +30,7 @@ spring:
     hibernate:
       ddl-auto: validate            # 스키마는 Flyway 가 관리
     properties:
+      jakarta.persistence.query.timeout: 30000   # 30s (MyBatis default-statement-timeout 과 동일)
       hibernate:
         jdbc:
           time_zone: Asia/Seoul

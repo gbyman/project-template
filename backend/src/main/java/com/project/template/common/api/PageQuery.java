@@ -16,10 +16,14 @@ public record PageQuery(Integer page, Integer size, String sort, String directio
 
     private static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 1000;
+    /** 깊은 페이징(과도한 OFFSET 스캔) DoS 방지 상한 */
+    public static final int MAX_PAGE = 10_000;
+    public static final long MAX_OFFSET = 1_000_000L;
 
     public PageQuery {
-        page = (page == null || page < 0) ? 0 : page;
         size = (size == null || size <= 0) ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
+        int maxPageForSize = Math.min(MAX_PAGE, (int) (MAX_OFFSET / size));
+        page = (page == null || page < 0) ? 0 : Math.min(page, maxPageForSize);
         direction = "ASC".equalsIgnoreCase(direction) ? "ASC" : "DESC";
     }
 

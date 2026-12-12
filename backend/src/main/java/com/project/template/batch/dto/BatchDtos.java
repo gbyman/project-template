@@ -10,6 +10,7 @@ import java.util.Map;
 import com.project.template.batch.BatchParam;
 import com.project.template.common.api.DateRangeCondition;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -31,7 +32,7 @@ public final class BatchDtos {
 
     /** 이력 검색 조건 (query string). 기간은 CREATE_TIME 기준 [from, toExclusive) */
     public record BatchExecutionSearch(
-            String jobName,
+            @Size(max = 100) String jobName,
             BatchStatus status,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toExclusive) implements DateRangeCondition {
