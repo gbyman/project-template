@@ -52,7 +52,15 @@ public class AuditLogQueryService {
         if (DateTimeUtils.daysBetween(start, end) > MAX_VERIFY_DAYS) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, "무결성 확인 기간은 31일 이내여야 합니다.");
         }
-        IdRange range = mapper.idRange(DateTimeUtils.startOfDay(start), DateTimeUtils.startOfDay(end));
+        return verifyRange(mapper.idRange(DateTimeUtils.startOfDay(start), DateTimeUtils.startOfDay(end)));
+    }
+
+    /** 격리된 복원 DB의 전체 체인 확인. 화면 조회의 31일 제한과 별도로 사용한다. */
+    public AuditVerifyResult verifyAll() {
+        return verifyRange(mapper.allIdRange());
+    }
+
+    private AuditVerifyResult verifyRange(IdRange range) {
         if (range == null || range.minId() == null) {
             return new AuditVerifyResult(0, true, null);
         }

@@ -33,6 +33,8 @@ public interface AuditLogMapper {
     /** 기간 안 첫·마지막 행 id (행이 없으면 null) */
     IdRange idRange(@Param("from") LocalDateTime from, @Param("toExclusive") LocalDateTime toExclusive);
 
+    IdRange allIdRange();
+
     /** id 바로 앞 행의 hash (없으면 null) */
     String hashBefore(@Param("id") long id);
 

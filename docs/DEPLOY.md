@@ -92,6 +92,22 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 - DB (내장이면 `pgdata` 볼륨 → `pg_dump` 권장)
 - 첨부파일 볼륨 `backend-files`
 
+### 내장 PostgreSQL과 첨부파일 볼륨 복원 점검
+
+Docker Compose와 Python 3이 필요하다. `COMPOSE_PROFILES=db`를 쓰고, 앱과 첨부파일 저장소에 쓰는 모든 작업을 백업 시간 동안 중지한다. 아래 명령은 PostgreSQL을 켜 둔 상태에서 실행한다. 별도 작업자나 배치가 DB를 직접 사용하면 함께 멈춘다.
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod stop frontend backend
+make prod-backup BACKUP_DIR=/mnt/backup/app-2026-12-12
+make prod-up PROD_BUILD=
+make prod-restore-check BACKUP_DIR=/mnt/backup/app-2026-12-12
+```
+
+- `BACKUP_DIR`에는 기존에 없는 디렉터리 경로를 지정한다. 백업에는 PostgreSQL 덤프, 첨부파일 아카이브, 두 파일의 SHA-256을 담은 `manifest.json`이 들어간다. 백업 파일에는 운영 데이터가 들어가므로 접근을 제한하고 DB와 다른 매체에 보관한다. `AES_KEY`는 백업 시점의 값으로 Secret 저장소에 별도 보관한다.
+- 복원 점검은 임시 Compose 프로젝트의 새 PostgreSQL과 새 첨부파일 볼륨을 사용한다. 앱의 웹 서버와 스케줄러 없이 복원한 파일의 SHA-256, DB가 참조하는 첨부파일, 사용자 암호화 컬럼의 복호화, 감사 로그 HMAC 체인 전체를 확인한다. 점검이 끝나면 임시 프로젝트와 볼륨을 정리한다.
+- 필요하면 `PROD_ENV=/경로/백업시점.env`로 백업 당시 `AES_KEY`와 백엔드 이미지 설정을 지정한다. 점검은 `verify-backup` 명령이 포함된 로컬 백엔드 이미지로 실행하며, 복원 DB 스키마와 호환되는 버전을 사용한다. 결과에 복호화·감사 로그 검증 건수가 0이면 해당 데이터로 키를 확인할 수 없다. 여러 키를 사용한 기간이나 보관 기간 만료로 앞부분을 삭제한 감사 체인은 아래 감사 로그 절차에 따라 구간별로 점검한다.
+- 외부 관리형 DB와 외부 파일 저장소는 고객사 백업 도구로 같은 복구 시점에 복원한다. 격리된 스택의 설정이 복원한 DB·저장소만 가리키게 한 뒤 `docker compose -f docker-compose.prod.yml --env-file 복원점검.env run --rm -T --no-deps backend verify-backup`으로 앱이 데이터를 읽는지 확인한다.
+
 ## 감사 로그 (개인정보 접속기록)
 
 `audit_log` 테이블에 로그인·개인정보 조회/다운로드·관리자 변경 등을 남긴다 (규칙은 docs/CONVENTIONS.md "감사 로그").
@@ -156,3 +172,4 @@ kubectl run create-admin --rm -i --restart=Never --image=<backend 이미지> \
 - `./scripts/test-compose-config.sh` — 필수 변수·포트·Swagger 설정 검사 (컨테이너 없이)
 - `./scripts/test-prod-compose.sh` — `make prod-up/prod-down` 으로 실제 기동해 확인 (CI `prod-compose`):
   외부 DB 연결 실패 시 안내한 로그 명령, nginx 경유 응답, Swagger 꺼짐, 포트 비공개, 최초 관리자 등록, 재빌드 없는 갱신, prod-down 이 내장 DB 까지 정리
+- `./scripts/test-backup-restore.sh` — 임시 내장 DB와 첨부파일 볼륨을 백업하고 격리된 환경에 복원해 점검한다 (CI `prod-compose`).

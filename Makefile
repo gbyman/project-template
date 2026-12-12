@@ -52,6 +52,16 @@ prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까
 prod-down: prod-env-check ## 배포 스택 중지 (데이터 볼륨은 유지)
 	$(PROD_COMPOSE) down
 
+prod-backup prod-restore-check: export BACKUP_PROD_ENV := $(PROD_ENV)
+
+prod-backup: prod-env-check ## 중지한 앱의 내장 DB·첨부파일 백업 (BACKUP_DIR=새 경로)
+	@test -n "$$BACKUP_DIR" || { echo '사용법: make prod-backup BACKUP_DIR=/백업/새-경로' >&2; exit 2; }
+	python3 scripts/backup-restore.py backup --env-file "$$BACKUP_PROD_ENV" "$$BACKUP_DIR"
+
+prod-restore-check: prod-env-check ## 내장 DB·첨부파일을 새 볼륨에서 복원 점검 (BACKUP_DIR=백업 경로)
+	@test -n "$$BACKUP_DIR" || { echo '사용법: make prod-restore-check BACKUP_DIR=/백업/경로' >&2; exit 2; }
+	python3 scripts/backup-restore.py verify --env-file "$$BACKUP_PROD_ENV" "$$BACKUP_DIR"
+
 # 비밀번호: scripts/read-password.sh (터미널이면 숨김 입력 두 번) → 셸 변수 → 내장 printf → 컨테이너 표준입력
 # (명령 인자·환경변수·파일·셸 히스토리에 남기지 않는다). 내장 DB 는 실행 중이어야 한다 (--no-deps)
 # LOGIN_ID/NAME 은 $(...) 로 레시피에 붙이지 않고 환경변수($$NAME)로 읽는다 - 따옴표·백틱이 든 값도 셸 코드로 풀리지 않게
@@ -96,4 +106,4 @@ fe-check: ## 프론트 타입체크 + 린트 + 테스트
 gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
 	cd frontend && npm run gen:api
 
-.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api
+.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down prod-backup prod-restore-check prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api

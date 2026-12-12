@@ -31,6 +31,9 @@ class AuditLogApiIntegrationTest extends ApiIntegrationTestBase {
     @Autowired
     AuditLogWriter writer;
 
+    @Autowired
+    AuditLogQueryService queryService;
+
     private User admin;
     private final LocalDate today = DateTimeUtils.today();
 
@@ -173,6 +176,7 @@ class AuditLogApiIntegrationTest extends ApiIntegrationTestBase {
             String json = verify(todayRange());
             assertThat((Boolean) JsonPath.read(json, "$.data.valid")).isFalse();
             assertThat(((Number) JsonPath.read(json, "$.data.firstBrokenId")).longValue()).isEqualTo(id);
+            assertThat(queryService.verifyAll().firstBrokenId()).isEqualTo(id);
         } finally {
             jdbc.update("UPDATE audit_log SET detail = ? WHERE id = ?", detail, id);
             jdbc.execute("ALTER TABLE audit_log ENABLE TRIGGER USER");

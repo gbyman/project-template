@@ -98,6 +98,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./scripts/test-compose-config.sh
       - run: ./scripts/test-prod-compose.sh
+      - run: ./scripts/test-backup-restore.sh
 
   https-browser:
     runs-on: ubuntu-latest

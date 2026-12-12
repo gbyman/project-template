@@ -1,0 +1,10 @@
+services:
+  restore-files:
+    image: postgres:17-alpine
+    entrypoint: ["tar"]
+    volumes:
+      - backend-files:/data
+
+networks:
+  default:
+    internal: true

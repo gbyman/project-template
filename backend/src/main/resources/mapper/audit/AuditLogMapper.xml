@@ -107,6 +107,10 @@
           FROM audit_log WHERE occurred_at &gt;= #{from} AND occurred_at &lt; #{toExclusive}
     </select>
 
+    <select id="allIdRange" resultMap="idRangeMap">
+        SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM audit_log
+    </select>
+
     <select id="hashBefore" resultType="string">
         SELECT hash FROM audit_log WHERE id &lt; #{id} ORDER BY id DESC LIMIT 1
     </select>
