@@ -18,9 +18,6 @@ import java.util.concurrent.TimeoutException;
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.common.util.DateTimeUtils;
 import jakarta.servlet.http.Cookie;
-import com.project.template.common.api.PageQuery;
-import com.project.template.user.dto.UserAdminDtos.UserRow;
-import com.project.template.user.dto.UserAdminDtos.UserSearchCondition;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -336,12 +333,14 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
-    void keywordSearchTreatsUnderscoreLiterally(@Autowired UserAdminService userAdminService) {
+    void keywordSearchTreatsUnderscoreLiterally() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
         String tag = uniqueId("lk");
         createUser(tag + "a_b", UserRole.USER, DEFAULT_PASSWORD);
         createUser(tag + "axb", UserRole.USER, DEFAULT_PASSWORD);
 
-        var page = userAdminService.search(new UserSearchCondition(tag + "a_b", null, null), PageQuery.of(0, 50));
-        assertThat(page.content()).extracting(UserRow::loginId).containsExactly(tag + "a_b");
+        mvc.perform(get("/api/admin/users").param("keyword", tag + "a_b").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].loginId").value(org.hamcrest.Matchers.contains(tag + "a_b")));
     }
 }

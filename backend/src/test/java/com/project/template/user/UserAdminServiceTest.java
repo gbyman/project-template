@@ -11,6 +11,7 @@ import com.project.template.auth.RefreshTokenRepository;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.user.dto.UserAdminDtos.UserCreateRequest;
 import com.project.template.user.mapper.UserQueryMapper;
+import com.project.template.security.ActiveAdminGuard;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;

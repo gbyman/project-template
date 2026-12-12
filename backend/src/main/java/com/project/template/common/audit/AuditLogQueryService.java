@@ -16,6 +16,7 @@ import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
 import com.project.template.common.util.SqlLike;
+import com.project.template.security.ActiveAdminGuard;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.cursor.Cursor;
 import org.springframework.stereotype.Service;
@@ -33,8 +34,10 @@ public class AuditLogQueryService {
 
     private final AuditLogMapper mapper;
     private final AuditChain chain;
+    private final ActiveAdminGuard activeAdminGuard;
 
     public PageResponse<AuditLogRow> search(AuditLogSearch cond, PageQuery page) {
+        activeAdminGuard.require();   // 접속기록에는 아이디·IP 가 있다 - 강등·사용 중지된 관리자의 남은 토큰 거부
         AuditLogQuery query = new AuditLogQuery(
                 DateTimeUtils.startOfDay(fromOrDefault(cond.from())), DateTimeUtils.startOfDay(toOrDefault(cond.toExclusive())),
                 blankToNull(cond.actor()), blankToNull(cond.action()),
