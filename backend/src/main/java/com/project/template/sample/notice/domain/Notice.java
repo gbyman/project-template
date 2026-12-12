@@ -68,7 +68,4 @@ public class Notice extends BaseEntity {
         this.pinned = pinned;
     }
 
-    public void increaseViewCount() {
-        this.viewCount++;
-    }
 }

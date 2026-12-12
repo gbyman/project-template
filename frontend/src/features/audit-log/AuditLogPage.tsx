@@ -9,7 +9,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
 import { useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
@@ -32,7 +32,7 @@ function parseAuditSearch(params: URLSearchParams, defaults: AuditLogSearch): Au
     to: params.get('to') ?? defaults.to,
     actor: params.get('actor') ?? defaults.actor,
     action: params.get('action') || defaults.action,
-    result: parseEnumParam(params.get('result'), AUDIT_RESULTS) ?? defaults.result,
+    result: enumParam(params, 'result', AUDIT_RESULTS, defaults.result),
     target: params.get('target') ?? defaults.target,
   }
 }
@@ -111,7 +111,10 @@ export default function AuditLogPage() {
     verifyMutation.mutate({ from: search.from, to: search.to })
   }
 
-  const verified = verifyMutation.data
+  // 확인한 기간이 지금 조건과 같을 때만 결과를 보인다 (뒤로가기 등으로 기간이 바뀌면 이전 결과는 다른 기간의 것)
+  const verifiedRange = verifyMutation.variables
+  const verified =
+    verifiedRange && verifiedRange.from === search.from && verifiedRange.to === search.to ? verifyMutation.data : undefined
 
   return (
     <div>

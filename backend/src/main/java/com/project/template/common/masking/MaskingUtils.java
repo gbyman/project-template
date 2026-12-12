@@ -33,7 +33,8 @@ public final class MaskingUtils {
     private static final String SECRET_WORD = "(?:password|passwd|pwd|token|secret|api_?key|signature)";
     private static final Pattern SECRET_NAME = Pattern.compile(SECRET_WORD, Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_JSON_FIELD = Pattern.compile(
-            "(\"\\w*" + SECRET_WORD + "\\w*\"\\s*:\\s*\")[^\"]*(\")", Pattern.CASE_INSENSITIVE);
+            // 값 안의 이스케이프된 따옴표(\")에서 멈추지 않는다 - 멈추면 그 뒤가 로그에 남는다
+            "(\"\\w*" + SECRET_WORD + "\\w*\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)*(\")", Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_QUERY_PARAM = Pattern.compile(
             "(" + SECRET_WORD + "\\w*=)[^&\\s]*", Pattern.CASE_INSENSITIVE);
     private static final Pattern BEARER = Pattern.compile("(Bearer\\s+)[A-Za-z0-9._~+/=-]+");

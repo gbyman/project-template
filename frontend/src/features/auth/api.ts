@@ -1,19 +1,46 @@
 import { api, isSessionRejected, postWithoutToken, refreshAccessToken } from '@/shared/api/client'
 import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/authStore'
 
+/**
+ * 명시적 로그아웃 표시 (다음 로그인까지). 로그아웃 요청이 실패하면 서버의 refresh cookie 가 살아 있으므로,
+ * 표시가 있는 동안은 새로고침해도 그 cookie 로 세션을 되살리지 않는다 (공용 PC 의 다음 사용자 보호).
+ */
+const LOGGED_OUT_KEY = 'auth.loggedOut'
+
+function setLoggedOutMark(on: boolean) {
+  try {
+    if (on) localStorage.setItem(LOGGED_OUT_KEY, '1')
+    else localStorage.removeItem(LOGGED_OUT_KEY)
+  } catch {
+    /* 저장소를 못 쓰는 브라우저(사생활 보호 모드 등) - 표시 없이 동작 */
+  }
+}
+
+function hasLoggedOutMark(): boolean {
+  try {
+    return localStorage.getItem(LOGGED_OUT_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
 function applySession(res: TokenResponse): AuthUser {
   useAuthStore.getState().setSession(res.accessToken, res.user)
   return res.user
 }
 
 export async function login(loginId: string, password: string): Promise<AuthUser> {
-  return applySession(await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password }))
+  const user = applySession(await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password }))
+  setLoggedOutMark(false)
+  return user
 }
 
+/** 서버 호출이 실패하면 reject 한다 (세션 정리와 로그아웃 표시는 항상 한다) - 화면은 실패를 알려야 한다 */
 export async function logout(): Promise<void> {
   try {
     await postWithoutToken<void>('/api/auth/logout')
   } finally {
+    setLoggedOutMark(true)
     useAuthStore.getState().clear({ loggedOut: true })
   }
 }
@@ -31,6 +58,10 @@ const RESTORE_RETRY_DELAYS_MS = [1_000, 3_000]
  * 토큰이 거부되면 바로 로그아웃 상태, 배포 중 재시작 같은 일시 장애면 몇 번 더 시도한 뒤 포기한다.
  */
 export async function restoreSession({ retryDelaysMs = RESTORE_RETRY_DELAYS_MS } = {}): Promise<void> {
+  if (hasLoggedOutMark()) {
+    useAuthStore.getState().clear()
+    return
+  }
   for (let attempt = 0; ; attempt++) {
     try {
       await refreshAccessToken()

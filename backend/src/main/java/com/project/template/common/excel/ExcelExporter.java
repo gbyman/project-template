@@ -54,10 +54,44 @@ public final class ExcelExporter {
     /** xlsx 다운로드 응답 헤더 (파일명 "{baseName}_yyyyMMddHHmmss.xlsx", UTF-8) 를 설정하고 출력 스트림을 돌려준다 */
     public static OutputStream attachment(HttpServletResponse response, String baseName) throws IOException {
         String filename = baseName + "_" + DateTimeUtils.now().format(DateTimeUtils.DATE_TIME_COMPACT) + ".xlsx";
-        response.setContentType(CONTENT_TYPE);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString());
-        return response.getOutputStream();
+        String disposition = ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString();
+        // 다운로드 헤더는 첫 바이트를 쓸 때 붙인다 - 조회가 시작부터 실패하면 오류 JSON 이 xlsx 파일로 내려가지 않게
+        return new OutputStream() {
+            private OutputStream target;
+
+            private OutputStream target() throws IOException {
+                if (target == null) {
+                    response.setContentType(CONTENT_TYPE);
+                    response.setHeader(HttpHeaders.CONTENT_DISPOSITION, disposition);
+                    target = response.getOutputStream();
+                }
+                return target;
+            }
+
+            @Override
+            public void write(int b) throws IOException {
+                target().write(b);
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                target().write(b, off, len);
+            }
+
+            @Override
+            public void flush() throws IOException {
+                if (target != null) {
+                    target.flush();
+                }
+            }
+
+            @Override
+            public void close() throws IOException {
+                if (target != null) {
+                    target.close();
+                }
+            }
+        };
     }
 
     /** DB Cursor 를 끝까지 쓰고 닫는다 (닫기 실패도 FILE_IO_ERROR). @return 쓴 데이터 행 수 */

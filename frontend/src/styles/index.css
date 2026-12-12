@@ -36,6 +36,7 @@
   --success: oklch(0.6 0.15 155);
 
   --border: oklch(0.91 0.006 265);
+  --overlay: oklch(0 0 0 / 50%); /* 다이얼로그 뒤 가림막 */
   --input: oklch(0.89 0.008 265);
   --ring: oklch(0.55 0.2 260);
 
@@ -63,6 +64,7 @@
   --accent: oklch(0.3 0.03 265);
   --accent-foreground: var(--foreground);
   --border: oklch(0.32 0.02 265);
+  --overlay: oklch(0 0 0 / 60%);
   --input: oklch(0.34 0.02 265);
 }
 
@@ -75,6 +77,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   --color-background: var(--background);
+  --color-overlay: var(--overlay);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);

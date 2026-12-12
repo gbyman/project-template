@@ -99,3 +99,39 @@ describe('isAdmin', () => {
     expect(isAdmin(null)).toBe(false)
   })
 })
+
+describe('explicit logout and session restore', () => {
+  const restored = () => ok({ accessToken: 'restored', expiresIn: 1800, user: testUser })
+
+  it('does not revive the session from the refresh cookie after a logout whose server call failed', async () => {
+    // 공용 PC: 네트워크 장애로 서버가 refresh cookie 를 폐기하지 못했어도 다음 사람의 새로고침이 이전 세션을 살리면 안 된다
+    useAuthStore.getState().setSession('tok', testUser)
+    let refreshCalls = 0
+    server.use(
+      http.post('/api/auth/logout', () => HttpResponse.error()),
+      http.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return restored()
+      }),
+    )
+    await expect(logout()).rejects.toBeDefined()
+
+    await restoreSession({ retryDelaysMs: [] })
+    expect(refreshCalls).toBe(0)
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+
+  it('restores again after the next successful login', async () => {
+    server.use(
+      http.post('/api/auth/logout', () => ok(null)),
+      http.post('/api/auth/login', () => ok({ accessToken: 'tok', expiresIn: 1800, user: testUser })),
+      http.post('/api/auth/refresh', () => restored()),
+    )
+    await logout()
+    await login('user', 'User1234!')
+    useAuthStore.getState().clear()
+
+    await restoreSession({ retryDelaysMs: [] })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'restored', status: 'authenticated' })
+  })
+})

@@ -43,7 +43,7 @@ export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
     <>
       <Dialog open={noticeId != null} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="sm:max-w-2xl">
-          {isError ? (
+          {isError && !data ? (
             <>
               <DialogHeader>
                 <DialogTitle>공지사항을 불러오지 못했습니다</DialogTitle>

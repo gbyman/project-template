@@ -117,10 +117,11 @@ public class User extends BaseTimeEntity {
         clearLoginFailures();
     }
 
-    /** 본인 변경: 변경 강제 해제 */
+    /** 본인 변경: 변경 강제 해제 + 그 전의 실패 이력 초기화 (현재 비밀번호를 틀린 횟수가 다음 로그인 잠금으로 이어지지 않게) */
     public void changeOwnPassword(String encodedPassword) {
         this.password = encodedPassword;
         this.passwordChangeRequired = false;
+        clearLoginFailures();
     }
 
     /** 운영자 복구 명령(reset-admin-password): 비밀번호 + 사용 재개 + 잠금 해제, 변경 강제 없음 */

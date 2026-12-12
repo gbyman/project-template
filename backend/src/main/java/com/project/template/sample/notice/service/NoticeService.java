@@ -76,9 +76,9 @@ public class NoticeService {
 
     @Transactional
     public NoticeDetail getAndIncreaseView(Long id) {
-        Notice notice = findOrThrow(id);
-        notice.increaseViewCount();
-        return NoticeDetail.from(notice);
+        findOrThrow(id);
+        noticeRepository.increaseViewCount(id);   // 엔티티를 고치지 않는다 - 수정자·수정 시각 유지, 동시 조회도 모두 센다
+        return NoticeDetail.from(findOrThrow(id));
     }
 
     @Transactional

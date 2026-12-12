@@ -68,3 +68,19 @@ describe('verifyRangeTooLong', () => {
     expect(verifyRangeTooLong('2026-01-01', '2026-02-01')).toBe(true)
   })
 })
+
+describe('verifyRangeTooLong with empty dates', () => {
+  // 백엔드 기본값과 같게: 시작일 없음 = 7일 전(오늘 포함 7일), 종료일 없음 = 오늘
+  it('uses the backend defaults instead of treating an empty date as OK', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z')) // KST 12:00
+    try {
+      expect(verifyRangeTooLong('2020-01-01', '')).toBe(true)
+      expect(verifyRangeTooLong('', '2030-01-01')).toBe(true)
+      expect(verifyRangeTooLong('', '')).toBe(false)
+      expect(verifyRangeTooLong('2026-11-20', '')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

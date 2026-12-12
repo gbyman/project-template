@@ -15,6 +15,7 @@ import com.project.template.common.audit.mapper.AuditLogMapper.IdRange;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.util.SqlLike;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.cursor.Cursor;
 import org.springframework.stereotype.Service;
@@ -95,7 +96,7 @@ public class AuditLogQueryService {
         if (value == null) {
             return null;
         }
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return SqlLike.escape(value);
     }
 
     private static String blankToNull(String value) {

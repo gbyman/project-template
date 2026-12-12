@@ -47,4 +47,10 @@ class MaskingUtilsTest {
     void maskAll_doesNotTouchEpochMillisOrIds() {
         assertThat(MaskingUtils.maskAll("ts=1733051234567 id=12345678901234")).isEqualTo("ts=1733051234567 id=12345678901234");
     }
+
+    @Test
+    void maskAll_masksSecretJsonValuesContainingEscapedQuotes() {
+        String masked = MaskingUtils.maskAll("{\"password\":\"ab\\\"cd1234!\",\"page\":1}");
+        assertThat(masked).isEqualTo("{\"password\":\"****\",\"page\":1}");
+    }
 }

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { formatNumber } from '@/shared/lib/utils'
+import { PAGE_SIZE_OPTIONS } from './pageSize'
 
 interface Props {
   pageIndex: number
@@ -10,7 +11,7 @@ interface Props {
   totalElements: number
   onPageChange: (pageIndex: number) => void
   onPageSizeChange?: (pageSize: number) => void
-  pageSizeOptions?: number[]
+  pageSizeOptions?: readonly number[]
 }
 
 /** 한국 SI 화면에서 익숙한 "번호 페이지" 방식 (최대 10개 페이지 번호 노출) */
@@ -21,7 +22,7 @@ export function DataTablePagination({
   totalElements,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [10, 20, 50, 100],
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
 }: Props) {
   const blockSize = 10
   const blockStart = Math.floor(pageIndex / blockSize) * blockSize

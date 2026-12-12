@@ -28,6 +28,7 @@ import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -158,6 +159,21 @@ class SseStreamIntegrationTest extends ApiIntegrationTestBase {
         assertThat(events).extracting(Event::name).containsExactly("error");
         assertThat(JsonPath.<String>read(events.get(0).data(), "$.code")).isEqualTo("C999");
         assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).doesNotContain("secret123");
+    }
+
+    /** 생성기가 스스로 StreamCancelledException 을 던져도(연결은 살아 있음) 스트림은 error 이벤트로 끝나야 한다 */
+    @Test
+    @Timeout(30)
+    void generatorThrowingStreamCancelledItself_stillEndsWithAnErrorEvent() throws Exception {
+        script.behavior = (prompt, out) -> {
+            out.accept("부분");
+            throw new StreamCancelledException("interrupted");
+        };
+
+        List<Event> events = events(stream("{\"prompt\":\"q\"}", "trace-selfcancel1"));
+
+        assertThat(events).extracting(Event::name).containsExactly("delta", "error");
+        assertThat(JsonPath.<String>read(events.get(1).data(), "$.code")).isEqualTo("C999");
     }
 
     /** 스트림 작업 안의 권한 오류(@PreAuthorize 등)는 C999/ERROR 가 아니라 A100 error 이벤트 + WARN */

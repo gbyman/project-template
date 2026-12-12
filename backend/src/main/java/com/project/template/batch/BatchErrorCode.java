@@ -8,6 +8,8 @@ public enum BatchErrorCode implements ErrorCode {
 
     ALREADY_RUNNING(HttpStatus.CONFLICT, "B001", "이미 실행 중인 배치입니다."),
     NOT_RUNNING(HttpStatus.CONFLICT, "B002", "실행 중 상태가 아니라 정리할 수 없습니다."),
+    /** 실행은 됐지만 COMPLETED 로 끝나지 않음 - 응답은 결과(200)를 그대로 주고 감사 기록만 FAILURE 로 남긴다 */
+    JOB_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "B003", "배치가 정상적으로 끝나지 않았습니다."),
     LAUNCH_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "B500", "배치 실행에 실패했습니다.");
 
     private final HttpStatus status;

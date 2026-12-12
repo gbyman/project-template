@@ -143,6 +143,19 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
         assertThat(userRepository.findById(user.getId()).orElseThrow().getFailedLoginCount()).isEqualTo(1);
     }
 
+    /** 변경에 성공하면 그 전의 실패 횟수는 지운다 - 남아 있으면 나중에 로그인 한 번 틀려도 잠긴다 */
+    @Test
+    void successfulChangeClearsEarlierFailures() throws Exception {
+        User user = createUser(UserRole.USER);
+        String token = bearer(user);
+        for (int i = 0; i < 4; i++) {
+            changePassword(token, "wrong-password", NEW_PASSWORD).andExpect(status().isBadRequest());
+        }
+
+        changePassword(token, DEFAULT_PASSWORD, NEW_PASSWORD).andExpect(status().isOk());
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getFailedLoginCount()).isZero();
+    }
+
     /** 세션을 가진 공격자가 현재 비밀번호를 무한히 추측하지 못하게 로그인과 같은 잠금을 쓴다 */
     @Test
     void wrongCurrentPasswordCountsTowardLoginLock() throws Exception {

@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 
 import com.project.template.ApiIntegrationTestBase;
+import com.project.template.common.audit.AuditActions;
+import com.project.template.support.AuditRows;
 import com.project.template.support.TestBatchGate;
 import com.project.template.user.User;
 import com.jayway.jsonpath.JsonPath;
@@ -98,6 +100,17 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(jsonPath("$.error.code").value("C001"))
                 .andExpect(jsonPath("$.error.fieldErrors[0].field").value("count"))
                 .andExpect(jsonPath("$.error.fieldErrors[0].reason").value("1 이상이어야 합니다."));
+    }
+
+    @Test
+    void failedJobIsAuditedAsFailure() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        mvc.perform(post("/api/admin/batch/test-fail").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("FAILED"));
+
+        assertThat(AuditRows.latest(jdbcTemplate, AuditActions.BATCH_RUN, admin.getLoginId()))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "B003");
     }
 
     @Test
