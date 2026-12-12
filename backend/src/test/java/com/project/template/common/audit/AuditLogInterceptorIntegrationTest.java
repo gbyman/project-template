@@ -176,4 +176,14 @@ class AuditLogInterceptorIntegrationTest extends ApiIntegrationTestBase {
         Map<String, Object> row = AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_VIEW, admin.getLoginId());
         assertThat(((String) row.get("target_ids")).split(",")).containsExactlyInAnyOrderElementsOf(loginIds);
     }
+
+    @Test
+    void failureAfterTheResponseWasCommittedIsRecordedAsFailure() {
+        try {
+            mvc.perform(get("/api/test/audit/committed-then-fail").header(AUTHORIZATION, bearer(user)));
+        } catch (Exception ignored) {
+            // 커밋된 응답에 오류 바디를 못 쓰면 MockMvc 가 예외를 올릴 수 있다 - 기록만 확인한다
+        }
+        assertThat(latest("TEST_COMMITTED_FAIL")).containsEntry("result", "FAILURE").containsEntry("error_code", "F500");
+    }
 }

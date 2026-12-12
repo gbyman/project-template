@@ -10,13 +10,13 @@ stage 는 고친 파일 경로만.
 - [x] I3 로그아웃 뒤 늦게 도착한 refresh 응답이 세션을 되살림 (`refreshAccessToken` 세션 세대)
 
 ## Backend nit
-- [ ] B1 응답이 이미 나간 뒤 실패해도 감사 SUCCESS (`ERROR_CODE_ATTRIBUTE` 도 실패로)
-- [ ] B2 로그인 실패·403 감사 기록 폭주 (속도 제한)
-- [ ] B3 `[REQ]` 로그에 userId 없음 (필터 순서)
-- [ ] B4 텍스트 로그 스택트레이스 마스킹 안 됨
-- [ ] B5 타입 불일치 값·없는 경로를 제어문자 그대로 로그 (로그 위조)
-- [ ] B6 `AuditArchiveProperties`·`NoticeArchiveProperties` 가 `AppProperties` 밖
-- [ ] B7 `AesGcmCipher.decrypt` 짧은 암호문 → `BufferUnderflowException`
+- [x] B1 응답이 이미 나간 뒤 실패해도 감사 SUCCESS (`ERROR_CODE_ATTRIBUTE` 도 실패로)
+- [x] B2 로그인 실패·403 감사 기록 폭주 (속도 제한)
+- [x] B3 `[REQ]` 로그에 userId 없음 (필터 순서)
+- [x] B4 텍스트 로그 스택트레이스 마스킹 안 됨
+- [x] B5 타입 불일치 값·없는 경로를 제어문자 그대로 로그 (로그 위조)
+- [x] B6 `AuditArchiveProperties`·`NoticeArchiveProperties` 가 `AppProperties` 밖
+- [x] B7 `AesGcmCipher.decrypt` 짧은 암호문 → `BufferUnderflowException`
 
 ## Frontend nit
 - [ ] F1 조건 그대로 "조회"를 누르면 다시 읽지 않음

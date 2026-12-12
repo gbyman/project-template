@@ -4,6 +4,8 @@ import static com.project.template.common.api.ApiResponse.ok;
 import static com.project.template.common.api.SseStream.stream;
 import static org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -12,6 +14,7 @@ import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditLog;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,6 +63,15 @@ public class TestAuditController {
     public SseEmitter async() {
         AuditContext.targets("USER", List.of("x", "y"));
         return stream(out -> out.delta("done"));
+    }
+
+    /** 응답을 이미 보낸 뒤 실패 (엑셀을 쓰다 연결이 끊긴 경우 등) - 상태 코드는 200 으로 남는다 */
+    @AuditLog(action = "TEST_COMMITTED_FAIL")
+    @GetMapping("/committed-then-fail")
+    public void committedThenFail(HttpServletResponse response) throws IOException {
+        response.getOutputStream().write("partial".getBytes(StandardCharsets.UTF_8));
+        response.flushBuffer();
+        throw new BusinessException(CommonErrorCode.FILE_IO_ERROR);
     }
 
     @GetMapping("/plain")

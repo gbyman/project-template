@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import com.project.template.batch.ManualBatchJob;
 import com.project.template.common.audit.AuditChain;
 import com.project.template.common.audit.mapper.AuditLogMapper;
+import com.project.template.config.properties.AppProperties;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
@@ -29,17 +30,18 @@ class AuditArchiveJobConfig {
 
     @Bean
     @ConditionalOnProperty(name = "app.audit-archive.store", havingValue = "directory", matchIfMissing = true)
-    AuditArchiveStore auditArchiveStore(AuditArchiveProperties properties, ObjectMapper mapper) throws IOException {
-        if (!StringUtils.hasText(properties.directory())) {
+    AuditArchiveStore auditArchiveStore(AppProperties properties, ObjectMapper mapper) throws IOException {
+        String directory = properties.auditArchive().directory();
+        if (!StringUtils.hasText(directory)) {
             throw new IllegalStateException("감사 로그 외부 보관을 켜려면 AUDIT_ARCHIVE_DIR을 지정하세요.");
         }
-        return new DirectoryAuditArchiveStore(Path.of(properties.directory()), mapper);
+        return new DirectoryAuditArchiveStore(Path.of(directory), mapper);
     }
 
     @Bean
     Job auditArchiveJob(JobRepository repository, PlatformTransactionManager transactionManager,
                         AuditLogMapper mapper, AuditChain chain, AuditArchiveStore store,
-                        AuditArchiveProperties properties) {
+                        AppProperties properties) {
         AuditArchiveExport export = new AuditArchiveExport(mapper, chain, store);
         var transaction = new DefaultTransactionAttribute();
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -51,7 +53,7 @@ class AuditArchiveJobConfig {
                         throughId = mapper.latestId();
                         chunk.setAttribute(THROUGH_ID, throughId);
                     }
-                    return export.exportNext(throughId, properties.rowsPerFile())
+                    return export.exportNext(throughId, properties.auditArchive().rowsPerFile())
                             ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
                 }, transactionManager)
                 .transactionAttribute(transaction)

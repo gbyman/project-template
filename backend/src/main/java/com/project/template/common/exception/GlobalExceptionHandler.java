@@ -2,12 +2,13 @@ package com.project.template.common.exception;
 
 import java.util.List;
 
+import com.project.template.common.api.ApiResponse.FieldErrorDetail;
+import com.project.template.common.api.ApiResponse;
 import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditEvents;
-import com.project.template.common.audit.AuditLogWriter;
 import jakarta.servlet.http.HttpServletRequest;
-import com.project.template.common.api.ApiResponse;
-import com.project.template.common.api.ApiResponse.FieldErrorDetail;
+import com.project.template.common.audit.AuditLogWriter;
+import com.project.template.common.util.ControlChars;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -101,7 +102,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        log.warn("[TypeMismatch] param={} value={}", e.getName(), e.getValue());
+        log.warn("[TypeMismatch] param={} value={}", e.getName(), ControlChars.strip(e.getValue()));   // 로그 위조 방지
         return respond(CommonErrorCode.INVALID_TYPE,
                 CommonErrorCode.INVALID_TYPE.message() + " (" + e.getName() + ")", null);
     }
@@ -127,7 +128,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException e) {
-        log.warn("[NotFound] {}", e.getResourcePath());
+        log.warn("[NotFound] {}", ControlChars.strip(e.getResourcePath()));
         return respond(CommonErrorCode.NOT_FOUND);
     }
 

@@ -35,7 +35,7 @@ class RequestLoggingFilterTest {
     /** include-body=true 필터를 통과시켜 다음 체인이 받은 response 를 돌려준다 */
     private ServletResponse responseSeenByChain(MockHttpServletRequest request) throws Exception {
         RequestLoggingFilter filter = new RequestLoggingFilter(new AppProperties(null, null, null, null,
-                new AppProperties.RequestLog(true, true, 2048), null, null, null));
+                new AppProperties.RequestLog(true, true, 2048), null, null, null, null));
         AtomicReference<ServletResponse> seen = new AtomicReference<>();
         filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.set(res));
         return seen.get();
