@@ -44,6 +44,7 @@ services:
       JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
       LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-15m}
+      JWT_REFRESH_REUSE_GRACE: ${JWT_REFRESH_REUSE_GRACE:-10s}
       # local 프로필은 항상 켜짐. SPRING_PROFILES_ACTIVE=prod 로 바꿔 시험할 때는 운영과 같은 기본값(off)
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
     ports:

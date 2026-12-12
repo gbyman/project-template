@@ -249,25 +249,31 @@ if expect_success "prefix-only init passes the post-run check" com.project templ
   fi
 fi
 
-# make 인자 전달부터 로컬 JS와 컨테이너 기동 시 생성되는 JS까지 같은 제목이어야 한다.
+# 제목은 Vite 기본값과 컨테이너 런타임 설정에 전달한다. 로컬 env.js 는 Vite 설정을 가리지 않는다.
 new_sandbox
 title="O'Brien 포털"
 title+=' "R&D" <팀> $5 \ HQ'
 if (cd "$SANDBOX" && make -s init GROUP=com.acme PROJECT=portal "TITLE=$title") >"$TMP_ROOT/make.log" 2>&1 &&
    sed "s|/usr/share/nginx/html/env.js|runtime-env.js|" "$SANDBOX/frontend/nginx/40-generate-env-js.sh" > "$TMP_ROOT/runtime.sh" &&
    (cd "$TMP_ROOT" && APP_TITLE= sh runtime.sh) &&
-   node - "$title" "$SANDBOX/frontend/public/env.js" "$TMP_ROOT/runtime-env.js" <<'JS'
-const [title, ...files] = process.argv.slice(2)
-for (const file of files) {
-  global.window = {}
-  require('node:vm').runInThisContext(require('node:fs').readFileSync(file, 'utf8'))
-  require('node:assert/strict').equal(window.__ENV__.APP_TITLE, title)
-}
+   node - "$title" "$SANDBOX/frontend" "$TMP_ROOT/runtime-env.js" <<'JS'
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { runInThisContext } = require('node:vm')
+const [title, frontend, runtime] = process.argv.slice(2)
+global.window = {}
+runInThisContext(readFileSync(frontend + '/public/env.js', 'utf8'))
+assert.deepEqual(window.__ENV__, {})
+const config = readFileSync(frontend + '/src/shared/config/env.ts', 'utf8')
+const fallback = config.match(/appTitle: .* \|\| ('(?:\\.|[^'\\])*'),/)[1]
+assert.equal(runInThisContext(fallback), title)
+runInThisContext(readFileSync(runtime, 'utf8'))
+assert.equal(window.__ENV__.APP_TITLE, title)
 JS
 then
-  pass "make init preserves a quoted title in local and container JavaScript"
+  pass "make init preserves a quoted title in Vite and container settings"
 else
-  fail "make init preserves a quoted title in local and container JavaScript" "$(tail -5 "$TMP_ROOT/make.log")"
+  fail "make init preserves a quoted title in Vite and container settings" "$(tail -5 "$TMP_ROOT/make.log")"
 fi
 
 new_sandbox

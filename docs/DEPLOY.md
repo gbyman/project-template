@@ -56,7 +56,8 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 | `RATE_LIMIT_LOGIN` / `RATE_LIMIT_API` | `10r/m` / `30r/s` | nginx IP 당 요청 제한 |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_DURATION` | `5` / `15m` | 계정 잠금 |
 | `JWT_REFRESH_REUSE_GRACE` | `10s` | 회전된 refresh token 을 동시 요청(여러 탭 등)이 다시 써도 허용하는 시간. 지나면 재사용으로 보고 거부 |
-| `CORS_ALLOWED_ORIGINS` | (없음) | 다른 도메인에서 API 를 부를 때만 |
+| `API_BASE_URL` | (없음) | 브라우저가 별도 출처의 API 를 호출할 때 사용하는 주소. 예 `https://api.example.com` (`/api` 는 호출 경로에 포함됨) |
+| `CORS_ALLOWED_ORIGINS` | (없음) | 별도 출처에서 API 를 호출할 때 허용할 프런트 주소. 예 `https://portal.example.com` |
 | `COMPOSE_PROFILES` | (없음) | `db` 면 같은 VM 에 postgres 도 띄운다 (`DB_URL=jdbc:postgresql://postgres:5432/<DB_NAME>`) |
 | `DB_NAME` | `app` | 내장 DB 이름 (바꾸면 `DB_URL` 도 같이) |
 | `APP_TITLE` | 프로젝트 이름 | 화면 타이틀 |
@@ -70,6 +71,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 - 사용자가 **HTTPS** 로 접속(앞단에서 TLS 종단 포함) → `true`
 - **HTTP** 사내망 → `false`. `true` 로 두면 브라우저가 쿠키를 보내지 않아, 로그인은 되지만 access token 만료(30분) 후 재발급이 실패해 다시 로그인해야 한다
 - 일부러 기본값을 두지 않았다: 배포하는 사람이 접속 방식을 확인하고 정하게 하려는 것
+- 프런트와 API 를 서로 다른 출처에서 제공할 때는 앞단 프록시가 API 호스트를 라우팅하도록 설정한다. `SameSite=Strict` 갱신 쿠키를 쓰려면 같은 사이트에 배치한다. 예를 들어 `https://portal.example.com` 과 `https://api.example.com` 을 사용한다.
 
 **Swagger** — `SWAGGER_ENABLED=false` 가 기본. 켜면 `/swagger-ui.html`, `/v3/api-docs` 가 인증 없이 열린다 (prod 에서는 nginx 가 `/api/` 만 프록시하므로 backend 에 직접 접근할 수 있는 곳에서만 보인다).
 

@@ -75,6 +75,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8080
       APP_TITLE: ${APP_TITLE:-}
+      API_BASE_URL: ${API_BASE_URL:-}
       RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-10r/m}
       RATE_LIMIT_API: ${RATE_LIMIT_API:-30r/s}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}

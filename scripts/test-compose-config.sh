@@ -67,6 +67,19 @@ else
   fail "swagger is off by default under the prod profile" "$(printf '%s\n' "$OUT" | grep SWAGGER_ENABLED)"
 fi
 
+if [[ $STATUS -eq 0 && "$OUT" == *'JWT_REFRESH_REUSE_GRACE: 10s'* ]]; then
+  pass "local backend receives the default refresh reuse grace"
+else
+  fail "local backend receives the default refresh reuse grace" "expected 10s"
+fi
+
+local_config JWT_REFRESH_REUSE_GRACE=19s
+if [[ $STATUS -eq 0 && "$OUT" == *'JWT_REFRESH_REUSE_GRACE: 19s'* ]]; then
+  pass "local backend receives the configured refresh reuse grace"
+else
+  fail "local backend receives the configured refresh reuse grace" "expected 19s"
+fi
+
 # ---------- 배포 compose (docker-compose.prod.yml) ----------
 
 REQUIRED_VARS="DB_URL DB_USERNAME DB_PASSWORD JWT_SECRET AES_KEY JWT_COOKIE_SECURE"
@@ -97,6 +110,20 @@ if [[ $STATUS -eq 0 && "$OUT" == *"name: project-template-prod"* ]]; then
   pass "prod config is valid with all required variables"
 else
   fail "prod config is valid with all required variables" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
+fi
+
+if [[ $STATUS -eq 0 && "$OUT" == *'API_BASE_URL: ""'* ]]; then
+  pass "prod frontend uses the same origin by default"
+else
+  fail "prod frontend uses the same origin by default" "expected an empty API_BASE_URL"
+fi
+
+{ valid_prod_env; echo "API_BASE_URL=https://api.example.test"; } > "$TMP/prod-api.env"
+prod_config "$TMP/prod-api.env"
+if [[ $STATUS -eq 0 && "$OUT" == *'API_BASE_URL: https://api.example.test'* ]]; then
+  pass "prod frontend receives the configured API base URL"
+else
+  fail "prod frontend receives the configured API base URL" "expected https://api.example.test"
 fi
 
 for var in $REQUIRED_VARS; do

@@ -11,7 +11,7 @@
 ```
 
 - FE/BE 가 **same-origin** (nginx 프록시) → CORS 불필요, refresh cookie(SameSite=Strict) 정상 동작
-- 도메인이 분리돼야 하면 `CORS_ALLOWED_ORIGINS` + 프론트 `API_BASE_URL` 설정 (cookie SameSite 정책 재검토 필요)
+- 출처가 분리돼야 하면 `.env.prod` 에 브라우저용 `API_BASE_URL` 과 프런트 출처를 허용하는 `CORS_ALLOWED_ORIGINS` 를 설정한다. 갱신 쿠키를 쓰려면 두 출처를 같은 사이트에 둔다. [배포 가이드](DEPLOY.md)
 - K8s: backend `livenessProbe: /actuator/health/liveness`, `readinessProbe: /actuator/health/readiness`
 - 배포 설정(환경변수, 쿠키 Secure, Swagger, 포트, VM 용 `docker-compose.prod.yml`): [DEPLOY.md](DEPLOY.md)
 

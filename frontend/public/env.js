@@ -1,5 +1,2 @@
-// 로컬 개발용 기본값. 컨테이너에서는 docker-entrypoint.sh 가 환경변수로 이 파일을 덮어쓴다.
-window.__ENV__ = {
-  APP_TITLE: 'Project Template',
-  API_BASE_URL: '',
-}
+// 로컬 개발은 Vite 환경변수를 사용한다. 컨테이너에서는 기동 시 이 파일에 런타임 설정을 쓴다.
+window.__ENV__ = {}
