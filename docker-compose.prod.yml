@@ -56,9 +56,14 @@ services:
       LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
       LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-15m}
       JWT_REFRESH_REUSE_GRACE: ${JWT_REFRESH_REUSE_GRACE:-10s}
+      AUDIT_ARCHIVE_ENABLED: ${AUDIT_ARCHIVE_ENABLED:-false}
+      AUDIT_ARCHIVE_DIR: /app/audit-archive
+      AUDIT_ARCHIVE_CRON: ${AUDIT_ARCHIVE_CRON:-0 0 * * * *}
+      AUDIT_ARCHIVE_ROWS_PER_FILE: ${AUDIT_ARCHIVE_ROWS_PER_FILE:-1000}
     volumes:
       - backend-files:/app/data
       - backend-logs:/app/logs
+      - ${AUDIT_ARCHIVE_HOST_PATH:-audit-archive}:/app/audit-archive
     depends_on:
       # COMPOSE_PROFILES=db 일 때만 내장 DB 를 기다린다 (외부 DB 면 무시)
       postgres:
@@ -91,3 +96,4 @@ volumes:
   pgdata:
   backend-files:
   backend-logs:
+  audit-archive:

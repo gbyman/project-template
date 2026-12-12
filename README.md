@@ -108,6 +108,7 @@ make gen-api
 - 사용자 관리 API (목록·등록·권한 변경·비밀번호 초기화·사용 중지/재사용·잠금 해제), 첫 로그인 비밀번호 변경 강제(`pwc` claim), 공통 비밀번호 규칙
 - 운영 최초 관리자 명령 `make prod-create-admin` / 분실 복구 `make prod-reset-admin-password` (비밀번호는 입력으로만)
 - 감사 로그(개인정보 접속기록): `@AuditLog` 선언으로 행위자·IP·대상·결과 기록, 개인정보 다운로드 사유 필수, 추가 전용 테이블 + HMAC 체인 무결성 확인
+- 감사 로그 외부 보관: 예약·수동 배치로 JSONL을 증분 내보내고, 다음 실행에서 마지막 보관 행을 DB와 대조한다. [배포 가이드](docs/DEPLOY.md#감사-로그-외부-보관)
 - Flyway (local 전용 seed 분리), Actuator health probes(K8s/Docker), Swagger(prod 기본 off)
 
 **Frontend**
