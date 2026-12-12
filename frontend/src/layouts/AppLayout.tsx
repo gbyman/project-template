@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { House, KeyRound, ListChecks, LogOut, Menu, ShieldCheck, Users } from 'lucide-react'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Badge } from '@/shared/ui/badge'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
+import { Can } from '@/shared/components/Can'
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
+import { IdleTimeoutDialog } from '@/shared/components/IdleTimeoutDialog'
 import { env } from '@/shared/config/env'
+import { useIdleTimeout } from '@/shared/hooks/useIdleTimeout'
 import { cn } from '@/shared/lib/utils'
 import { toast } from 'sonner'
 import { logout } from '@/features/auth/api'
-import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
+import { useAuthStore } from '@/shared/auth/authStore'
+import { hasAnyRole } from '@/shared/auth/permissions'
 import { sampleMenus } from '@/features/sample' // @sample
 import type { MenuItem } from '@/shared/components/menu'
 
@@ -50,7 +54,7 @@ export function AppLayout() {
   const user = useAuthStore((s) => s.user)
   const location = useLocation()
   const navigate = useNavigate()
-  const menus = MENUS.filter((m) => !m.roles || (user != null && m.roles.includes(user.role)))
+  const menus = MENUS.filter((m) => !m.roles || hasAnyRole(user, m.roles))
 
   // 모바일 드로어는 화면이 바뀌면(메뉴 선택 · 뒤로가기 등) 닫는다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -71,7 +75,7 @@ export function AppLayout() {
     if (mobileMenuOpen) setMobileMenuOpen(false)
   }
 
-  const onLogout = async () => {
+  const onLogout = useCallback(async () => {
     try {
       await logout()
     } catch {
@@ -79,7 +83,16 @@ export function AppLayout() {
       toast.error('서버에 로그아웃을 알리지 못했습니다. 공용 PC 라면 브라우저를 모두 닫아 주세요.')
     }
     navigate('/login', { replace: true, state: null })
-  }
+  }, [navigate])
+
+  const idle = useIdleTimeout({
+    enabled: user != null && env.idleTimeoutMinutes > 0,
+    timeoutMs: env.idleTimeoutMinutes * 60_000,
+    onTimeout: () => {
+      toast.info('장시간 활동이 없어 자동으로 로그아웃되었습니다.')
+      void onLogout()
+    },
+  })
 
   const canVoluntaryPasswordChange = !user?.passwordChangeRequired && location.pathname !== '/password'
   const passwordLinkState = canVoluntaryPasswordChange
@@ -119,7 +132,9 @@ export function AppLayout() {
             <span className="hidden text-sm sm:inline">
               {user?.name} <span className="text-muted-foreground">({user?.loginId})</span>
             </span>
-            {isAdmin(user) && <Badge>ADMIN</Badge>}
+            <Can roles="ADMIN">
+              <Badge>ADMIN</Badge>
+            </Can>
             <Link
               to="/password"
               replace={!canVoluntaryPasswordChange}
@@ -140,6 +155,12 @@ export function AppLayout() {
           </ErrorBoundary>
         </main>
       </div>
+      <IdleTimeoutDialog
+        open={idle.warningOpen}
+        remainingSeconds={idle.remainingSeconds}
+        onExtend={idle.extend}
+        onLogout={() => void onLogout()}
+      />
     </div>
   )
 }

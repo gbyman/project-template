@@ -5,11 +5,10 @@ import { Badge } from '@/shared/ui/badge'
 import { toast } from 'sonner'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
-import { Input } from '@/shared/ui/input'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { DataTable } from '@/shared/components/data-table/DataTable'
+import { DateRangeFields } from '@/shared/components/DateRangeFields'
 import { FilterSelect } from '@/shared/components/FilterSelect'
-import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
 import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -159,13 +158,14 @@ export default function BatchAdminPage() {
         <CardContent className="pt-5">
           <form
             onSubmit={onSearch}
-            className="grid gap-3 md:grid-cols-[1fr_140px_150px_150px_auto] md:items-end"
+            className="flex flex-wrap items-end gap-3"
           >
             <FilterSelect
               label="배치"
               value={form.jobName}
               options={jobNames ?? []}
               onChange={(v) => setForm((f) => ({ ...f, jobName: v }))}
+              className="min-w-44 flex-1"
             />
             <FilterSelect
               label="상태"
@@ -173,23 +173,13 @@ export default function BatchAdminPage() {
               options={BATCH_STATUSES}
               optionLabel={(s) => BATCH_STATUS_LABEL[s]}
               onChange={(v) => setForm((f) => ({ ...f, status: v }))}
+              className="w-36"
             />
-            <FormField label="시작일" htmlFor="from">
-              <Input
-                id="from"
-                type="date"
-                value={form.from ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="종료일" htmlFor="to">
-              <Input
-                id="to"
-                type="date"
-                value={form.to ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))}
-              />
-            </FormField>
+            <DateRangeFields
+              from={form.from}
+              to={form.to}
+              onChange={({ from, to }) => setForm((f) => ({ ...f, from, to }))}
+            />
             <SearchActions onReset={onReset} />
           </form>
         </CardContent>

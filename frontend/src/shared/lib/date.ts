@@ -40,6 +40,31 @@ export function daysAgo(days: number): string {
   return nowInKst().subtract(days, 'day').format('YYYY-MM-DD')
 }
 
+export function monthsAgo(months: number): string {
+  return nowInKst().subtract(months, 'month').format('YYYY-MM-DD')
+}
+
+export interface DateRangePreset {
+  label: string
+  range: () => { from: string; to: string }
+}
+
+/** 기간 검색용 빠른 선택 프리셋 */
+export const DEFAULT_DATE_PRESETS: readonly DateRangePreset[] = [
+  { label: '오늘', range: () => ({ from: today(), to: today() }) },
+  { label: '7일', range: () => ({ from: daysAgo(6), to: today() }) },
+  { label: '1개월', range: () => ({ from: monthsAgo(1), to: today() }) },
+  { label: '3개월', range: () => ({ from: monthsAgo(3), to: today() }) },
+]
+
+/** 시작일·종료일이 모두 있을 때 순서 검증 (백엔드 @ValidDateRange 와 짝) */
+export function dateRangeError(from?: string, to?: string): string | undefined {
+  if (from && to && from > to) {
+    return '종료일은 시작일보다 같거나 뒤여야 합니다.'
+  }
+  return undefined
+}
+
 /** 서버 KST LocalDateTime 부터 지금까지 지난 분 - 브라우저 시간대와 상관없다 */
 export function minutesSince(serverDateTime: string): number {
   return Math.floor((Date.now() - Date.parse(`${serverDateTime}+09:00`)) / 60_000)
