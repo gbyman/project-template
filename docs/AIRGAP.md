@@ -35,7 +35,7 @@ npm cache verify && tar czf npm-cache.tgz -C ~/.npm _cacache
 
 ### Docker 이미지
 ```bash
-IMAGES="eclipse-temurin:25-jdk eclipse-temurin:25-jre node:22-alpine nginx:1.29-alpine postgres:17-alpine"
+IMAGES="eclipse-temurin:25-jdk eclipse-temurin:25-jre node:22-alpine nginxinc/nginx-unprivileged:1.29-alpine postgres:17-alpine"
 for image in $IMAGES; do docker pull "$image"; done   # docker pull 은 이미지를 하나씩만 받는다
 docker save -o images.tar $IMAGES
 # 반입 후: docker load -i images.tar → 사내 registry 로 tag/push

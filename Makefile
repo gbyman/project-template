@@ -28,7 +28,7 @@ up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backe
 		docker compose --profile app ps -a >&2; \
 		echo "로그 확인: docker compose --profile app logs backend" >&2; \
 		exit 1; }
-	@port=$$(docker compose --profile app port frontend 80 2>/dev/null | head -1 | sed 's/.*://'); \
+	@port=$$(docker compose --profile app port frontend 8080 2>/dev/null | head -1 | sed 's/.*://'); \
 		echo "✔ 준비 완료: http://localhost:$${port:-3000}  (local 프로필 계정 admin / Admin1234!, user / User1234!)"; \
 		echo "  동작 확인: make smoke"
 
@@ -51,7 +51,7 @@ prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까
 		$(PROD_COMPOSE) ps -a >&2; \
 		echo '로그 확인: $(PROD_COMPOSE) logs backend' >&2; \
 		exit 1; }
-	@echo "✔ 배포 스택 준비 완료 ($$($(PROD_COMPOSE) port frontend 80 2>/dev/null | head -1))"
+	@echo "✔ 배포 스택 준비 완료 ($$($(PROD_COMPOSE) port frontend 8080 2>/dev/null | head -1))"
 
 prod-down: prod-env-check ## 배포 스택 중지 (데이터 볼륨은 유지)
 	$(PROD_COMPOSE) down

@@ -44,7 +44,7 @@ trap 'exit 143' TERM
 } > "$env_file"
 
 compose up -d --build --wait --wait-timeout 300
-base="http://$(compose port frontend 80)"
+base="http://$(compose port frontend 8080)"
 password="$(openssl rand -hex 16)"
 printf '%s\n' "$password" | compose run --rm -T --no-deps backend \
   create-admin --login-id=backup-admin --name='백업 검증 관리자'

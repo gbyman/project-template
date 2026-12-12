@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 if [[ -n "${1:-}" ]]; then
   BASE_URL="${1%/}"
 else
-  PORT="$(docker compose --profile app port frontend 80 2>/dev/null | head -1 | sed 's/.*://')"
+  PORT="$(docker compose --profile app port frontend 8080 2>/dev/null | head -1 | sed 's/.*://')"
   BASE_URL="http://localhost:${PORT:-3000}"
 fi
 LOGIN_ID="${SMOKE_LOGIN_ID:-admin}"

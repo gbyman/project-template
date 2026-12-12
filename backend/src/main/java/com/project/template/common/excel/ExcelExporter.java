@@ -113,7 +113,7 @@ public final class ExcelExporter {
             Row header = sheet.createRow(0);
             for (int i = 0; i < columns.size(); i++) {
                 Cell cell = header.createCell(i);
-                cell.setCellValue(columns.get(i).header());
+                cell.setCellValue(sanitizeFormula(columns.get(i).header()));
                 cell.setCellStyle(styles.header);
                 sheet.setColumnWidth(i, Math.min(columns.get(i).width() * 256, 255 * 256));
             }
@@ -152,8 +152,35 @@ public final class ExcelExporter {
                 cell.setCellStyle(styles.date);
             }
             case Enum<?> e -> cell.setCellValue(e.name());
-            default -> cell.setCellValue(value.toString());
+            default -> cell.setCellValue(sanitizeFormula(value.toString()));
         }
+    }
+
+    /**
+     * 엑셀 수식 인젝션(OWASP CSV/Formula Injection) 방어.
+     * 문자열이 {@code = + - @ \t \r} 로 시작하거나 앞 공백·제어문자 뒤에 수식 기호가 오면
+     * 앞에 {@code '} 를 붙여 엑셀이 수식으로 실행하지 않고 일반 텍스트로 표시하게 한다.
+     */
+    static String sanitizeFormula(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        char first = text.charAt(0);
+        if (isFormulaTrigger(first) || first == '\t' || first == '\r') {
+            return "'" + text;
+        }
+        int idx = 0;
+        while (idx < text.length() && (Character.isWhitespace(text.charAt(idx)) || Character.isISOControl(text.charAt(idx)))) {
+            idx++;
+        }
+        if (idx > 0 && idx < text.length() && isFormulaTrigger(text.charAt(idx))) {
+            return "'" + text;
+        }
+        return text;
+    }
+
+    private static boolean isFormulaTrigger(char c) {
+        return c == '=' || c == '+' || c == '-' || c == '@';
     }
 
     private static final class Styles {
