@@ -11,7 +11,7 @@ Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) �
 | 동시성 | Virtual Thread (Tomcat / `@Async` / 배치 병렬 처리), `ParallelUtils` |
 | Persistence | **JPA(Hibernate 7) + MyBatis 동시 사용** (트랜잭션 공유), Flyway |
 | Batch | Spring Batch 6 + `@Scheduled` + ShedLock (멀티 Pod 중복 실행 방지) |
-| Security | Spring Security 7, JWT(HS256, OAuth2 Resource Server) + Refresh Token Rotation (HttpOnly cookie) |
+| Security | Spring Security 7.1, JWT(HS256, OAuth2 Resource Server) + Refresh Token Rotation (HttpOnly cookie) |
 | Frontend | React 19, Vite 8, TypeScript, React Router 8 |
 | UI | Tailwind CSS v4 + shadcn 방식 컴포넌트(Radix UI) — UI 라이브러리 의존 없음 |
 | Data | TanStack Query, TanStack Table(+Virtual), react-hook-form + zod, zustand |
@@ -52,22 +52,28 @@ make be                     # local profile: 로컬 계정/데이터 자동 seed
 
 # 3) Frontend → http://localhost:5173
 cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
+
+# 4) API 타입 생성 (백엔드 실행 중) → frontend/src/shared/api/schema.d.ts
+make gen-api
 ```
+
+- 운영용 `JWT_SECRET` / `AES_KEY` 는 `make secrets` 로 만든다
+- `make help` 로 전체 명령 목록을 본다
 
 ## 디렉터리
 
 ```
 ├── backend/                 Spring Boot
 │   └── src/main/java/com/project/template
-│       ├── common/          공통 (api 응답·SSE, 감사 로그, 예외, logging, masking, crypto, excel, file, util)
-│       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI
+│       ├── common/          공통 (api 응답·페이징·SSE, 감사 로그, entity, 예외, logging, masking, crypto, excel, file, util)
+│       ├── config/          JPA / Async(Virtual Thread) / Scheduling(ShedLock) / OpenAPI / AppProperties(app.*)
 │       ├── security/        JWT, 401/403 처리, SecurityUtils
 │       ├── auth/ user/      로그인 · 토큰 재발급 · 사용자 관리 · 운영 관리자 명령
 │       └── batch/           Spring Batch 공통 실행기 (ManualBatchJob = 관리자 수동 실행)
 ├── frontend/                React + Vite
 │   └── src
 │       ├── app/             App, router, queryClient
-│       ├── shared/          api client(axios/SSE), ui(shadcn 방식), DataTable, lib, hooks
+│       ├── shared/          api client(axios/SSE), auth(store), ui(shadcn 방식), components(DataTable·검색폼), lib, hooks, config(env)
 │       ├── features/        auth / home / user-admin / batch-admin / audit-log / 업무 도메인
 │       └── layouts/
 ├── docs/                    아키텍처 · 컨벤션 · 배포 · 폐쇄망 · FDE 체크리스트
@@ -93,6 +99,8 @@ cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
 - 로그: traceId(FE→BE→로그→응답) · userId MDC, 요청/응답 access 로그, slow request 경고, **개인정보 자동 마스킹**(텍스트/JSON 로그 모두), prod JSON 로그
 - Virtual Thread executor + MDC 전파(`MdcTaskDecorator`), `ParallelUtils.mapConcurrently` (동시성 제한 + 실패 전파)
 - JPA Auditing(`BaseEntity`: created/updated at/by), MyBatis 동적 SQL · 정렬 whitelist · Cursor 스트리밍
+- 목록 `PageResponse.of(rows, page, count)` (마지막 페이지면 COUNT 쿼리 생략), 기간 검색 `DateRangeCondition` (`[from, toExclusive)`)
+- 인증: Refresh Token 회전 + 동시 요청용 재사용 유예(`JWT_REFRESH_REUSE_GRACE`, 기본 10초), 로그인 실패 잠금, 없는 계정도 같은 응답 시간, 공개 API 는 Bearer 헤더를 읽지 않음
 - 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건)
 - 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, path traversal 차단)
 - 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`
@@ -108,9 +116,10 @@ cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
 - 사용자 관리 화면(`/admin/users`, ADMIN 메뉴, 사유 입력 후 엑셀), 배치 관리 화면(`/admin/batch`: 실행 폼·이력·상세·다시 실행·멈춘 실행 정리), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
 - 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
 - `DataTable` (서버 페이징/정렬, 번호형 페이지네이션), `VirtualTable` (5만 행 가상 스크롤)
-- shadcn 방식 UI: Button, Input, Select, Dialog, ConfirmDialog, Checkbox, Badge, Card, Table, Skeleton
-- 폼: react-hook-form + zod, 서버 fieldErrors → 폼 필드 매핑
-- 전역 에러 토스트(문의코드=traceId), ErrorBoundary, 인증 라우트 가드, lazy route
+- 목록 화면 부품: `useListSearch` (검색폼·페이지 상태), 검색폼 `FormField` · `FilterSelect`("전체" 포함) · `SearchActions`, 쿼리 파라미터 `cleanParams` · `rangeParams`(to → toExclusive), 변경 후 갱신 `useInvalidatingMutation`
+- shadcn 방식 UI: Button, Input, Label, Select, Dialog, AlertDialog(확인창), Checkbox, Badge, Card, Table, Skeleton
+- 폼: react-hook-form + zod, 서버 fieldErrors → 폼 필드 매핑(`applyFieldErrors`)
+- 전역 에러 토스트(문의코드=traceId), ErrorBoundary, 인증 라우트 가드, lazy route, 로그인 사용자가 바뀌면 쿼리 캐시 비움
 - 엑셀 다운로드(blob + `Content-Disposition` 한글 파일명)
 
 ## 검증 및 CI
