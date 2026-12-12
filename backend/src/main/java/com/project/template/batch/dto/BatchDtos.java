@@ -9,6 +9,7 @@ import java.util.Map;
 
 import com.project.template.batch.BatchParam;
 import com.project.template.common.api.DateRangeCondition;
+import com.project.template.common.validation.ValidDateRange;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import org.springframework.batch.core.BatchStatus;
@@ -31,6 +32,7 @@ public final class BatchDtos {
     }
 
     /** 이력 검색 조건 (query string). 기간은 CREATE_TIME 기준 [from, toExclusive) */
+    @ValidDateRange
     public record BatchExecutionSearch(
             @Size(max = 100) String jobName,
             BatchStatus status,

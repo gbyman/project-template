@@ -25,6 +25,7 @@ public record AppProperties(
         File file,
         @DefaultValue Login login,
         @DefaultValue Stream stream,
+        @DefaultValue ExternalHttp http,
         @Valid @DefaultValue AuditArchive auditArchive) {
 
     public record Jwt(
@@ -70,10 +71,17 @@ public record AppProperties(
             @DefaultValue("15s") Duration heartbeat) {
     }
 
+    /** 외부 API 연동(RestClientFactory) 기본 타임아웃 */
+    public record ExternalHttp(
+            @DefaultValue("3s") Duration connectTimeout,
+            @DefaultValue("10s") Duration readTimeout) {
+    }
+
     public record File(
             @DefaultValue("./data/files") String basePath,
             @DefaultValue({"pdf", "png", "jpg", "jpeg", "gif", "xlsx", "xls", "docx", "pptx", "txt", "csv", "zip"})
-            List<String> allowedExtensions) {
+            List<String> allowedExtensions,
+            @DefaultValue("24h") Duration orphanRetention) {
     }
 
     /**

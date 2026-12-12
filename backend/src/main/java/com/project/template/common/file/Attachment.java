@@ -3,6 +3,8 @@ package com.project.template.common.file;
 import com.project.template.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,10 +36,24 @@ public class Attachment extends BaseEntity {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private AttachmentStatus status = AttachmentStatus.TEMP;
+
     public Attachment(String originalName, String storageKey, String contentType, long sizeBytes) {
         this.originalName = originalName;
         this.storageKey = storageKey;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
+        this.status = AttachmentStatus.TEMP;
+    }
+
+    /** 업무 엔티티 저장 시 첨부를 확정해 고아 파일 정리 대상에서 제외한다 */
+    public void confirm() {
+        this.status = AttachmentStatus.CONFIRMED;
+    }
+
+    public boolean isTemporary() {
+        return this.status == AttachmentStatus.TEMP;
     }
 }

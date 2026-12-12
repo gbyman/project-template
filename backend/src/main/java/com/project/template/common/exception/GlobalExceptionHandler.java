@@ -17,6 +17,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
@@ -142,6 +143,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMaxUpload(MaxUploadSizeExceededException e) {
         log.warn("[UploadTooLarge] {}", e.getMessage());
         return respond(CommonErrorCode.PAYLOAD_TOO_LARGE);
+    }
+
+    /** JPA @Version 낙관적 락 충돌 - 동시 수정 시 500 대신 409 CONFLICT */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(ObjectOptimisticLockingFailureException e) {
+        log.warn("[OptimisticLock] entity={} id={}", e.getPersistentClassName(), e.getIdentifier());
+        return respond(CommonErrorCode.CONFLICT, "다른 사용자가 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.", null);
     }
 
     // ---------- 비동기 응답 (SSE 스트림) ----------

@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -24,7 +25,7 @@ class LocalFileStorageTest {
 
     private static LocalFileStorage storage(Path dir, List<String> extensions) {
         AppProperties app = mock(AppProperties.class);
-        when(app.file()).thenReturn(new AppProperties.File(dir.toString(), extensions));
+        when(app.file()).thenReturn(new AppProperties.File(dir.toString(), extensions, Duration.ofHours(24)));
         return new LocalFileStorage(app);
     }
 
