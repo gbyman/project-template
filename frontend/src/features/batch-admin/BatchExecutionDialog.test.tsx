@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { ok, server } from '@/test/server'
+import { fail, ok, server } from '@/test/server'
 import { BatchExecutionDialog } from './BatchExecutionDialog'
 import type { BatchExecutionDetail, BatchExecutionRow } from './types'
 
@@ -42,6 +42,13 @@ function serveDetail(d: BatchExecutionDetail) {
 }
 
 describe('BatchExecutionDialog', () => {
+  it('shows the load error instead of an endless skeleton', async () => {
+    server.use(http.get('/api/admin/batch/executions/:id', () => fail(500, 'C999', '서버 오류가 발생했습니다.')))
+    renderWithProviders(<BatchExecutionDialog executionId={42} onOpenChange={() => {}} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류가 발생했습니다.')
+  })
+
   it('shows step counts and failure message', async () => {
     serveDetail(detail({ status: 'FAILED', exitCode: 'FAILED' }, { exitMessage: 'java.lang.IllegalStateException: 실패 원인' }))
     renderWithProviders(<BatchExecutionDialog executionId={42} onOpenChange={() => {}} />)

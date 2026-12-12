@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { fail, ok, server } from '@/test/server'
@@ -34,6 +35,22 @@ function captureRun() {
 }
 
 describe('BatchRunDialog', () => {
+  it('toasts a server field error for a value the form does not show', async () => {
+    // 입력값을 선언하지 않은 배치를 이전 값으로 다시 실행 → 서버가 그 값을 거부해도 폼에는 그 칸이 없다
+    server.use(
+      http.post('/api/admin/batch/:name/async', () =>
+        fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'baseDate', reason: '날짜 형식이 아닙니다.' }]),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(
+      <BatchRunDialog job={{ ...job, parameters: [] }} initial={{ baseDate: '2026-13-40' }} onOpenChange={() => {}} />,
+    )
+
+    await user.click(screen.getByRole('button', { name: '실행' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('날짜 형식이 아닙니다.')))
+  })
+
   it('renders inputs from declared parameters', () => {
     renderWithProviders(<BatchRunDialog job={job} onOpenChange={() => {}} />)
     expect(screen.getByRole('heading', { name: '테스트 배치 실행' })).toBeInTheDocument()

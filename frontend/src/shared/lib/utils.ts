@@ -6,9 +6,13 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-/** 16자리 trace id (BE TraceIdFilter 규칙과 동일: 영숫자 8~64자) */
+/**
+ * 16자리 trace id (BE TraceIdFilter 규칙과 동일: 영숫자 8~64자).
+ * crypto.randomUUID 는 secure context(HTTPS·localhost)에만 있어 http 사내망 주소에서는 없다 → getRandomValues 사용
+ */
 export function newTraceId(): string {
-  return crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function formatNumber(value: number | null | undefined): string {

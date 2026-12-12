@@ -5,7 +5,9 @@ import {
   type ColumnDef,
   type SortingState,
 } from '@tanstack/react-table'
+import { useEffect } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { QueryError } from '@/shared/components/QueryError'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { cn } from '@/shared/lib/utils'
@@ -42,6 +44,8 @@ export interface DataTableProps<TData> {
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
   loading?: boolean
+  /** 조회 실패 (useQuery 의 error) - 있으면 빈 목록 문구 대신 오류를 보인다 */
+  error?: unknown
   emptyMessage?: string
   onRowClick?: (row: TData) => void
   getRowId?: (row: TData) => string
@@ -58,11 +62,18 @@ export function DataTable<TData>({
   sorting = [],
   onSortingChange,
   loading,
+  error,
   emptyMessage = '조회된 데이터가 없습니다.',
   onRowClick,
   getRowId,
 }: DataTableProps<TData>) {
   const pageCount = Math.max(1, Math.ceil(totalElements / pageSize))
+
+  // 지금 페이지가 없어졌으면(마지막 페이지의 마지막 행 삭제·URL 의 큰 page) 마지막 페이지로 간다
+  const pageOutOfRange = !loading && !error && totalElements > 0 && pageIndex >= pageCount
+  useEffect(() => {
+    if (pageOutOfRange) onPageChange(pageCount - 1)
+  }, [pageOutOfRange, pageCount, onPageChange])
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table 은 React Compiler 메모이제이션 대상 아님
   const table = useReactTable({
@@ -135,7 +146,7 @@ export function DataTable<TData>({
             ) : table.getRowModel().rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  {emptyMessage}
+                  {error ? <QueryError error={error} fallback="목록을 불러오지 못했습니다." /> : emptyMessage}
                 </TableCell>
               </TableRow>
             ) : (

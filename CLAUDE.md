@@ -48,7 +48,7 @@
 - 서버 상태는 TanStack Query, 클라이언트 전역 상태만 zustand. `useEffect` 로 fetch 금지
 - 스트림 응답은 `useSseStream`(내부 `streamSse`, fetch) 사용 — TanStack Query 예외. 테스트는 `@/test/sse` 헬퍼
 - query key 는 feature 의 `xxxKeys` factory 로. mutation 성공 시 해당 key invalidate
-- 에러: mutation 에러 토스트는 전역 처리됨. 폼은 `catch (e) { applyFieldErrors(e, setError) }`(`@/shared/lib/form`)로 `fieldErrors` 를 칸에 매핑
+- 에러: mutation 에러 토스트는 전역 처리됨. 폼은 `catch (e) { applyFieldErrors(e, setError) }`(`@/shared/lib/form`)로 `fieldErrors` 를 칸에 매핑. 폼에 없는 칸의 오류가 올 수 있으면 3번째 인자로 화면의 칸 이름 목록 (그 밖은 토스트). 첫 조회 실패는 토스트가 없으므로 화면이 `error` 를 보인다 (`DataTable error={error}`, 그 외 `QueryError`)
 - UI 는 `@/shared/ui` 컴포넌트 사용. 색상은 token class(`bg-primary`, `text-muted-foreground`)만, hex/임의 색 금지
 - 목록 화면은 `DataTable`(서버 페이징) + `useListSearch`(검색폼·페이지 상태, `{...tableProps}`). 검색폼은 `FormField` · `FilterSelect`("전체" 포함 선택) · `SearchActions`. 쿼리 파라미터는 `cleanParams`, 기간이 있으면 `rangeParams`(to → toExclusive), 변경 mutation 은 `useInvalidatingMutation(xxxKeys.all, fn)`. 전체 데이터 스크롤만 `VirtualTable`
 - 폼은 react-hook-form + zod. 검증 규칙은 백엔드 Bean Validation 과 맞춘다

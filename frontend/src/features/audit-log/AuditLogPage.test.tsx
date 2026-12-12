@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import type { PageResponse } from '@/shared/api/types'
 import { renderWithProviders, testAdmin } from '@/test/render'
-import { ok, server } from '@/test/server'
+import { fail, ok, server } from '@/test/server'
 import AuditLogPage from './AuditLogPage'
 import type { AuditLogRow } from './types'
 
@@ -113,5 +113,13 @@ describe('AuditLogPage', () => {
 
     expect(await screen.findByText('무결성 확인은 31일 이내 기간만 가능합니다.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /무결성 확인/ })).toBeDisabled()
+  })
+
+  it('shows the load error instead of "no records" when the list fails', async () => {
+    server.use(http.get('/api/admin/audit-logs', () => fail(500, 'C999', '서버 오류가 발생했습니다.')))
+    renderWithProviders(<AuditLogPage />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류가 발생했습니다.')
+    expect(screen.queryByText('감사 기록이 없습니다.')).not.toBeInTheDocument()
   })
 })

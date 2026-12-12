@@ -51,6 +51,47 @@ describe('auth api', () => {
   })
 })
 
+describe('restoreSession transient failures', () => {
+  const restored = () => ok({ accessToken: 'restored', expiresIn: 1800, user: testUser })
+
+  it('retries a transient refresh failure instead of logging out', async () => {
+    let calls = 0
+    server.use(http.post('/api/auth/refresh', () => (++calls === 1 ? fail(503, 'HTTP_503', '점검 중') : restored())))
+
+    await restoreSession({ retryDelaysMs: [0] })
+    expect(calls).toBe(2)
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'restored', status: 'authenticated' })
+  })
+
+  it('settles to anonymous after the retries run out', async () => {
+    let calls = 0
+    server.use(
+      http.post('/api/auth/refresh', () => {
+        calls++
+        return HttpResponse.error()
+      }),
+    )
+
+    await restoreSession({ retryDelaysMs: [0, 0] })
+    expect(calls).toBe(3)
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+
+  it('does not retry a rejected refresh token', async () => {
+    let calls = 0
+    server.use(
+      http.post('/api/auth/refresh', () => {
+        calls++
+        return fail(401, 'A002', '세션이 만료되었습니다.')
+      }),
+    )
+
+    await restoreSession({ retryDelaysMs: [0, 0] })
+    expect(calls).toBe(1)
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+})
+
 describe('isAdmin', () => {
   it('is true only for ADMIN role', () => {
     expect(isAdmin(testAdmin)).toBe(true)

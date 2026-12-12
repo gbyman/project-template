@@ -49,7 +49,7 @@ export default function AuditLogPage() {
     parse: parseAuditSearch,
   })
   const { form, setForm, search, pageParams, tableProps } = list
-  const { data, isFetching } = useAuditLogs(search, pageParams)
+  const { data, isFetching, error } = useAuditLogs(search, pageParams)
   const verifyMutation = useVerifyAuditLogs()
   const tooLong = verifyRangeTooLong(search.from, search.to)
 
@@ -194,6 +194,7 @@ export default function AuditLogPage() {
         data={data?.content ?? []}
         totalElements={data?.totalElements ?? 0}
         loading={isFetching}
+        error={error}
         emptyMessage="감사 기록이 없습니다."
         getRowId={(r) => String(r.id)}
         {...tableProps}

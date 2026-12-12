@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/alert-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { QueryError } from '@/shared/components/QueryError'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { dayjs, formatDateTime } from '@/shared/lib/date'
 import { useBatchExecution, useRecoverExecution } from './api'
@@ -24,7 +25,7 @@ const RECOVER_DESCRIPTION =
 
 /** 실행 상세 - 요약·실행 값·단계별 결과·실패 메시지. 실행 중이면 멈춘 실행 정리 */
 export function BatchExecutionDialog({ executionId, onOpenChange, onRerun }: Props) {
-  const { data } = useBatchExecution(executionId)
+  const { data, error } = useBatchExecution(executionId)
   const recoverMutation = useRecoverExecution()
   const [confirmRecover, setConfirmRecover] = useState(false)
   const execution = data?.execution
@@ -48,7 +49,9 @@ export function BatchExecutionDialog({ executionId, onOpenChange, onRerun }: Pro
           <DialogDescription>{execution?.jobName ?? ''}</DialogDescription>
         </DialogHeader>
 
-        {!data || !execution ? (
+        {error && !data ? (
+          <QueryError error={error} fallback="실행 상세를 불러오지 못했습니다." />
+        ) : !data || !execution ? (
           <Skeleton className="h-40 w-full" />
         ) : (
           <div className="grid gap-4 text-sm">
