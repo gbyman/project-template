@@ -1,10 +1,15 @@
 #!/bin/sh
 # nginx 기동 전에 실행되어 런타임 환경변수로 /env.js 를 생성한다.
-# 값에 따옴표/역슬래시가 들어가도 JS 문법이 깨지지 않도록 escape.
+# 따옴표·역슬래시·개행·꺾쇠(< >)를 이스케이프해 JS 구문 오류와 </script> 주입을 방지한다.
 set -eu
 
 escape() {
-  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g"
+  printf '%s' "$1" | sed \
+    -e 's/\\/\\\\/g' \
+    -e "s/'/\\\\'/g" \
+    -e 's/</\\u003c/g' \
+    -e 's/>/\\u003e/g' | \
+  awk 'BEGIN{ORS=""}{gsub(/\r/, "\\r"); if(NR>1) printf "\\n"; printf "%s",$0}'
 }
 
 # Compose와 단독 컨테이너가 같은 기본 제목을 사용한다.

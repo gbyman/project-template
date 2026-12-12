@@ -9,9 +9,11 @@ import com.project.template.common.audit.AuditEvents;
 import jakarta.servlet.http.HttpServletRequest;
 import com.project.template.common.audit.AuditLogWriter;
 import com.project.template.common.util.ControlChars;
+import com.project.template.security.SecurityMetrics;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -46,9 +48,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private final AuditLogWriter auditLogWriter;
+    private final SecurityMetrics securityMetrics;
 
-    public GlobalExceptionHandler(AuditLogWriter auditLogWriter) {
+    public GlobalExceptionHandler(AuditLogWriter auditLogWriter, ObjectProvider<SecurityMetrics> securityMetricsProvider) {
         this.auditLogWriter = auditLogWriter;
+        this.securityMetrics = securityMetricsProvider.getIfAvailable(SecurityMetrics::noop);
     }
 
     /** 응답한 ErrorCode 를 남기는 요청 속성 - 감사 기록(@AuditLog)이 실패 행의 에러 코드로 읽는다 */
@@ -177,6 +181,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
         log.warn("[AccessDenied] {}", e.getMessage());
+        securityMetrics.recordAccessDenied();
         if (!AuditContext.isAudited(request)) {
             auditLogWriter.write(AuditEvents.accessDenied(request));
         }

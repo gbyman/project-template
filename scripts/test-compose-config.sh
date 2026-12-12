@@ -144,7 +144,7 @@ else
 fi
 
 prod_config "$TMP/prod.env" --profile db
-if [[ $STATUS -eq 0 && "$(count 'published:')" -eq 1 && "$(count 'target: 80$')" -eq 1 ]]; then
+if [[ $STATUS -eq 0 && "$(count 'published:')" -eq 1 && "$(count 'target: 8080$')" -eq 1 ]]; then
   pass "prod backend and postgres publish no ports"
 else
   fail "prod backend and postgres publish no ports" "exit $STATUS. ports: $(printf '%s\n' "$OUT" | grep -E 'published:|target:' | tr -s ' ' | tr '\n' ' ')"

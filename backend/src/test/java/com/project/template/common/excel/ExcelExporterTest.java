@@ -2,8 +2,13 @@ package com.project.template.common.excel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.util.List;
 
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -25,5 +30,42 @@ class ExcelExporterTest {
         assertThat(response.getContentType()).isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         assertThat(response.getHeader(HttpHeaders.CONTENT_DISPOSITION)).startsWith("attachment;").contains(".xlsx");
         assertThat(response.getContentAsByteArray()).containsExactly(1, 2);
+    }
+
+    /** 수식 인젝션 문자열은 앞에 작은따옴표를 붙여 텍스트로 고정하고, 일반 문자열과 음수 숫자는 그대로 유지한다 */
+    @Test
+    void escapesFormulaInjectionStringsWhilePreservingNormalTextAndNumbers() throws Exception {
+        record SampleRow(String text, Number amount) {
+        }
+
+        List<ExcelColumn<SampleRow>> columns = List.of(
+                ExcelColumn.of("내용", SampleRow::text, 30),
+                ExcelColumn.of("금액", SampleRow::amount, 15));
+        List<SampleRow> rows = List.of(
+                new SampleRow("=SUM(A1:A2)", 100),
+                new SampleRow("+cmd|'/C calc'!A0", -42),
+                new SampleRow("-2+3", 0),
+                new SampleRow("@HYPERLINK(\"https://evil.example\")", 1),
+                new SampleRow("\t=1+1", 2),
+                new SampleRow("  =1+1", 3),
+                new SampleRow("일반 공지 제목", -99));
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int written = ExcelExporter.write(out, "테스트", columns, rows);
+        assertThat(written).isEqualTo(rows.size());
+
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("'=SUM(A1:A2)");
+            assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).isEqualTo("'+cmd|'/C calc'!A0");
+            assertThat(sheet.getRow(2).getCell(1).getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(sheet.getRow(2).getCell(1).getNumericCellValue()).isEqualTo(-42.0);
+            assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo("'-2+3");
+            assertThat(sheet.getRow(4).getCell(0).getStringCellValue()).isEqualTo("'@HYPERLINK(\"https://evil.example\")");
+            assertThat(sheet.getRow(5).getCell(0).getStringCellValue()).isEqualTo("'\t=1+1");
+            assertThat(sheet.getRow(6).getCell(0).getStringCellValue()).isEqualTo("'  =1+1");
+            assertThat(sheet.getRow(7).getCell(0).getStringCellValue()).isEqualTo("일반 공지 제목");
+            assertThat(sheet.getRow(7).getCell(1).getNumericCellValue()).isEqualTo(-99.0);
+        }
     }
 }

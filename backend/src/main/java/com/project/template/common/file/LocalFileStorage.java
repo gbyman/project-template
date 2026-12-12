@@ -50,13 +50,19 @@ public class LocalFileStorage implements FileStorage {
         if (!props.allowedExtensions().contains(ext)) {
             throw new BusinessException(CommonErrorCode.FILE_EXTENSION_NOT_ALLOWED);
         }
+        InputStream validated;
+        try {
+            validated = FileSignatureValidator.validateAndRewind(content, ext);
+        } catch (IOException e) {
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
         LocalDate today = DateTimeUtils.today();
         String key = "%d/%02d/%02d/%s.%s".formatted(
                 today.getYear(), today.getMonthValue(), today.getDayOfMonth(), UUID.randomUUID(), ext);
         Path target = resolveSafely(key);
         try {
             Files.createDirectories(target.getParent());
-            Files.copy(content, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(validated, target, StandardCopyOption.REPLACE_EXISTING);
             return key;
         } catch (IOException e) {
             deleteQuietly(target);   // 업로드가 중간에 끊기면 쓰다 만 파일을 남기지 않는다

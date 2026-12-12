@@ -101,10 +101,9 @@ public class FileController {
                 // 권한이 없으면 403 대신 404 → 다른 사람 파일의 존재 여부도 노출하지 않는다
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
         Resource resource = fileStorage.load(attachment.getStorageKey());
+        // 클라이언트가 보낸 Content-Type 은 위조 가능(예: text/html)하므로 다운로드는 항상 octet-stream 으로 고정한다
         return ResponseEntity.ok()
-                .contentType(attachment.getContentType() != null
-                        ? MediaType.parseMediaType(attachment.getContentType())
-                        : MediaType.APPLICATION_OCTET_STREAM)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(attachment.getOriginalName(), StandardCharsets.UTF_8).build().toString())
                 .body(resource);

@@ -12,10 +12,12 @@ import com.project.template.common.util.DateTimeUtils;
 import com.project.template.config.properties.AppProperties;
 import com.project.template.security.JwtTokenProvider;
 import com.project.template.security.JwtTokenProvider.IssuedToken;
+import com.project.template.security.SecurityMetrics;
 import com.project.template.user.PasswordPolicy;
 import com.project.template.user.User;
 import com.project.template.user.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,18 +33,27 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final AppProperties.Jwt jwtProps;
     private final AppProperties.Login loginProps;
+    private final SecurityMetrics securityMetrics;
     /** 없는 아이디도 bcrypt 비교를 한 번 해서 응답 시간으로 계정 존재 여부가 드러나지 않게 한다 */
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
                        AppProperties properties) {
+        this(userRepository, refreshTokenRepository, passwordEncoder, jwtTokenProvider, properties, SecurityMetrics.noop());
+    }
+
+    @Autowired
+    public AuthService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
+                       PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
+                       AppProperties properties, SecurityMetrics securityMetrics) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.jwtProps = properties.jwt();
         this.loginProps = properties.login();
+        this.securityMetrics = securityMetrics;
         this.dummyPasswordHash = passwordEncoder.encode(HashUtils.randomToken(16));
     }
 
@@ -56,20 +67,24 @@ public class AuthService {
         if (user == null) {
             // 계정 존재 여부를 노출하지 않도록 같은 메시지 + 같은 비용(bcrypt 1회)
             passwordEncoder.matches(rawPassword, dummyPasswordHash);
+            securityMetrics.recordLoginFailure("unknown_user");
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         LocalDateTime now = DateTimeUtils.now();
         if (user.isLocked(now)) {
             // 잠김도 없는 아이디·틀린 비밀번호와 같은 응답·같은 비용 - 다르면 잠김으로 계정 존재 여부가 드러난다
             passwordEncoder.matches(rawPassword, dummyPasswordHash);
+            securityMetrics.recordLoginFailure("locked");
             log.warn("[Login] locked loginId={} until={}", loginId, user.getLockedUntil());
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         if (!matchesOrRecordFailure(user, rawPassword, now)) {
+            securityMetrics.recordLoginFailure("invalid_password");
             log.warn("[Login] password mismatch loginId={}", loginId);
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
         if (!user.isEnabled()) {
+            securityMetrics.recordLoginFailure("disabled");
             throw new BusinessException(CommonErrorCode.DISABLED_USER);
         }
         user.clearLoginFailures();
@@ -96,6 +111,7 @@ public class AuthService {
             // 다른 쪽이 이미 이 토큰으로 갱신했다 - 어느 쪽이 탈취자인지 모르므로 그 사용자의 세션을 모두 끊는다
             refreshTokenRepository.deleteAllByUserId(stored.getUserId());
             userRepository.findById(stored.getUserId()).ifPresent(User::endAllSessions);
+            securityMetrics.recordRefreshReuseDetected();
             log.warn("[Auth] rotated refresh token reused after grace - all sessions revoked userId={}", stored.getUserId());
             throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);
         }
