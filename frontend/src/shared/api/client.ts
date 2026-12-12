@@ -36,22 +36,37 @@ export function postWithoutToken<T>(url: string, body?: unknown): Promise<T> {
     .then(unwrap<T>, (e: unknown) => Promise.reject(toApiError(e)))
 }
 
-/** refresh 도중 로그아웃된 경우 (프론트 전용 코드) */
-const SESSION_ENDED = 'SESSION_ENDED'
-
 /** 백엔드 CommonErrorCode.PASSWORD_CHANGE_REQUIRED */
 const PASSWORD_CHANGE_REQUIRED = 'A103'
 
+type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean; _sessionEpoch?: number }
+
+function sessionEnded() {
+  return new ApiError({ status: 401, code: 'SESSION_ENDED', message: '이전 세션이 종료되었습니다.' })
+}
+
+export function assertCurrentSession(epoch: number) {
+  if (useAuthStore.getState().sessionEpoch !== epoch) throw sessionEnded()
+}
+
 http.interceptors.request.use((config) => {
+  const request = config as RetryableConfig
+  const { accessToken, sessionEpoch } = useAuthStore.getState()
+  request._sessionEpoch ??= sessionEpoch
+  assertCurrentSession(request._sessionEpoch)
   config.headers.set(TRACE_ID_HEADER, newTraceId())
-  const token = useAuthStore.getState().accessToken
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`)
+  if (accessToken) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`)
   }
   return config
 })
 
-let refreshPromise: Promise<string> | null = null
+let pendingRefresh: { epoch: number; promise: Promise<string> } | undefined
+
+/** 로그아웃 요청에 갱신된 쿠키가 실리도록 이미 시작한 갱신의 응답을 기다린다. */
+export async function waitForPendingRefresh(): Promise<void> {
+  await pendingRefresh?.promise.catch(() => {})
+}
 
 /** refresh 실패가 "세션 끝"(토큰 거부 401·403)인지 - 아니면 일시 장애라 다시 시도할 수 있다 */
 export function isSessionRejected(error: unknown): boolean {
@@ -60,38 +75,35 @@ export function isSessionRejected(error: unknown): boolean {
 
 /** access token 재발급. 동시에 여러 401 이 와도 refresh 요청은 1번만 보낸다 */
 export function refreshAccessToken(): Promise<string> {
-  if (!refreshPromise) {
-    const startedEpoch = useAuthStore.getState().sessionEpoch
-    refreshPromise = postWithoutToken<TokenResponse>('/api/auth/refresh')
-      .then((data) => {
-        if (useAuthStore.getState().sessionEpoch !== startedEpoch) {
-          // refresh 중에 로그아웃(세션 삭제)됐다 - 늦게 온 응답으로 세션을 되살리지 않는다
-          throw new ApiError({ status: 401, code: SESSION_ENDED, message: '로그아웃되었습니다.' })
-        }
-        useAuthStore.getState().setSession(data.accessToken, data.user)
-        return data.accessToken
-      })
-      .catch((e: unknown) => {
-        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다.
-        // refresh 중에 세션이 이미 바뀌었으면(로그아웃·다른 로그인) 건드리지 않는다 - 로그아웃 표시나 새 세션을 지우게 된다
-        if (isSessionRejected(e) && useAuthStore.getState().sessionEpoch === startedEpoch) {
-          useAuthStore.getState().clear()
-        }
-        throw e
-      })
-      .finally(() => {
-        refreshPromise = null
-      })
-  }
-  return refreshPromise
-}
+  const { sessionEpoch, loggedOut } = useAuthStore.getState()
+  if (loggedOut) return Promise.reject(sessionEnded())
+  if (pendingRefresh?.epoch === sessionEpoch) return pendingRefresh.promise
 
-type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+  const promise = postWithoutToken<TokenResponse>('/api/auth/refresh')
+    .then((data) => {
+      assertCurrentSession(sessionEpoch)
+      useAuthStore.getState().setSession(data.accessToken, data.user, { refresh: true })
+      return data.accessToken
+    })
+    .catch((error: unknown) => {
+      assertCurrentSession(sessionEpoch)
+      // 서버가 거부했을 때만 세션을 끝낸다. 일시적인 네트워크 오류·5xx에는 쿠키가 유효할 수 있다.
+      if (isSessionRejected(error)) useAuthStore.getState().clear()
+      throw error
+    })
+    .finally(() => {
+      if (pendingRefresh?.promise === promise) pendingRefresh = undefined
+    })
+  pendingRefresh = { epoch: sessionEpoch, promise }
+  return promise
+}
 
 http.interceptors.response.use(
   (res) => res,
   async (error: AxiosError<ApiResponse<unknown>>) => {
     const original = error.config as RetryableConfig | undefined
+    const epoch = original?._sessionEpoch
+    if (epoch !== undefined) assertCurrentSession(epoch)
 
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true
@@ -104,6 +116,7 @@ http.interceptors.response.use(
       return http(original)
     }
     const apiError = await toApiErrorAsync(error)
+    if (epoch !== undefined) assertCurrentSession(epoch)
     onApiError(apiError)
     return Promise.reject(apiError)
   },

@@ -1,7 +1,7 @@
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
 import { useAuthStore } from '@/shared/auth/authStore'
-import { onApiError, refreshAccessToken } from './client'
+import { assertCurrentSession, onApiError, refreshAccessToken } from './client'
 import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER } from './types'
 
 /**
@@ -32,15 +32,19 @@ interface SseEvent {
 }
 
 export async function streamSse(path: string, body: unknown, { onDelta, signal }: StreamOptions): Promise<void> {
+  const epoch = useAuthStore.getState().sessionEpoch
   let res = await send(path, body, signal)
   if (res.status === 401) {
     void res.body?.cancel().catch(() => {}) // 읽지 않은 401 본문의 연결을 바로 놓는다 (정리를 기다리지는 않는다)
+    assertCurrentSession(epoch)
     await refreshAccessToken() // 실패하면 세션 정리 후 ApiError 로 reject
+    assertCurrentSession(epoch)
     res = await send(path, body, signal)
   }
   if (!res.ok || !res.body) {
     const error = await errorFromResponse(res)
     signal?.throwIfAborted() // 에러 본문을 읽다가 중지됐으면 HTTP 에러가 아니라 중지
+    assertCurrentSession(epoch)
     onApiError(error)
     throw error
   }
