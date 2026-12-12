@@ -12,7 +12,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { useListSearch } from '@/shared/hooks/useListSearch'
+import { parseBooleanParam, parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/shared/auth/authStore'
@@ -22,6 +22,15 @@ import { UserCreateDialog } from './UserCreateDialog'
 import { ROLE_LABEL, USER_ROLES, type UserRole, type UserRow, type UserSearch } from './types'
 
 const INITIAL_SEARCH: UserSearch = { keyword: '', role: undefined, enabled: undefined }
+const USER_PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as const }
+
+function parseUserSearch(params: URLSearchParams, defaults: UserSearch): UserSearch {
+  return {
+    keyword: params.get('keyword') ?? defaults.keyword,
+    role: parseEnumParam(params.get('role'), USER_ROLES) ?? defaults.role,
+    enabled: parseBooleanParam(params.get('enabled')) ?? defaults.enabled,
+  }
+}
 
 type ConfirmAction = { kind: UserAction; row: UserRow } | { kind: 'role'; row: UserRow; role: UserRole }
 
@@ -63,8 +72,9 @@ export default function UserAdminPage() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
     () => INITIAL_SEARCH,
     {
-      page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+      page: USER_PAGE,
       normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+      parse: parseUserSearch,
     },
   )
   const [createOpen, setCreateOpen] = useState(false)

@@ -17,6 +17,7 @@ import {
   PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
 } from '@/shared/lib/password'
 import { changePassword } from './api'
+import { safeRedirectPath } from './redirect'
 import { useAuthStore } from '@/shared/auth/authStore'
 
 /** 아이디와 같은지·현재와 같은지는 백엔드 AuthService.changePassword 도 검사한다 */
@@ -44,7 +45,9 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>
 export default function PasswordChangePage() {
   const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
+  const state = useLocation().state as { from?: string; voluntary?: boolean } | null
+  const from = safeRedirectPath(state?.from)
+  const voluntary = Boolean(state?.voluntary && !user?.passwordChangeRequired)
   const mutation = useMutation({
     mutationFn: (v: FormValues) => changePassword(v.currentPassword, v.newPassword),
   })
@@ -63,7 +66,11 @@ export default function PasswordChangePage() {
     try {
       await mutation.mutateAsync(values)
       toast.success('비밀번호를 변경했습니다.')
-      navigate(from, { replace: true })
+      if (voluntary) {
+        navigate(-1)
+      } else {
+        navigate(from, { replace: true })
+      }
     } catch (e) {
       // 서버 필드 오류(A104 현재 비밀번호 · 규칙 위반)를 폼 필드에 매핑. 그 외 토스트는 전역 처리
       applyFieldErrors(e, setError)

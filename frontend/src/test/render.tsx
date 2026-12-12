@@ -20,16 +20,24 @@ type Route = NonNullable<MemoryRouterProps['initialEntries']>[number]
 
 interface Options extends Omit<RenderOptions, 'wrapper'> {
   route?: Route
+  initialEntries?: MemoryRouterProps['initialEntries']
+  initialIndex?: number
   queryClient?: QueryClient
 }
 
 /** QueryClient + Router 를 감싼 render. user-event 인스턴스를 함께 반환 */
-export function renderWithProviders(ui: ReactElement, { route = '/', queryClient, ...options }: Options = {}) {
+export function renderWithProviders(
+  ui: ReactElement,
+  { route = '/', initialEntries, initialIndex, queryClient, ...options }: Options = {},
+) {
   const client = queryClient ?? createTestQueryClient()
+  const entries = initialEntries ?? [route]
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+        <MemoryRouter initialEntries={entries} initialIndex={initialIndex}>
+          {children}
+        </MemoryRouter>
       </QueryClientProvider>
     )
   }

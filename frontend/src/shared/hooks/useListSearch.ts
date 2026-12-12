@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import type { SortingState } from '@tanstack/react-table'
+import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 
@@ -8,12 +9,98 @@ interface Options<T> {
   page?: PageParams
   /** 검색 버튼을 누를 때 폼 값 정리 (예: 공백 trim) */
   normalize?: (form: T) => T
+  /** URL 쿼리 → 검색 조건 복원 (boolean·enum 등 커스텀 파싱이 필요할 때 지정) */
+  parse?: (params: URLSearchParams, defaults: T) => T
 }
 
 const FIRST_PAGE: PageParams = { page: 0, size: 20 }
+const RESERVED_PAGE_KEYS = new Set(['page', 'size', 'sort', 'direction'])
+
+/** URL 쿼리에서 허용된 enum 값만 복원한다 */
+export function parseEnumParam<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
+  return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
+}
+
+/** URL 쿼리에서 boolean 값을 복원한다 ('true' | 'false') */
+export function parseBooleanParam(value: string | null): boolean | undefined {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return undefined
+}
+
+function parseNonNegativeInt(value: string | null, fallback: number): number {
+  if (value === null || !/^\d+$/.test(value)) return fallback
+  const n = Number(value)
+  return Number.isSafeInteger(n) ? n : fallback
+}
+
+function parsePositiveInt(value: string | null, fallback: number): number {
+  const n = parseNonNegativeInt(value, fallback)
+  return n > 0 ? n : fallback
+}
+
+function defaultParseSearch<T extends object>(params: URLSearchParams, defaults: T): T {
+  const next = { ...defaults } as Record<string, unknown>
+  for (const key of Object.keys(defaults)) {
+    if (RESERVED_PAGE_KEYS.has(key) || !params.has(key)) continue
+    const raw = params.get(key)
+    const def = next[key]
+    if (typeof def === 'boolean') {
+      next[key] = parseBooleanParam(raw) ?? def
+    } else if (raw !== null) {
+      next[key] = raw
+    }
+  }
+  return next as T
+}
+
+function parsePageParams(params: URLSearchParams, defaults: PageParams): PageParams {
+  const page = parseNonNegativeInt(params.get('page'), defaults.page)
+  const size = parsePositiveInt(params.get('size'), defaults.size)
+  if (!defaults.sort) return { page, size }
+  const sort = params.get('sort') || defaults.sort
+  const rawDir = params.get('direction')
+  const direction: 'ASC' | 'DESC' =
+    rawDir === 'ASC' || rawDir === 'DESC' ? rawDir : (defaults.direction ?? 'DESC')
+  return { page, size, sort, direction }
+}
+
+function buildSearchParams<T extends object>(
+  search: T,
+  defaults: T,
+  page: PageParams,
+  defaultPage: PageParams,
+): URLSearchParams {
+  const params = new URLSearchParams()
+  const searchRecord = search as Record<string, unknown>
+  const defaultRecord = defaults as Record<string, unknown>
+
+  for (const key of Object.keys(defaultRecord)) {
+    if (RESERVED_PAGE_KEYS.has(key)) continue
+    const value = searchRecord[key]
+    const def = defaultRecord[key]
+    if (value === def) continue
+    if (value === undefined || value === null || value === '') {
+      // 기본값이 비어 있지 않았는데 명시적으로 비운 경우에만 빈 문자열로 기록
+      if (def !== undefined && def !== null && def !== '') params.set(key, '')
+      continue
+    }
+    params.set(key, String(value))
+  }
+
+  if (page.page !== defaultPage.page) params.set('page', String(page.page))
+  if (page.size !== defaultPage.size) params.set('size', String(page.size))
+  if (defaultPage.sort) {
+    const defaultDir = defaultPage.direction ?? 'DESC'
+    if (page.sort && page.sort !== defaultPage.sort) params.set('sort', page.sort)
+    if (page.direction && page.direction !== defaultDir) params.set('direction', page.direction)
+  }
+  return params
+}
 
 /**
  * 목록 화면의 검색폼(form) · 적용된 검색 조건(search) · 페이지 상태.
+ * 적용된 조건과 페이지는 URL 쿼리스트링과 동기화되어 새로고침·뒤로가기 시에도 상태가 유지된다.
  * 검색·초기화는 첫 페이지로 간다. tableProps 는 DataTable 에 그대로 펼친다.
  * <pre>
  * const { form, setForm, search, pageParams, onSearch, onReset, tableProps } =
@@ -21,35 +108,64 @@ const FIRST_PAGE: PageParams = { page: 0, size: 20 }
  * &lt;DataTable columns={columns} data={...} totalElements={...} {...tableProps} /&gt;
  * </pre>
  */
-export function useListSearch<T>(initialSearch: () => T, { page = FIRST_PAGE, normalize }: Options<T> = {}) {
-  const [form, setForm] = useState<T>(initialSearch)
-  const [search, setSearch] = useState<T>(form)
-  const [pageParams, setPageParams] = useState<PageParams>(page)
-  const toFirstPage = () => setPageParams((p) => ({ ...p, page: 0 }))
+export function useListSearch<T extends object>(
+  initialSearch: () => T,
+  { page: defaultPage = FIRST_PAGE, normalize, parse }: Options<T> = {},
+) {
+  const [defaults] = useState<T>(initialSearch)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchKey = searchParams.toString()
+
+  const search = useMemo(() => {
+    const params = new URLSearchParams(searchKey)
+    return parse ? parse(params, defaults) : defaultParseSearch(params, defaults)
+  }, [searchKey, defaults, parse])
+
+  const pageParams = useMemo(
+    () =>
+      parsePageParams(new URLSearchParams(searchKey), {
+        page: defaultPage.page,
+        size: defaultPage.size,
+        sort: defaultPage.sort,
+        direction: defaultPage.direction,
+      }),
+    [searchKey, defaultPage.page, defaultPage.size, defaultPage.sort, defaultPage.direction],
+  )
+
+  const [form, setForm] = useState<T>(search)
+  const [prevSearchKey, setPrevSearchKey] = useState(searchKey)
+  if (prevSearchKey !== searchKey) {
+    setPrevSearchKey(searchKey)
+    setForm(search)
+  }
+
+  const updateUrl = (nextSearch: T, nextPage: PageParams) => {
+    setSearchParams(buildSearchParams(nextSearch, defaults, nextPage, defaultPage), { replace: true })
+  }
 
   const onSearch = (e?: FormEvent) => {
     e?.preventDefault()
-    setSearch(normalize ? normalize(form) : form)
-    toFirstPage()
+    const next = normalize ? normalize(form) : form
+    setForm(next)
+    updateUrl(next, { ...pageParams, page: 0 })
   }
 
   const onReset = () => {
     const initial = initialSearch()
     setForm(initial)
-    setSearch(initial)
-    toFirstPage()
+    updateUrl(initial, { ...defaultPage, page: 0 })
   }
 
-  const defaultSort = page.sort
+  const defaultSort = defaultPage.sort
   const tableProps = {
     pageIndex: pageParams.page,
     pageSize: pageParams.size,
-    onPageChange: (pageIndex: number) => setPageParams((p) => ({ ...p, page: pageIndex })),
-    onPageSizeChange: (size: number) => setPageParams((p) => ({ ...p, size, page: 0 })),
+    onPageChange: (pageIndex: number) => updateUrl(search, { ...pageParams, page: pageIndex }),
+    onPageSizeChange: (size: number) => updateUrl(search, { ...pageParams, size, page: 0 }),
     ...(defaultSort
       ? {
           sorting: toSorting(pageParams),
-          onSortingChange: (sorting: SortingState) => setPageParams((p) => withSorting(p, sorting, defaultSort)),
+          onSortingChange: (sorting: SortingState) => updateUrl(search, withSorting(pageParams, sorting, defaultSort)),
         }
       : {}),
   }

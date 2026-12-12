@@ -10,7 +10,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { useListSearch } from '@/shared/hooks/useListSearch'
+import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { AFTER_RUN_POLL_MS, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
@@ -28,12 +28,22 @@ import {
 
 const INITIAL_SEARCH: BatchExecutionSearch = { jobName: undefined, status: undefined, from: '', to: '' }
 
+function parseBatchSearch(params: URLSearchParams, defaults: BatchExecutionSearch): BatchExecutionSearch {
+  return {
+    jobName: params.get('jobName') || defaults.jobName,
+    status: parseEnumParam(params.get('status'), BATCH_STATUSES) ?? defaults.status,
+    from: params.get('from') ?? defaults.from,
+    to: params.get('to') ?? defaults.to,
+  }
+}
+
 type RunTarget = { job: BatchJobInfo; initial?: Record<string, string> }
 
 /** 배치 관리 (ADMIN) - 수동 실행(선언한 입력값 폼), 정기·수동 실행 이력, 상세·다시 실행·멈춘 실행 정리. 권한은 백엔드가 강제 */
 export default function BatchAdminPage() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
     () => INITIAL_SEARCH,
+    { parse: parseBatchSearch },
   )
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)

@@ -10,7 +10,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { useListSearch } from '@/shared/hooks/useListSearch'
+import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/form'
@@ -27,6 +27,16 @@ import {
 } from './types'
 
 const INITIAL_SEARCH: NoticeSearch = { keyword: '', category: undefined, from: '', to: '' }
+const NOTICE_PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as const }
+
+function parseNoticeSearch(params: URLSearchParams, defaults: NoticeSearch): NoticeSearch {
+  return {
+    keyword: params.get('keyword') ?? defaults.keyword,
+    category: parseEnumParam(params.get('category'), NOTICE_CATEGORIES) ?? defaults.category,
+    from: params.get('from') ?? defaults.from,
+    to: params.get('to') ?? defaults.to,
+  }
+}
 
 /**
  * [샘플] 목록 화면 표준 구성
@@ -37,8 +47,9 @@ export default function NoticeListPage() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
     () => INITIAL_SEARCH,
     {
-      page: { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' },
+      page: NOTICE_PAGE,
       normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
+      parse: parseNoticeSearch,
     },
   )
 

@@ -55,9 +55,22 @@ describe('LoginPage', () => {
     expect(useAuthStore.getState().accessToken).toBe('tok')
   })
 
+  it('shows a spinner while the session is being restored', () => {
+    useAuthStore.setState({ accessToken: null, user: null, status: 'initializing', loggedOut: false })
+    renderLogin()
+    expect(screen.getByRole('status', { name: 'loading' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '로그인' })).not.toBeInTheDocument()
+  })
+
   it('redirects away when already authenticated', () => {
     useAuthStore.getState().setSession('tok', testUser)
     renderLogin()
+    expect(screen.getByText('home')).toBeInTheDocument()
+  })
+
+  it('falls back to home when state.from is not a safe internal path', () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    renderLogin({ from: '//evil.example.com' })
     expect(screen.getByText('home')).toBeInTheDocument()
   })
 })

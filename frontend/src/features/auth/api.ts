@@ -14,7 +14,7 @@ export async function logout(): Promise<void> {
   try {
     await postWithoutToken<void>('/api/auth/logout')
   } finally {
-    useAuthStore.getState().clear()
+    useAuthStore.getState().clear({ loggedOut: true })
   }
 }
 

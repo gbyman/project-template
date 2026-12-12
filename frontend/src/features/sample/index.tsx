@@ -1,8 +1,8 @@
 import { lazy } from 'react'
 import type { RouteObject } from 'react-router'
 import { Bot, LayoutDashboard, Megaphone, Rows3 } from 'lucide-react'
-import { page } from '@/app/page'
-import type { MenuItem } from '@/layouts/menu'
+import { page } from '@/shared/components/page'
+import type { MenuItem } from '@/shared/components/menu'
 
 /**
  * 샘플 화면 (공지·AI 어시스턴트·대용량 그리드·샘플 대시보드).

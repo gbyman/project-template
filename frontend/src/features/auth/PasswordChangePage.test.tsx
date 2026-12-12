@@ -99,4 +99,27 @@ describe('PasswordChangePage', () => {
     await waitFor(() => expect(useAuthStore.getState().accessToken).toBe('new-token'))
     expect(useAuthStore.getState().user?.passwordChangeRequired).toBe(false)
   })
+
+  it('navigates back to the previous page on voluntary password change', async () => {
+    useAuthStore.getState().setSession('old-token', testUser)
+    server.use(
+      http.post('/api/auth/password', () =>
+        ok({ accessToken: 'new-token', expiresIn: 1800, user: testUser }),
+      ),
+    )
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route element={<ProtectedRoute />}>
+          <Route path="/notices" element={<p>notices page</p>} />
+          <Route path="/password" element={<PasswordChangePage />} />
+        </Route>
+      </Routes>,
+      {
+        initialEntries: ['/notices', { pathname: '/password', state: { from: '/notices', voluntary: true } }],
+        initialIndex: 1,
+      },
+    )
+    await fill(user, 'Current1234!', 'NewPass1234!')
+    expect(await screen.findByText('notices page')).toBeInTheDocument()
+  })
 })

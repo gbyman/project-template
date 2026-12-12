@@ -39,10 +39,16 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByText('items')).not.toBeInTheDocument()
   })
 
-  it('redirects anonymous users to login, remembering the original path', () => {
+  it('redirects anonymous users to login, remembering the original path including hash', () => {
     useAuthStore.getState().clear()
+    renderRoutes('/items?keyword=점검#top')
+    expect(screen.getByText('login page (from: /items?keyword=점검#top)')).toBeInTheDocument()
+  })
+
+  it('does not remember previous path after an explicit logout', () => {
+    useAuthStore.getState().clear({ loggedOut: true })
     renderRoutes('/items?keyword=점검')
-    expect(screen.getByText('login page (from: /items?keyword=점검)')).toBeInTheDocument()
+    expect(screen.getByText('login page (from: )')).toBeInTheDocument()
   })
 
   it('renders the page for authenticated users', () => {

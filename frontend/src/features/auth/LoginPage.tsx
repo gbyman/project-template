@@ -6,10 +6,12 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
+import { Spinner } from '@/shared/ui/skeleton'
 import { FormField } from '@/shared/components/FormField'
 import { env } from '@/shared/config/env'
 import { isApiError } from '@/shared/api/types'
 import { login } from './api'
+import { safeRedirectPath } from './redirect'
 import { useAuthStore } from '@/shared/auth/authStore'
 
 const schema = z.object({
@@ -30,8 +32,15 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { loginId: '', password: '' } })
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const from = safeRedirectPath((location.state as { from?: string } | null)?.from)
 
+  if (status === 'initializing') {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Spinner className="size-8" />
+      </div>
+    )
+  }
   if (status === 'authenticated') {
     return <Navigate to={from} replace />
   }

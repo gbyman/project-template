@@ -9,7 +9,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { useListSearch } from '@/shared/hooks/useListSearch'
+import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
 import { useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
@@ -26,6 +26,17 @@ function initialSearch(): AuditLogSearch {
   return { from: daysAgo(6), to: today(), actor: '', action: undefined, result: undefined, target: '' }
 }
 
+function parseAuditSearch(params: URLSearchParams, defaults: AuditLogSearch): AuditLogSearch {
+  return {
+    from: params.get('from') ?? defaults.from,
+    to: params.get('to') ?? defaults.to,
+    actor: params.get('actor') ?? defaults.actor,
+    action: params.get('action') || defaults.action,
+    result: parseEnumParam(params.get('result'), AUDIT_RESULTS) ?? defaults.result,
+    target: params.get('target') ?? defaults.target,
+  }
+}
+
 function formatTarget(row: AuditLogRow): string {
   if (!row.targetType && !row.targetIds) return '-'
   return [row.targetType, row.targetIds].filter(Boolean).join(': ')
@@ -35,6 +46,7 @@ function formatTarget(row: AuditLogRow): string {
 export default function AuditLogPage() {
   const list = useListSearch(initialSearch, {
     normalize: (f) => ({ ...f, actor: f.actor?.trim(), target: f.target?.trim() }),
+    parse: parseAuditSearch,
   })
   const { form, setForm, search, pageParams, tableProps } = list
   const { data, isFetching } = useAuditLogs(search, pageParams)

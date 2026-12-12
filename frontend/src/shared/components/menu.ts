@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 
-/** 사이드바 메뉴 항목 */
+/** 사이드바·모바일 드로어 메뉴 항목 */
 export interface MenuItem {
   to: string
   label: string

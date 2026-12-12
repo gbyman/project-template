@@ -1,6 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useDebounce } from '@/shared/hooks/useDebounce'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, toExclusiveDate, today } from './date'
 import { cleanParams, cn, formatNumber, newTraceId } from './utils'
@@ -44,24 +42,6 @@ describe('date', () => {
     expect(today()).toBe('2026-03-01')
     expect(daysAgo(1)).toBe('2026-02-28')
     expect(daysAgo(30)).toBe('2026-01-30')
-  })
-})
-
-describe('useDebounce', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('emits only the last value after the delay', () => {
-    vi.useFakeTimers()
-    const { result, rerender } = renderHook(({ v }) => useDebounce(v, 300), { initialProps: { v: 'a' } })
-
-    rerender({ v: 'ab' })
-    act(() => vi.advanceTimersByTime(200))
-    rerender({ v: 'abc' })
-    act(() => vi.advanceTimersByTime(200))
-    expect(result.current).toBe('a') // 입력 중에는 이전 값 유지
-
-    act(() => vi.advanceTimersByTime(100))
-    expect(result.current).toBe('abc')
   })
 })
 

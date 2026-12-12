@@ -4,6 +4,8 @@ import { Button } from '@/shared/ui/button'
 interface Props {
   children: ReactNode
   fallback?: ReactNode
+  /** 값이 바뀌면 에러 상태를 초기화한다 (예: location.key — 뒤로가기·메뉴 이동 시 에러 화면 탈출) */
+  resetKey?: string | number
 }
 
 interface State {
@@ -16,6 +18,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { error }
+  }
+
+  componentDidUpdate(prevProps: Props) {
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ error: null })
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
