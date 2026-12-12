@@ -13,7 +13,7 @@ public enum CommonErrorCode implements ErrorCode {
     // 401 / 403
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "A001", "인증이 필요합니다."),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "A002", "인증이 만료되었습니다."),
-    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "A003", "아이디 또는 비밀번호가 올바르지 않습니다."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "A003", "아이디 또는 비밀번호가 올바르지 않습니다. 여러 번 틀리면 잠시 로그인할 수 없습니다."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "A004", "다시 로그인해 주세요."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "A100", "접근 권한이 없습니다."),
     DISABLED_USER(HttpStatus.FORBIDDEN, "A101", "사용이 중지된 계정입니다."),

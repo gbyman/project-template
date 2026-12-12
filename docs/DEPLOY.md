@@ -7,6 +7,7 @@ K8s 로 배포한다면 같은 환경변수·헬스체크를 옮기면 된다 ([
 - Docker Engine + **Docker Compose v2.20 이상** (`depends_on.required`, `up --wait-timeout` 사용)
 - 사용자는 HTTPS 로 접속하는 것이 기본. TLS 는 앞단 LB/리버스 프록시(또는 고객 인프라)가 종단한다
 - TLS 를 종단하는 앞단은 브라우저의 `Host`(비표준 포트 포함)를 유지하고 `X-Forwarded-Proto` 를 실제 외부 스킴으로 덮어쓴다. nginx 에 연결하는 앞단의 IP/CIDR 은 `TRUSTED_PROXIES` 에 지정한다
+- backend(:8080)는 외부에 열지 않는다. backend 는 `X-Forwarded-For` 를 그대로 믿고(`server.forward-headers-strategy: framework`) 그 값을 감사 기록의 접속 IP 로 남긴다 - 동봉한 nginx 는 이 헤더를 실제 사용자 IP 로 덮어쓴다. nginx 를 거치지 않는 경로(다른 ingress 등)를 만들면 그 앞단도 `X-Forwarded-For` 를 덧붙이지 말고 덮어써야 한다
 - 폐쇄망이면 [AIRGAP.md](AIRGAP.md) 대로 이미지·의존성 준비
 
 ## 구성
@@ -131,7 +132,21 @@ make prod-restore-check BACKUP_DIR=/mnt/backup/app-2026-12-12
   - 삭제한 날짜·범위·작업자, 삭제 후 남은 첫 행 번호(#id)를 별도 문서(변경 관리 기록)에 남긴다.
     그 첫 행은 앞 행이 없어져 무결성 확인에서 늘 "#id 부터 맞지 않음"으로 보인다 — 기록해 둔 번호와 같으면 정상 삭제다.
     그 행이 든 기간은 이 표시가 먼저 나오므로, 삭제 직후 남은 기간을 한 번 확인해 다른 이상이 없는지 점검 문서에 함께 남긴다
-- 외부 WORM 저장소·SIEM 으로 보내야 하면 `audit_log` 를 주기적으로 내보내는 배치를 추가한다 (템플릿에는 없음)
+
+### 감사 로그 외부 보관
+
+`.env.prod`에 `AUDIT_ARCHIVE_ENABLED=true`를 지정하고 `make prod-up`으로 적용한다. 기본 대상은 DB·첨부파일과 분리된 `audit-archive` 볼륨이다. 고객사 수집기가 파일을 가져갈 때는 `AUDIT_ARCHIVE_HOST_PATH`에 백엔드 컨테이너의 앱 사용자가 쓸 수 있는 호스트 절대 경로를 지정한다. 여러 인스턴스는 같은 DB와 같은 보관 경로를 사용한다.
+
+| 설정 | 기본값 | 동작 |
+|---|---|---|
+| `AUDIT_ARCHIVE_ENABLED` | `false` | 활성화하면 예약·수동 내보내기 사용 |
+| `AUDIT_ARCHIVE_CRON` | `0 0 * * * *` | 매시 정각(KST). `-`는 수동 실행만 사용 |
+| `AUDIT_ARCHIVE_ROWS_PER_FILE` | `1000` | 파일당 최대 행 수(1~10,000) |
+
+- 관리자 화면 **배치 관리 → 감사 로그 외부 보관** 또는 `POST /api/admin/batch/audit-archive/async`로 즉시 실행할 수 있다. 배치는 시작 시점의 마지막 ID까지 처리하고, 이후 들어온 행은 다음 실행으로 넘긴다. 성공·실패는 배치 이력 및 백엔드 로그에서 확인한다.
+- `audit-<firstId>-<lastId>.jsonl`의 첫 줄은 `firstId`, `lastId`, `lastHash`를 담은 JSON이다. 이어지는 줄은 ID 순 감사 로그 행이다. 수집기는 게시가 끝난 `*.jsonl`만 가져가고, 첫 줄은 범위 메타데이터로 처리한다.
+- 가장 최근에 게시된 파일을 다음 실행의 기준으로 삼는다. 파일을 다시 쓰지 않으며, 그 파일의 마지막 ID가 DB에서 삭제됐거나 해시가 달라졌으면 이후 내보내기를 중단한다. DB 보관 기간이 지난 행을 정리할 때도 이 마지막 행을 남긴다. 최초 실행 전에 이미 지운 행은 보관 대상에 포함되지 않으며, 실패 시 보관 파일과 DB의 마지막 행을 먼저 대조한다.
+- 로컬 디렉터리는 외부 수집기로 전달할 경로다. 완성된 파일을 원자적으로 게시하려면 파일시스템의 하드 링크가 필요하다. 수집기는 이 경로에서 복사하고 가장 최근 파일을 남겨 둔다. 외부 WORM·SIEM에 직접 쓰려면 `AuditArchiveStore`를 구현하고 `app.audit-archive.store=custom`으로 선택한다. 대상을 바꿀 때는 이미 게시된 범위와 마지막 해시도 이어받는다.
 
 ## 최초 관리자 계정
 운영(prod)에는 시드 계정이 없다. 배포 후 **최초 관리자 1명**을 명령으로 만들고, 나머지 사용자는 그 관리자가 화면에서 등록한다.

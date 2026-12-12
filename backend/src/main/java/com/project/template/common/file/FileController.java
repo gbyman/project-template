@@ -41,6 +41,10 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class FileController {
 
+    /** attachment.original_name · content_type 컬럼 길이 */
+    private static final int MAX_NAME_LENGTH = 255;
+    private static final int MAX_CONTENT_TYPE_LENGTH = 100;
+
     private final FileStorage fileStorage;
     private final AttachmentRepository attachmentRepository;
     private final ObjectProvider<AttachmentAccessPolicy> accessPolicies;
@@ -55,6 +59,9 @@ public class FileController {
             throw new BusinessException(CommonErrorCode.FILE_EMPTY);
         }
         String originalName = file.getOriginalFilename() == null ? "unknown" : file.getOriginalFilename();
+        if (originalName.length() > MAX_NAME_LENGTH) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT, "file", "파일 이름은 %d자까지입니다.".formatted(MAX_NAME_LENGTH));
+        }
         String key;
         try (InputStream in = file.getInputStream()) {
             key = fileStorage.store(in, originalName);
@@ -71,13 +78,14 @@ public class FileController {
         }
     }
 
-    /** 클라이언트가 보낸 Content-Type 은 검증되지 않은 값 → 해석할 수 없으면 octet-stream (다운로드 때 500 방지) */
+    /** 클라이언트가 보낸 Content-Type 은 검증되지 않은 값 → 해석할 수 없거나 컬럼보다 길면 octet-stream (다운로드·저장 때 500 방지) */
     private static String normalizeContentType(String contentType) {
         if (contentType == null) {
             return null;
         }
         try {
-            return MediaType.parseMediaType(contentType).toString();
+            String normalized = MediaType.parseMediaType(contentType).toString();
+            return normalized.length() <= MAX_CONTENT_TYPE_LENGTH ? normalized : MediaType.APPLICATION_OCTET_STREAM_VALUE;
         } catch (InvalidMediaTypeException e) {
             return MediaType.APPLICATION_OCTET_STREAM_VALUE;
         }

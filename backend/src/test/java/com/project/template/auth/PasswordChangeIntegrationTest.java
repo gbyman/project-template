@@ -155,7 +155,9 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
         changePassword(token, DEFAULT_PASSWORD, NEW_PASSWORD)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error.code").value("A102"));
-        login(user.getLoginId(), DEFAULT_PASSWORD).andExpect(status().isTooManyRequests());
+        // 로그인 화면은 잠김을 따로 알리지 않는다 (계정 존재 여부 노출 방지) - 같은 A003
+        login(user.getLoginId(), DEFAULT_PASSWORD).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("A003"));
     }
 
     /** 사용 중지된 사용자가 남은 access token 으로 비밀번호를 바꿔 새 토큰을 계속 받는 것을 막는다 */

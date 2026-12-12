@@ -31,6 +31,16 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('아이디')).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('rejects an id outside the account id format before calling the server (same rule as the backend)', async () => {
+    // 아이디 칸에 잘못 친 비밀번호·개행 등은 서버로 보내지 않는다 (서버도 400 으로 거부)
+    const { user } = renderLogin()
+    await user.type(screen.getByLabelText('아이디'), 'Secret12!')
+    await user.type(screen.getByLabelText('비밀번호'), 'whatever')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByText('아이디는 영문·숫자·._- 3~50자입니다.')).toBeInTheDocument()
+  })
+
   it('shows the server error message on failure', async () => {
     server.use(http.post('/api/auth/login', () => fail(401, 'A003', '아이디 또는 비밀번호가 올바르지 않습니다.')))
     const { user } = renderLogin()

@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class AdminAccountService {
 
     private final UserRepository userRepository;
@@ -25,6 +25,7 @@ public class AdminAccountService {
     private final PasswordEncoder passwordEncoder;
 
     /** 사용 가능한 ADMIN 이 하나도 없을 때만 생성 */
+    @Transactional
     public void createFirstAdmin(String loginId, String name, String rawPassword) {
         if (userRepository.existsByRoleAndEnabledTrue(UserRole.ADMIN)) {
             throw new AdminCommandException(
@@ -38,6 +39,7 @@ public class AdminAccountService {
     }
 
     /** ADMIN 계정 복구: 비밀번호 + 사용 재개 + 잠금 해제 + refresh token 폐기 */
+    @Transactional
     public void resetAdminPassword(String loginId, String rawPassword) {
         User user = userRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new AdminCommandException("없는 아이디입니다: " + loginId));

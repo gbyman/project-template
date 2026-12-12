@@ -28,11 +28,24 @@ describe('downloadFile', () => {
       ),
     )
 
+  it('keeps the blob URL alive until the browser has started the download', async () => {
+    // Safari 등은 click() 뒤 다운로드를 비동기로 시작한다 - 바로 해제하면 실패하거나 빈 파일이 된다
+    respondWith('attachment; filename="report.xlsx"')
+    await downloadFile('/api/files/report')
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock'), { timeout: 3000 })
+  })
+
   it('uses UTF-8 filename* from Content-Disposition (Korean file names)', async () => {
     respondWith(`attachment; filename="report.xlsx"; filename*=UTF-8''${encodeURIComponent('공지사항_목록.xlsx')}`)
     await downloadFile('/api/files/report')
     expect(clicked).toEqual([{ href: 'blob:mock', download: '공지사항_목록.xlsx' }])
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+  })
+
+  it('falls back to the plain filename when filename* is malformed', async () => {
+    respondWith(`attachment; filename="report.xlsx"; filename*=UTF-8''bad%E0%A4%A`)
+    await downloadFile('/api/files/report')
+    expect(clicked).toEqual([{ href: 'blob:mock', download: 'report.xlsx' }])
   })
 
   it('falls back to plain filename', async () => {

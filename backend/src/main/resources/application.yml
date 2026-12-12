@@ -65,7 +65,9 @@ mybatis:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework   # nginx/ingress 뒤에서 X-Forwarded-* 반영
+  # nginx/ingress 뒤에서 X-Forwarded-* 반영. 보낸 쪽을 가리지 않고 믿으므로 backend 를 외부에 열지 말고,
+  # 앞단이 X-Forwarded-For 를 덮어써야 한다 (감사 기록 접속 IP 위조 방지 - docs/DEPLOY.md)
+  forward-headers-strategy: framework
   error:
     include-stacktrace: never
     include-message: never
@@ -124,6 +126,11 @@ app:
     max-body-length: 2048
   file:
     base-path: ${FILE_BASE_PATH:./data/files}
+  audit-archive:
+    enabled: ${AUDIT_ARCHIVE_ENABLED:false}
+    directory: ${AUDIT_ARCHIVE_DIR:}
+    cron: "${AUDIT_ARCHIVE_CRON:0 0 * * * *}"
+    rows-per-file: ${AUDIT_ARCHIVE_ROWS_PER_FILE:1000}
   batch:
     # >>> sample
     notice-archive:

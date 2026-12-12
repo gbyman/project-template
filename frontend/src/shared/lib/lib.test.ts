@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
-import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, toExclusiveDate, today } from './date'
+import { withTimeZone } from '@/test/node'
+import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, minutesSince, toExclusiveDate, today } from './date'
 import { cleanParams, cn, formatNumber, newTraceId } from './utils'
 
 describe('utils', () => {
@@ -37,6 +38,22 @@ describe('utils', () => {
 
 describe('date', () => {
   afterEach(() => vi.useRealTimers())
+
+  it('minutesSince reads server KST time correctly from a browser in another time zone', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T01:10:00Z')) // = KST 10:10
+    withTimeZone('UTC', () => expect(minutesSince('2026-12-05T10:00:04')).toBe(9))
+    withTimeZone('America/Los_Angeles', () => expect(minutesSince('2026-12-05T10:00:04.123456')).toBe(9))
+  })
+
+  it('today and daysAgo follow KST, not the browser time zone', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T16:30:00Z')) // KST 12-06 01:30, LA 12-05 08:30
+    withTimeZone('America/Los_Angeles', () => {
+      expect(today()).toBe('2026-12-06')
+      expect(daysAgo(1)).toBe('2026-12-05')
+    })
+  })
 
   it('formats server LocalDateTime without timezone shift', () => {
     expect(formatDateTime('2026-03-05T09:07:00')).toBe('2026-03-05 09:07')

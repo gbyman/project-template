@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthStore, type AuthUser } from '@/shared/auth/authStore'
+import { trackUnhandledRejections } from '@/test/node'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { fail, ok, server } from '@/test/server'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
@@ -56,5 +57,28 @@ describe('NoticeDetailDialog load failure', () => {
 
     expect(await screen.findByRole('heading', { name: '공지사항을 불러오지 못했습니다' })).toBeInTheDocument()
     expect(screen.getByText(/공지사항을 찾을 수 없습니다/)).toBeInTheDocument()
+  })
+
+  it('keeps the dialog open without an unhandled rejection when delete fails', async () => {
+    const unhandled = trackUnhandledRejections()
+    try {
+      useAuthStore.getState().setSession('tok', testAdmin)
+      server.use(
+        http.get('/api/notices/7', () => ok(notice('someone'))),
+        http.delete('/api/notices/7', () => fail(500, 'C999', '서버 오류가 발생했습니다.')),
+      )
+      const onClose = vi.fn()
+      const { user } = renderWithProviders(<NoticeDetailDialog noticeId={7} onClose={onClose} onEdit={vi.fn()} />)
+      await screen.findByRole('heading', { name: '점검 안내' })
+
+      await user.click(screen.getByRole('button', { name: '삭제' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(unhandled.reasons).toEqual([])
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      unhandled.stop()
+    }
   })
 })

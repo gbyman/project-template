@@ -59,6 +59,7 @@ public class LocalFileStorage implements FileStorage {
             Files.copy(content, target, StandardCopyOption.REPLACE_EXISTING);
             return key;
         } catch (IOException e) {
+            deleteQuietly(target);   // 업로드가 중간에 끊기면 쓰다 만 파일을 남기지 않는다
             throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
         }
     }
@@ -100,5 +101,13 @@ public class LocalFileStorage implements FileStorage {
             throw new BusinessException(CommonErrorCode.FILE_EXTENSION_NOT_ALLOWED);
         }
         return ext.toLowerCase(Locale.ROOT);
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            log.warn("[File] partial file cleanup failed path={}", path, e);
+        }
     }
 }

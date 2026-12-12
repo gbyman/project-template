@@ -132,10 +132,16 @@ export function useListSearch<T extends object>(
     [searchKey, defaultPage.page, defaultPage.size, defaultPage.sort, defaultPage.direction],
   )
 
+  // 검색 조건이 바뀔 때만(조회·초기화·뒤로가기) 폼을 맞춘다 - 페이지·크기·정렬만 바뀌면 입력 중인 값을 지우지 않는다
+  const conditionKey = useMemo(() => {
+    const params = new URLSearchParams(searchKey)
+    RESERVED_PAGE_KEYS.forEach((key) => params.delete(key))
+    return params.toString()
+  }, [searchKey])
   const [form, setForm] = useState<T>(search)
-  const [prevSearchKey, setPrevSearchKey] = useState(searchKey)
-  if (prevSearchKey !== searchKey) {
-    setPrevSearchKey(searchKey)
+  const [prevConditionKey, setPrevConditionKey] = useState(conditionKey)
+  if (prevConditionKey !== conditionKey) {
+    setPrevConditionKey(conditionKey)
     setForm(search)
   }
 

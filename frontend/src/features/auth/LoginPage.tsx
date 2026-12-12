@@ -12,10 +12,11 @@ import { env } from '@/shared/config/env'
 import { isApiError } from '@/shared/api/types'
 import { login } from './api'
 import { safeRedirectPath } from './redirect'
+import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN } from '@/shared/auth/loginId'
 import { useAuthStore } from '@/shared/auth/authStore'
 
 const schema = z.object({
-  loginId: z.string().trim().min(1, '아이디를 입력하세요.'),
+  loginId: z.string().trim().min(1, '아이디를 입력하세요.').regex(LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE),
   password: z.string().min(1, '비밀번호를 입력하세요.'),
 })
 type FormValues = z.infer<typeof schema>
