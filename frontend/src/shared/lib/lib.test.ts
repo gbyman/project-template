@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 import { withTimeZone } from '@/test/node'
-import { daysAgo, formatDate, formatDateTime, formatDateTimeSeconds, minutesSince, toExclusiveDate, today } from './date'
+import {
+  daysAgo,
+  formatDate,
+  formatDateTime,
+  formatDateTimeSeconds,
+  isValidDate,
+  minutesSince,
+  toExclusiveDate,
+  today,
+} from './date'
 import { cleanParams, cn, formatNumber, newTraceId } from './utils'
 
 describe('utils', () => {
@@ -38,6 +47,18 @@ describe('utils', () => {
 
 describe('date', () => {
   afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['2026-12-01', true],
+    ['2024-02-29', true],
+    ['2026-02-30', false],
+    ['2026-13-01', false],
+    ['2026-1-01', false],
+    ['abc', false],
+    ['', false],
+  ])('isValidDate(%s) → %s', (value, expected) => {
+    expect(isValidDate(value)).toBe(expected)
+  })
 
   it('minutesSince reads server KST time correctly from a browser in another time zone', () => {
     vi.useFakeTimers()

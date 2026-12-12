@@ -26,6 +26,11 @@ function nowInKst() {
   return dayjs(now.getTime() + (now.getTimezoneOffset() + KST_OFFSET_MINUTES) * 60_000)
 }
 
+/** yyyy-MM-dd 형식이면서 실제로 있는 날짜인지 (2026-02-30 은 false) - URL 값·배치 입력값 검사가 같이 쓴다 */
+export function isValidDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format('YYYY-MM-DD') === value
+}
+
 /** <input type="date"> 기본값 등 (KST 오늘) */
 export function today(): string {
   return nowInKst().format('YYYY-MM-DD')

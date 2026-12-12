@@ -23,4 +23,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("delete from RefreshToken t where t.expiresAt < :now")
     int deleteExpired(@Param("now") LocalDateTime now);
+
+    /** 토큰 주인의 아이디 (로그아웃 감사 기록용) - 토큰·사용자를 따로 읽지 않고 한 번에 */
+    @Query("select u.loginId from RefreshToken t join User u on u.id = t.userId where t.tokenHash = :tokenHash")
+    Optional<String> findOwnerLoginId(@Param("tokenHash") String tokenHash);
 }

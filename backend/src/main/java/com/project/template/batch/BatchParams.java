@@ -9,6 +9,7 @@ import java.util.Set;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.Texts;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 
@@ -38,7 +39,7 @@ public final class BatchParams {
         }
         JobParametersBuilder builder = new JobParametersBuilder();
         for (BatchParam spec : specs) {
-            String value = blankToNull(query.get(spec.name()));
+            String value = Texts.blankToNull(query.get(spec.name()));
             if (value == null) {
                 value = spec.defaultValue();
             }
@@ -122,10 +123,6 @@ public final class BatchParams {
         } catch (DateTimeParseException e) {
             throw invalid(spec.name(), "날짜 형식(yyyy-MM-dd)이 아닙니다.");
         }
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
     }
 
     private static BusinessException invalid(String field, String reason) {
