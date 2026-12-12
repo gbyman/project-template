@@ -15,7 +15,7 @@
 - [ ] 고객 DB 연결 정보로 `DB_URL` 설정, Flyway 적용 확인 (`flyway_schema_history`)
 
 ## Week 1
-- [ ] 고객사 인증 연동 (SSO 면 `SecurityConfig.jwtDecoder` 교체, ARCHITECTURE.md 참고)
+- [ ] 고객사 인증 연동: SSO 면 연결 키(IdP 의 바뀌지 않는 사용자 ID)·등록 방식·역할 기준을 정하고 ARCHITECTURE.md "SSO 연동" 의 방식 A(권장)/B 로 구현 → "연동 후 확인" 항목 점검
 <!-- >>> sample -->
 - [ ] 첫 도메인: 샘플 `sample/notice`(backend) · `features/sample/notice`(frontend) 복사 → 고객 업무로 변경 → 빌드·테스트 통과
 - [ ] 샘플 삭제: `make remove-samples DRY_RUN=1` 로 확인 → `make remove-samples` → `git diff` 확인, 백엔드·프론트 검사 후 커밋

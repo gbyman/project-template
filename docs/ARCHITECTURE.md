@@ -55,9 +55,43 @@ GlobalExceptionHandler 모든 예외 → ApiResponse.fail(code, message, fieldEr
 [로그아웃] POST /api/auth/logout → DB refresh 삭제 + cookie 만료 → 프론트 쿼리 캐시 비움 (로그인 사용자가 바뀌면 항상)
 ```
 
-고객사 SSO 연동 시
-- **OIDC** (Keycloak, Entra ID, Okta): `SecurityConfig.jwtDecoder` → `NimbusJwtDecoder.withIssuerLocation(issuer)`, 로그인 API 제거, 프론트는 OIDC 라이브러리로 교체. `roles` claim 이름만 맞추면 나머지(권한, SecurityUtils, MDC)는 그대로
-- **SAML**: `spring-boot-starter-security-saml2` 추가 후 로그인 성공 시 자체 JWT 발급 (현재 구조 재사용)
+## SSO 연동 (OIDC · SAML)
+
+자체 토큰은 아래 클레임으로 내부 사용자를 가리킨다. 외부 IdP 토큰에는 이 값이 없으므로 **디코더만 바꾸면 동작하지 않는다**.
+
+| 클레임 | 값 | 쓰는 곳 |
+|---|---|---|
+| `sub` | 로그인 ID (`users.login_id`) | `created_by`(JPA Auditing) · `SecurityUtils.isOwnerOrAdmin`(작성자 확인, 첨부 다운로드) · 로그 MDC `userId` · 감사 로그 행위자 |
+| `uid` | 내부 사용자 ID (`users.id`) | `GET /api/auth/me` · 비밀번호 변경 · `ActiveAdminGuard`(관리자 재확인) · 사용자 관리 |
+| `roles` | `["ADMIN"]` 등 | `ROLE_xxx` 권한 (`/api/admin/**`, `@PreAuthorize`) |
+| `pwc` | 비밀번호 변경 필요 | `PasswordChangeRequiredFilter` (SSO 면 쓰지 않음) |
+
+**외부 계정 ↔ 내부 사용자 연결** — 두 방식 모두 먼저 정한다
+- 연결 키는 IdP 에서 **바뀌지 않는 값**: Entra ID `oid`, Keycloak `sub`, 사번 클레임. 이메일·표시 이름은 바뀔 수 있어 쓰지 않는다
+- 저장 위치: 연결 키를 `login_id` 로 그대로 쓰면 스키마 변경이 없다. 기존 로그인 ID 를 유지해야 하면 새 V 파일로 `users.external_id`(UNIQUE) 를 추가한다
+- 등록 방식: 기본은 **관리자가 미리 등록한 사용자만 허용**(없는 계정 401 + 감사 기록). 첫 로그인 자동 생성(JIT)은 기본 역할 `USER` 로만, 고객사 승인 후에
+- 역할: 고객사가 IdP 그룹/역할로 관리하면 로그인할 때마다 IdP 값으로 `users.role` 을 맞추고, 앱에서 관리하면 사용자 관리 화면 값을 쓴다 (한쪽만 기준으로)
+
+**방식 A (권장): IdP 로그인 → 자체 토큰 발급**
+1. 프론트가 OIDC Authorization Code + PKCE 로 IdP 로그인 → ID 토큰(또는 access token) 획득
+2. 새 공개 API (예: `POST /api/auth/oidc`) 가 IdP 토큰을 그 issuer 의 `JwtDecoder`(`NimbusJwtDecoder.withIssuerLocation`, `aud` = 이 앱의 client id 검증 추가)로 검증
+3. 연결 키로 내부 사용자를 찾아 사용 중지·잠금을 확인한 뒤 기존 `issueTokens(user)` 로 자체 access token + refresh cookie 발급 (감사 기록 `LOGIN`)
+4. 그 뒤로는 지금 구조 그대로: `sub`·`uid`·`roles`, refresh 회전, 로그아웃, 사용 중지 시 refresh 폐기, 감사 로그
+- `PUBLIC_ENDPOINTS` 에 새 API 추가, 로그인 화면은 IdP 로 보내는 버튼으로 교체. `/login`·`/password`·로그인 잠금은 쓰지 않으면 제거
+- SAML 도 같은 방식: `spring-boot-starter-security-saml2` 로그인 성공 처리에서 3번부터 동일
+
+**방식 B: IdP access token 을 API 에서 직접 검증** (게이트웨이가 토큰을 붙여 주는 등 자체 토큰을 둘 수 없을 때)
+- `SecurityConfig.jwtDecoder` → `NimbusJwtDecoder.withIssuerLocation(issuer)` + `aud` 검증, 자체 로그인·refresh API 와 `JwtEncoder` 제거
+- `jwtAuthenticationConverter` 를 바꿔, 요청마다 연결 키로 내부 사용자를 찾아(캐시 권장) `sub` = 로그인 ID, `uid` = 내부 ID, `roles` 를 담은 인증 객체를 만든다. 없거나 사용 중지면 401
+  - 그대로 두면 `sub` 가 IdP 값이 되어 `created_by`·작성자 확인이 IdP ID 기준이 되고, `uid` 가 없어 `/api/auth/me` 등이 401 이 된다
+- IdP 마다 역할 클레임이 다르다: Keycloak `realm_access.roles`, Entra ID `roles`, Okta `groups`
+- 사용 중지해도 이미 발급된 IdP 토큰은 만료까지 유효하다 (위 사용자 확인이 그 차단 지점). 로그아웃은 IdP 세션 종료(end_session) 로
+
+**연동 후 확인**
+- `GET /api/auth/me` 가 내부 사용자 정보를 돌려준다
+- 업무 데이터 등록 후 `created_by` 가 내부 로그인 ID 이고, 작성자 본인은 수정 가능·다른 사용자는 403 (권한 테스트는 `ApiIntegrationTestBase` 로)
+- 관리자 메뉴·`/api/admin/**` 가 IdP 역할대로 열리고 막힌다, 등록되지 않은 IdP 계정은 401
+- 사용 중지한 사용자의 다음 요청(방식 A 는 refresh)이 거부된다, 감사 로그 행위자가 내부 로그인 ID 로 남는다
 
 ## 배치 흐름
 

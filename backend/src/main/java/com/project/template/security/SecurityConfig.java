@@ -54,8 +54,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * </ul>
  *
  * <h3>고객사 SSO 로 바꿀 때</h3>
- * OIDC(Keycloak, Azure AD/Entra ID 등)면 {@link #jwtDecoder} 를 {@code NimbusJwtDecoder.withIssuerLocation(...)} 로 바꾸고
- * 로그인 API 를 제거하면 된다. SAML 은 spring-boot-starter-security-saml2 로 별도 구성.
+ * 디코더만 바꾸면 안 된다: 서비스·감사·JPA Auditing 이 sub(로그인 ID)·uid(내부 사용자 ID) 클레임에 기대고 있다.
+ * 권장은 IdP 토큰을 검증한 뒤 내부 사용자로 찾아 자체 토큰을 발급하는 방식 (docs/ARCHITECTURE.md "SSO 연동").
  */
 @Configuration
 @EnableMethodSecurity
