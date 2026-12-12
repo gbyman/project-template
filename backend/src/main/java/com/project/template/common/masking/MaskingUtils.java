@@ -28,13 +28,18 @@ public final class MaskingUtils {
             "(?<!\\d)(\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01]))[-\\s]?([1-8])\\d{6}(?!\\d)");
     private static final Pattern CARD = Pattern.compile("(?<!\\d)(\\d{4})[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?(\\d{4})(?!\\d)");
     private static final Pattern MOBILE = Pattern.compile("(?<!\\d)(01[016789])[-.\\s]?(\\d{3,4})[-.\\s]?(\\d{4})(?!\\d)");
-    private static final Pattern EMAIL = Pattern.compile("([A-Za-z0-9._%+-]{1,2})[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})");
+    // 로컬 파트는 이어진 글자의 맨 앞에서만 시작(lookbehind)하고 길이를 RFC 한도(64)로 묶는다 -
+    // 안 그러면 긴 글자 줄 뒤의 @ 에서 시작 위치마다 되짚어 시간이 제곱으로 는다 (요청 하나로 CPU 수 초)
+    private static final Pattern EMAIL = Pattern.compile(
+            "(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]{1,2})[A-Za-z0-9._%+-]{0,62}(@[A-Za-z0-9.-]{1,253}\\.[A-Za-z]{2,})");
     /** 값을 남기면 안 되는 이름 (부분 일치: newPassword, accessToken, api_key 등). 로그·감사 로그·검증 오류가 함께 쓴다 */
     private static final String SECRET_WORD = "(?:password|passwd|pwd|token|secret|api_?key|signature)";
     private static final Pattern SECRET_NAME = Pattern.compile(SECRET_WORD, Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_JSON_FIELD = Pattern.compile(
-            // 값 안의 이스케이프된 따옴표(\")에서 멈추지 않는다 - 멈추면 그 뒤가 로그에 남는다
-            "(\"\\w*" + SECRET_WORD + "\\w*\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)*(\")", Pattern.CASE_INSENSITIVE);
+            // 값 안의 이스케이프된 따옴표(\")에서 멈추지 않는다 - 멈추면 그 뒤가 로그에 남는다.
+            // 소유 수량자(*+)로 쓴다: (a|b)* 형태는 글자마다 재귀해 긴 값에서 StackOverflowError (감사 기록 유실)
+            "(\"\\w*" + SECRET_WORD + "\\w*\"\\s*:\\s*\")[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+(\")",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern SECRET_QUERY_PARAM = Pattern.compile(
             "(" + SECRET_WORD + "\\w*=)[^&\\s]*", Pattern.CASE_INSENSITIVE);
     private static final Pattern BEARER = Pattern.compile("(Bearer\\s+)[A-Za-z0-9._~+/=-]+");
