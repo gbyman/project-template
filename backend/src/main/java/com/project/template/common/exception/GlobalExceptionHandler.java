@@ -64,7 +64,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BindException.class)
     public ResponseEntity<ApiResponse<Void>> handleBind(BindException e) {
         List<FieldErrorDetail> errors = e.getBindingResult().getFieldErrors().stream()
-                .map(fe -> fieldError(fe.getField(), fe.getDefaultMessage()))
+                // 바인딩 실패(타입 불일치)의 기본 메시지에는 입력값이 들어 있다 → 고정 문구
+                .map(fe -> fieldError(fe.getField(),
+                        fe.isBindingFailure() ? CommonErrorCode.INVALID_TYPE.message() : fe.getDefaultMessage()))
                 .toList();
         return validationFailed(errors);
     }
