@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "gen:api": "openapi-typescript ${API_DOCS_URL:-http://localhost:8080/v3/api-docs} -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.108.7",
     "@testing-library/jest-dom": "^8.0.0",

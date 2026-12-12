@@ -1,0 +1,8 @@
+services:
+  tls-proxy:
+    image: nginx:1.29-alpine
+    ports:
+      - "127.0.0.1::443"
+    volumes:
+      - ./scripts/https-browser/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${HTTPS_TEST_DIR:?}:/etc/nginx/test-tls:ro
