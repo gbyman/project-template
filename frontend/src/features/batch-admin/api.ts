@@ -15,6 +15,7 @@ import {
 /** 배치 관리 (ADMIN) - 실행·정리 후 배치 목록과 이력을 다시 읽는다 */
 export const batchAdminKeys = {
   all: ['admin-batch'] as const,
+  executionLists: () => [...batchAdminKeys.all, 'executions'] as const,
   jobs: () => [...batchAdminKeys.all, 'jobs'] as const,
   jobNames: () => [...batchAdminKeys.all, 'job-names'] as const,
   executions: (search: BatchExecutionSearch, page: PageParams) => [...batchAdminKeys.all, 'executions', search, page] as const,

@@ -1,7 +1,9 @@
 /*
- * 감사 로그 타입 (백엔드 AuditLogDtos 와 같은 모양).
- * `npm run gen:api` 로 생성한 schema.d.ts 의 타입으로 바꿔도 된다.
+ * 감사 로그 타입 - 응답 모양은 `npm run gen:api` 로 생성한 schema.d.ts (백엔드 AuditLogDtos) 에서 가져온다.
  */
+import type { components } from '@/shared/api/schema'
+
+type Schemas = components['schemas']
 
 /** 백엔드 AuditActions 와 같은 코드. 고객사 코드는 라벨이 없으면 코드 그대로 보인다 */
 export const AUDIT_ACTION_LABEL: Record<string, string> = {
@@ -39,22 +41,8 @@ export const AUDIT_RESULT_LABEL: Record<AuditResult, string> = {
   FAILURE: '실패',
 }
 
-export interface AuditLogRow {
-  id: number
-  occurredAt: string
-  actorLoginId: string
-  actorRole: string | null
-  clientIp: string | null
-  traceId: string | null
-  action: string
-  targetType: string | null
-  targetIds: string | null
-  targetCount: number | null
-  reason: string | null
-  result: AuditResult
-  errorCode: string | null
-  detail: string | null
-}
+/** 목록 행 - result 는 백엔드에서 문자열이라 화면의 값 목록으로 좁힌다 */
+export type AuditLogRow = Omit<Schemas['AuditLogRow'], 'result'> & { result: AuditResult }
 
 /** 검색 조건 - to 는 화면에서 고른 끝 날짜(포함). API 로는 다음 날을 toExclusive 로 보낸다 */
 export interface AuditLogSearch {
@@ -66,8 +54,4 @@ export interface AuditLogSearch {
   target?: string
 }
 
-export interface AuditVerifyResult {
-  checked: number
-  valid: boolean
-  firstBrokenId: number | null
-}
+export type AuditVerifyResult = Schemas['AuditVerifyResult']

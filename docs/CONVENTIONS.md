@@ -108,12 +108,15 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - 레벨: 정상 흐름 INFO, 예상된 실패(4xx) WARN, 장애(5xx) ERROR + 스택
 - 모든 로그에 `traceId`, `userId` 자동 포함 (MDC). 배치/스케줄은 `MdcUtils.runWithNewTraceId("batch", ...)`
 - 개인정보/비밀번호/토큰은 로그에 쓰지 않는다. `%mask`/JSON customizer 는 실수 방지용 최후 방어선
+- 개인정보를 응답에 낼 때는 `MaskingSerializers` 로 가린다. 예외: 관리자 사용자 관리(목록·엑셀)의 이름·이메일은 업무상 원문을 보여 준다
+  - 대신 접속기록(`@AuditLog`)·엑셀 사유·`ActiveAdminGuard` 로 통제한다. 예외를 더 두려면 DTO 에 이유를 적는다 (`UserAdminDtos.UserRow`)
 - 고객 문의 대응: 화면 에러 토스트의 "문의코드" = traceId → 로그 검색
 
 ## 8. 보안
 
 - Access Token: 메모리 보관(30분). Refresh Token: HttpOnly + SameSite=Strict cookie, DB 에 해시만, 사용 시 회전
-  - 회전된 토큰은 `JWT_REFRESH_REUSE_GRACE`(10s) 뒤 만료 — 그 사이 여러 탭의 동시 refresh 는 허용, 이후 재사용은 401
+  - 회전된 토큰은 `JWT_REFRESH_REUSE_GRACE`(10s) 동안만 다시 쓸 수 있다(여러 탭의 동시 refresh). 그 뒤 재사용은 다른 쪽이 먼저 갱신했다는 뜻(탈취 의심)이므로
+    그 사용자의 refresh token 을 모두 폐기하고 세션 버전을 올린다 → 401. 회전한 토큰은 원래 만료까지 남겨 두어 재사용을 알아챈다(`rotated_at`)
   - 공개 API(로그인·refresh·로그아웃, actuator health·info, Swagger, `/error`)는 Bearer 헤더를 읽지 않는다 (`SecurityConfig.PUBLIC_ENDPOINTS` 한 곳). 만료된 토큰이 붙어 와도 401 이 아니다
   - 로그인은 없는 아이디도 가짜 해시로 bcrypt 비교를 한 번 수행해, 응답 시간으로 아이디 존재 여부를 추측하기 어렵게 한다 (실패 횟수 기록 등 나머지 처리 시간까지 같지는 않다)
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
@@ -121,9 +124,9 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
     프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`
   - 관리자가 등록·초기화한 계정은 `password_change_required` → access token claim `pwc`. 이 토큰은 공개 API ·
     `GET /api/auth/me` · `POST /api/auth/password` 외에는 403 `A103` (`PasswordChangeRequiredFilter`). 프론트는 `/password` 로 이동
-  - 관리자 변경 API(사용자 등록·초기화·사용 중지·재사용·잠금 해제)는 요청자를 DB 에서 다시 읽어 사용 가능한 ADMIN 인지 확인한다
-    (사용 중지된 관리자의 남은 access token 차단). 사용 중지·초기화는 그 사용자의 refresh token 을 폐기하지만
-    이미 발급된 access token 은 만료(기본 30분)까지 유효하다
+  - 세션 버전: access token 의 `sv` claim 이 `users.session_version` 과 다르거나 사용 중지된 계정이면 401 (`SessionVersionValidator`, 매 요청 PK 조회 1회).
+    비밀번호 초기화·사용 중지·역할 변경·본인 비밀번호 변경·refresh token 재사용 감지 때 버전을 올려 이미 발급된 access token 을 바로 끊는다
+  - 관리자 변경 API 와 개인정보 조회(사용자 목록·엑셀, 감사 로그)는 요청자를 DB 에서 다시 읽어 사용 가능한 ADMIN 인지 한 번 더 확인한다 (`ActiveAdminGuard`, 2차 방어)
   - 최초 관리자·관리자 비밀번호 복구는 명령 모드 (`make prod-create-admin` / `prod-reset-admin-password`, docs/DEPLOY.md)
 - 비밀값(JWT_SECRET, AES_KEY, DB 비번)은 환경변수/K8s Secret/Key Vault. 코드·yml 커밋 금지 (local 샘플 키 제외)
 - 인증/인가는 **백엔드에서 강제**한다. 프론트 `ProtectedRoute` 는 화면 이동용일 뿐 보안 장치가 아니다

@@ -3,7 +3,7 @@ import { http as mock, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { fail, ok, server } from '@/test/server'
-import { testUser } from '@/test/render'
+import { testAdmin, testUser } from '@/test/render'
 import { api, http, postWithoutToken, refreshAccessToken, toApiError } from './client'
 import { ApiError, DEFAULT_ERROR_MESSAGE } from './types'
 
@@ -184,7 +184,56 @@ describe('http 401 handling (token refresh)', () => {
     release()
 
     expect(await call).toBeInstanceOf(ApiError)
-    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, user: null, status: 'anonymous' })
+    // 늦은 응답 처리가 세션을 한 번 더 지우면 안 된다 - 로그아웃 표시(loggedOut)가 꺼진다
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, user: null, status: 'anonymous', loggedOut: true })
+  })
+
+  it('keeps a session made after logout when a stale refresh result arrives', async () => {
+    let refreshStarted = false
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      protectedEndpoint('/api/me'),
+      mock.post('/api/auth/refresh', async () => {
+        refreshStarted = true
+        await gate
+        return tokenResponse('fresh')
+      }),
+    )
+
+    const call = api.get('/api/me').catch((e: unknown) => e)
+    await vi.waitFor(() => expect(refreshStarted).toBe(true))
+    useAuthStore.getState().clear({ loggedOut: true })
+    useAuthStore.getState().setSession('new-login', testAdmin) // 다른 사람이 그 사이 로그인
+    release()
+    await call
+
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'new-login', user: testAdmin, status: 'authenticated' })
+  })
+
+  it('retries with an already refreshed token instead of refreshing again', async () => {
+    // A 의 401 로 이미 갱신된 뒤 B 의 401 이 늦게 오면, B 는 새 토큰으로 다시 보내기만 한다 (refresh token 을 또 회전하지 않는다)
+    let refreshCalls = 0
+    let releaseB!: () => void
+    const gateB = new Promise<void>((resolve) => (releaseB = resolve))
+    server.use(
+      protectedEndpoint('/api/a'),
+      mock.get('/api/b', async ({ request }) => {
+        if (request.headers.get('authorization') === 'Bearer fresh') return ok('/api/b')
+        await gateB
+        return fail(401, 'A001', '인증이 필요합니다.')
+      }),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return tokenResponse('fresh')
+      }),
+    )
+
+    const b = api.get('/api/b')
+    await expect(api.get('/api/a')).resolves.toBe('/api/a')
+    releaseB()
+    await expect(b).resolves.toBe('/api/b')
+    expect(refreshCalls).toBe(1)
   })
 
   it('does not loop when the retried request is still 401', async () => {

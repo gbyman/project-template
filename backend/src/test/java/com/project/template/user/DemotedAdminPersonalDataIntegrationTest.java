@@ -46,7 +46,7 @@ class DemotedAdminPersonalDataIntegrationTest extends ApiIntegrationTestBase {
     void disabledAdminCannotDownloadTheUserExcel() throws Exception {
         mvc.perform(get("/api/admin/users/excel").header(AUTHORIZATION, disabledAdminToken())
                         .header(AccessReason.HEADER, URLEncoder.encode("월간 점검", StandardCharsets.UTF_8)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());   // 사용 중지된 계정의 토큰은 인증(세션 검사)에서 거부
     }
 
     @Test

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { booleanParam, enumParam, parseBooleanParam, parseEnumParam, useListSearch } from './useListSearch'
+import { booleanParam, dateParam, enumParam, parseBooleanParam, parseEnumParam, useListSearch } from './useListSearch'
 
 interface DemoSearch {
   keyword: string
@@ -217,5 +217,49 @@ describe('useListSearch search button', () => {
 
     await user.click(screen.getByRole('button', { name: '조회' }))
     expect(await screen.findByText('2')).toBeInTheDocument()
+  })
+})
+
+let listFetches = 0
+let otherFetches = 0
+
+function ScopedRefreshProbe() {
+  const { search, pageParams, onSearch } = useListSearch(() => ({ keyword: '' }), { listKey: ['scoped', 'list'] })
+  const list = useQuery({ queryKey: ['scoped', 'list', search, pageParams], queryFn: () => ++listFetches, staleTime: 30_000 })
+  const other = useQuery({ queryKey: ['scoped', 'jobs'], queryFn: () => ++otherFetches, staleTime: 30_000 })
+  return (
+    <form onSubmit={onSearch}>
+      <button type="submit">조회</button>
+      <p data-testid="counts">{`${list.data}/${other.data}`}</p>
+    </form>
+  )
+}
+
+describe('useListSearch search button scope', () => {
+  it('reloads only the list query, not the other queries on the screen', async () => {
+    listFetches = 0
+    otherFetches = 0
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<ScopedRefreshProbe />} />
+      </Routes>,
+      { route: '/list' },
+    )
+    expect(await screen.findByText('1/1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '조회' }))
+    expect(await screen.findByText('2/1')).toBeInTheDocument()
+  })
+})
+
+describe('dateParam', () => {
+  it.each([
+    ['to=2026-12-01', '2026-12-01'],
+    ['to=abc', 'DEFAULT'],
+    ['to=2026-02-30', 'DEFAULT'],
+    ['to=', ''],
+    ['', 'DEFAULT'],
+  ])('%s → %s', (query, expected) => {
+    expect(dateParam(new URLSearchParams(query), 'to', 'DEFAULT')).toBe(expected)
   })
 })

@@ -67,6 +67,13 @@ public class User extends BaseTimeEntity {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
+    /**
+     * 세션 버전 - 이 값과 access token 의 sv claim 이 다르면 토큰을 거부한다 (SessionVersionValidator).
+     * 계정 상태가 바뀌면 올려서 이미 발급된 access token(최대 TTL)을 바로 끊는다.
+     */
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
     /** 관리자가 등록·초기화한 비밀번호 → 첫 로그인 때 변경 강제 (access token claim pwc) */
     @Column(name = "password_change_required", nullable = false)
     private boolean passwordChangeRequired;
@@ -95,6 +102,7 @@ public class User extends BaseTimeEntity {
 
     public void disable() {
         this.enabled = false;
+        endSessions();
     }
 
     public void enable() {
@@ -102,7 +110,19 @@ public class User extends BaseTimeEntity {
     }
 
     public void changeRole(UserRole role) {
-        this.role = role;
+        if (this.role != role) {
+            this.role = role;
+            endSessions();   // 이전 역할이 든 토큰을 끊는다 (refresh 로 새 역할 토큰을 받는다)
+        }
+    }
+
+    /** 이미 발급된 access token 을 모두 무효로 (refresh token 재사용 감지 등) */
+    public void endAllSessions() {
+        endSessions();
+    }
+
+    private void endSessions() {
+        this.sessionVersion++;
     }
 
     /** 다음 로그인부터 비밀번호 변경을 강제 */
@@ -115,6 +135,7 @@ public class User extends BaseTimeEntity {
         this.password = encodedPassword;
         this.passwordChangeRequired = true;
         clearLoginFailures();
+        endSessions();
     }
 
     /** 본인 변경: 변경 강제 해제 + 그 전의 실패 이력 초기화 (현재 비밀번호를 틀린 횟수가 다음 로그인 잠금으로 이어지지 않게) */
@@ -122,6 +143,7 @@ public class User extends BaseTimeEntity {
         this.password = encodedPassword;
         this.passwordChangeRequired = false;
         clearLoginFailures();
+        endSessions();   // 다른 기기의 access token 을 끊는다 - 이 요청은 새 버전으로 새 토큰을 받는다
     }
 
     /** 운영자 복구 명령(reset-admin-password): 비밀번호 + 사용 재개 + 잠금 해제, 변경 강제 없음 */
@@ -130,5 +152,6 @@ public class User extends BaseTimeEntity {
         this.passwordChangeRequired = false;
         this.enabled = true;
         clearLoginFailures();
+        endSessions();
     }
 }

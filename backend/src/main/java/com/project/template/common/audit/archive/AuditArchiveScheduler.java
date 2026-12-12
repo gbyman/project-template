@@ -23,7 +23,7 @@ public class AuditArchiveScheduler {
     }
 
     @Scheduled(cron = "${app.audit-archive.cron}", zone = "Asia/Seoul")
-    @SchedulerLock(name = AuditArchiveJobConfig.JOB_NAME, lockAtMostFor = "PT2H")
+    @SchedulerLock(name = AuditArchiveJobConfig.JOB_NAME, lockAtMostFor = "PT2H", lockAtLeastFor = "PT1M")
     public void schedule() {
         MdcUtils.runWithNewTraceId("batch", () -> runner.run(job, new JobParametersBuilder()));
     }

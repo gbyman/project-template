@@ -108,4 +108,9 @@ describe('NoticeFormDialog', () => {
     expect(body).toEqual({ title: '수정된 제목', content: '기존 내용', category: 'SYSTEM', pinned: true })
     expect(toast.success).toHaveBeenCalledWith('수정되었습니다.')
   })
+
+  it('names the category select', () => {
+    renderDialog()
+    expect(screen.getByRole('combobox', { name: '분류' })).toBeInTheDocument()
+  })
 })

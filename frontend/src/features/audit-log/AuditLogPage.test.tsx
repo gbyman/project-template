@@ -157,4 +157,18 @@ describe('AuditLogPage', () => {
     await user.click(screen.getByRole('button', { name: '다른 기간으로' }))
     await waitFor(() => expect(screen.queryByText('12건 확인, 이상 없음')).not.toBeInTheDocument())
   })
+
+  it('ignores a malformed date in the URL instead of sending Invalid Date', async () => {
+    const queries: URLSearchParams[] = []
+    serveRows([], (q) => queries.push(q))
+    renderWithProviders(
+      <Routes>
+        <Route path="/audit" element={<AuditLogPage />} />
+      </Routes>,
+      { route: '/audit?to=abc' },
+    )
+
+    await waitFor(() => expect(queries.length).toBeGreaterThan(0))
+    expect(queries.at(-1)?.get('toExclusive')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
 })

@@ -161,3 +161,10 @@ describe('DataTable accessibility', () => {
     expect(onRowClick).toHaveBeenCalledWith(rows[1])
   })
 })
+
+describe('DataTable page size select', () => {
+  it('names the page-size picker', () => {
+    renderTable({ onPageSizeChange: vi.fn() })
+    expect(screen.getByRole('combobox', { name: '페이지당 행 수' })).toBeInTheDocument()
+  })
+})

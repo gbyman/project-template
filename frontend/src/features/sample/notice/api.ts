@@ -14,6 +14,7 @@ import type { NoticeCategoryStat, NoticeDetail, NoticeForm, NoticeRow, NoticeSea
  */
 export const noticeKeys = {
   all: ['notices'] as const,
+  lists: () => [...noticeKeys.all, 'list'] as const,
   list: (search: NoticeSearch, page: PageParams) => [...noticeKeys.all, 'list', search, page] as const,
   detail: (id: number) => [...noticeKeys.all, 'detail', id] as const,
   stats: () => [...noticeKeys.all, 'stats'] as const,

@@ -74,8 +74,7 @@ class UserRoleChangeIntegrationTest extends ApiIntegrationTestBase {
                         .header(AUTHORIZATION, bToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"USER\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());   // 강등으로 세션 버전이 올라 예전 토큰은 인증에서 거부
         assertThat(roleOf(a)).isEqualTo(UserRole.ADMIN);
     }
 
@@ -91,8 +90,7 @@ class UserRoleChangeIntegrationTest extends ApiIntegrationTestBase {
                         .header(AUTHORIZATION, bToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"ADMIN\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("A100"));
+                .andExpect(status().isUnauthorized());   // 강등으로 세션 버전이 올라 예전 토큰은 인증에서 거부
         assertThat(roleOf(target)).isEqualTo(UserRole.USER);
     }
 

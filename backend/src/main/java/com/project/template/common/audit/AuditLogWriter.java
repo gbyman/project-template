@@ -41,13 +41,20 @@ public class AuditLogWriter {
     public void write(AuditEvent event) {
         // 인스턴스 안의 쓰기는 커넥션을 잡기 전에 줄 세운다 - advisory lock 을 기다리는 동안 쓰기마다 커넥션을 쥐면
         // 로그인 실패·403 이 몰릴 때 풀이 고갈돼 상관없는 요청까지 멈춘다. 인스턴스 간 직렬화는 advisory lock 이 맡는다.
+        AuditEvent clean;
+        try {
+            clean = sanitize(event);   // 마스킹(정규식)은 잠금 밖에서 - 잠금을 쥔 시간 = 다른 감사 쓰기가 기다리는 시간
+        } catch (RuntimeException | StackOverflowError e) {
+            log.error("[Audit] sanitize failed action={} result={}", event.action(), event.result(), e);
+            return;
+        }
         localLock.lock();
         try {
             tx.executeWithoutResult(status -> {
                 mapper.lockChain();
                 String prev = mapper.lastHash();
                 LocalDateTime now = DateTimeUtils.now().truncatedTo(ChronoUnit.MICROS);
-                AuditLogEntry entry = AuditLogEntry.of(sanitize(event), now, prev == null ? AuditChain.GENESIS : prev);
+                AuditLogEntry entry = AuditLogEntry.of(clean, now, prev == null ? AuditChain.GENESIS : prev);
                 mapper.insert(entry.withHash(chain.hash(entry)));
             });
         } catch (RuntimeException e) {

@@ -11,11 +11,11 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryError } from '@/shared/components/QueryError'
 import { formatDateTime } from '@/shared/lib/date'
-import { AFTER_RUN_POLL_MS, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
+import { AFTER_RUN_POLL_MS, batchAdminKeys, useBatchExecutions, useBatchJobNames, useBatchJobs } from './api'
 import { BatchExecutionDialog } from './BatchExecutionDialog'
 import { BatchRunDialog } from './BatchRunDialog'
 import { formatElapsed, formatParams } from './format'
@@ -34,8 +34,8 @@ function parseBatchSearch(params: URLSearchParams, defaults: BatchExecutionSearc
   return {
     jobName: params.get('jobName') || defaults.jobName,
     status: enumParam(params, 'status', BATCH_STATUSES, defaults.status),
-    from: params.get('from') ?? defaults.from,
-    to: params.get('to') ?? defaults.to,
+    from: dateParam(params, 'from', defaults.from ?? ''),
+    to: dateParam(params, 'to', defaults.to ?? ''),
   }
 }
 
@@ -45,7 +45,7 @@ type RunTarget = { job: BatchJobInfo; initial?: Record<string, string> }
 export default function BatchAdminPage() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(
     () => INITIAL_SEARCH,
-    { parse: parseBatchSearch },
+    { parse: parseBatchSearch, listKey: batchAdminKeys.executionLists() },
   )
   const [runTarget, setRunTarget] = useState<RunTarget | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)

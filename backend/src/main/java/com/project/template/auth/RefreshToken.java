@@ -1,5 +1,6 @@
 package com.project.template.auth;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import com.project.template.common.util.DateTimeUtils;
@@ -36,6 +37,10 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** 회전한 시각 (null = 아직 현재 토큰) */
+    @Column(name = "rotated_at")
+    private LocalDateTime rotatedAt;
+
     public RefreshToken(Long userId, String tokenHash, LocalDateTime expiresAt) {
         this.userId = userId;
         this.tokenHash = tokenHash;
@@ -48,12 +53,17 @@ public class RefreshToken {
     }
 
     /**
-     * 회전(rotation) - 바로 지우지 않고 grace 동안만 더 쓸 수 있게 만료를 앞당긴다.
-     * 여러 탭이 같은 cookie 로 동시에 refresh 해도 뒤에 온 요청이 실패하지 않는다. 만료 후에는 정리 스케줄러가 지운다.
+     * 회전(rotation) - 지우지 않고 회전 시각만 남긴다. grace 동안은 다시 써도 된다
+     * (여러 탭이 같은 cookie 로 동시에 refresh). 원래 만료까지 남겨 두어 그 뒤의 재사용을 알아챈다.
      */
-    public void rotate(LocalDateTime graceUntil) {
-        if (graceUntil.isBefore(expiresAt)) {
-            this.expiresAt = graceUntil;
+    public void rotate(LocalDateTime now) {
+        if (rotatedAt == null) {
+            this.rotatedAt = now;
         }
+    }
+
+    /** 회전한 지 grace 가 지났는데 다시 쓰였다 = 다른 쪽이 먼저 갱신했다 (쿠키 탈취 의심) */
+    public boolean isReusedAfter(LocalDateTime now, Duration grace) {
+        return rotatedAt != null && now.isAfter(rotatedAt.plus(grace));
     }
 }

@@ -82,7 +82,7 @@ export function DataTablePagination({
 
       {onPageSizeChange ? (
         <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
-          <SelectTrigger className="w-28">
+          <SelectTrigger className="w-28" aria-label="페이지당 행 수">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -9,10 +9,10 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { daysAgo, formatDateTimeSeconds, today } from '@/shared/lib/date'
-import { useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
+import { auditLogKeys, useAuditLogs, useVerifyAuditLogs, verifyRangeTooLong } from './api'
 import {
   actionLabel,
   AUDIT_ACTIONS,
@@ -28,8 +28,8 @@ function initialSearch(): AuditLogSearch {
 
 function parseAuditSearch(params: URLSearchParams, defaults: AuditLogSearch): AuditLogSearch {
   return {
-    from: params.get('from') ?? defaults.from,
-    to: params.get('to') ?? defaults.to,
+    from: dateParam(params, 'from', defaults.from),
+    to: dateParam(params, 'to', defaults.to),
     actor: params.get('actor') ?? defaults.actor,
     action: params.get('action') || defaults.action,
     result: enumParam(params, 'result', AUDIT_RESULTS, defaults.result),
@@ -47,6 +47,7 @@ export default function AuditLogPage() {
   const list = useListSearch(initialSearch, {
     normalize: (f) => ({ ...f, actor: f.actor?.trim(), target: f.target?.trim() }),
     parse: parseAuditSearch,
+    listKey: auditLogKeys.lists(),
   })
   const { form, setForm, search, pageParams, tableProps } = list
   const { data, isFetching, error } = useAuditLogs(search, pageParams)

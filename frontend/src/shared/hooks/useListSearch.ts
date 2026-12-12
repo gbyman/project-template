@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
 import { PAGE_SIZE_OPTIONS } from '@/shared/components/data-table/pageSize'
+import { dayjs } from '@/shared/lib/date'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 
 interface Options<T> {
@@ -13,6 +14,8 @@ interface Options<T> {
   normalize?: (form: T) => T
   /** URL 쿼리 → 검색 조건 복원 (boolean·enum 등 커스텀 파싱이 필요할 때 지정) */
   parse?: (params: URLSearchParams, defaults: T) => T
+  /** 목록 쿼리 key 의 앞부분 (예: xxxKeys.lists()). 조건 그대로 "조회"를 누르면 이 쿼리만 다시 읽는다 (없으면 화면의 활성 쿼리 전부) */
+  listKey?: QueryKey
 }
 
 const FIRST_PAGE: PageParams = { page: 0, size: 20 }
@@ -41,6 +44,17 @@ export function enumParam<T extends string>(
   fallback?: T,
 ): T | undefined {
   return params.has(key) ? parseEnumParam(params.get(key), allowed) : fallback
+}
+
+/**
+ * parse 옵션용 날짜(yyyy-MM-dd) - URL 에 없으면 기본값, 빈 값은 "기간 없음"(''), 형식이 틀리거나 없는 날짜(2026-02-30)는 기본값.
+ * 검사 없이 쓰면 "Invalid Date" 가 서버로 간다.
+ */
+export function dateParam(params: URLSearchParams, key: string, fallback: string): string {
+  if (!params.has(key)) return fallback
+  const value = params.get(key) ?? ''
+  if (value === '') return ''
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format('YYYY-MM-DD') === value ? value : fallback
 }
 
 /** parse 옵션용 boolean - {@link enumParam} 과 같은 규칙 */
@@ -132,7 +146,7 @@ function buildSearchParams<T extends object>(
  */
 export function useListSearch<T extends object>(
   initialSearch: () => T,
-  { page: defaultPage = FIRST_PAGE, normalize, parse }: Options<T> = {},
+  { page: defaultPage = FIRST_PAGE, normalize, parse, listKey }: Options<T> = {},
 ) {
   const queryClient = useQueryClient()
   const [defaults] = useState<T>(initialSearch)
@@ -179,7 +193,7 @@ export function useListSearch<T extends object>(
     const params = buildSearchParams(next, defaults, { ...pageParams, page: 0 }, defaultPage)
     if (params.toString() === searchKey) {
       // 조건이 그대로면 URL·query key 가 같아 다시 읽지 않는다 - "조회"는 화면을 새로 읽는 버튼이기도 하다
-      void queryClient.refetchQueries({ type: 'active' })
+      void queryClient.refetchQueries(listKey ? { queryKey: listKey, type: 'active' } : { type: 'active' })
       return
     }
     setSearchParams(params, { replace: true })

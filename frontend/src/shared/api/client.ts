@@ -72,8 +72,11 @@ export function refreshAccessToken(): Promise<string> {
         return data.accessToken
       })
       .catch((e: unknown) => {
-        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다
-        if (isSessionRejected(e)) useAuthStore.getState().clear()
+        // 서버가 refresh token 을 거부했을 때만 세션을 끝낸다. 네트워크 오류·5xx(배포 중 재시작 등)는 cookie 가 아직 유효하다.
+        // refresh 중에 세션이 이미 바뀌었으면(로그아웃·다른 로그인) 건드리지 않는다 - 로그아웃 표시나 새 세션을 지우게 된다
+        if (isSessionRejected(e) && useAuthStore.getState().sessionEpoch === startedEpoch) {
+          useAuthStore.getState().clear()
+        }
         throw e
       })
       .finally(() => {
@@ -92,8 +95,11 @@ http.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true
+      // 다른 요청이 이미 갱신했으면(보낸 토큰 ≠ 지금 토큰) refresh token 을 또 회전하지 않고 새 토큰으로 다시 보낸다.
       // refresh 실패 → 그 에러로 reject, 로그인 화면으로 (ProtectedRoute 가 status 변화를 감지해 이동)
-      const token = await refreshAccessToken()
+      const current = useAuthStore.getState().accessToken
+      const token =
+        current && original.headers.get('Authorization') !== `Bearer ${current}` ? current : await refreshAccessToken()
       original.headers.set('Authorization', `Bearer ${token}`)
       return http(original)
     }

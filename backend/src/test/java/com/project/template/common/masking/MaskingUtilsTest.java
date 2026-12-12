@@ -53,4 +53,20 @@ class MaskingUtilsTest {
         String masked = MaskingUtils.maskAll("{\"password\":\"ab\\\"cd1234!\",\"page\":1}");
         assertThat(masked).isEqualTo("{\"password\":\"****\",\"page\":1}");
     }
+
+    @Test
+    void maskAll_handlesVeryLongSecretJsonValuesWithoutStackOverflow() {
+        // 값 길이만큼 재귀하는 정규식은 수천 자에서 StackOverflowError → 그 요청의 감사 기록이 사라졌다
+        String masked = MaskingUtils.maskAll("{\"password\":\"" + "a".repeat(20_000) + "\",\"page\":1}");
+        assertThat(masked).isEqualTo("{\"password\":\"****\",\"page\":1}");
+    }
+
+    @Test
+    void maskAll_staysFastOnLongRunsBeforeAnAtSign() {
+        // 이메일 앞부분이 될 수 있는 글자가 길게 이어지면 시작 위치마다 되짚어 시간이 제곱으로 늘었다 (16000자 → 3.8초)
+        String hostile = "a".repeat(20_000) + "@";
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofMillis(300),
+                () -> MaskingUtils.maskAll(hostile));
+        assertThat(MaskingUtils.maskAll("mail hong@test.co.kr now")).isEqualTo("mail ho***@test.co.kr now");
+    }
 }
