@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Download, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -142,30 +142,32 @@ export default function UserAdminPage() {
                   잠금 해제
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={isMe}
-                title={isMe ? '자기 자신의 권한은 바꿀 수 없습니다.' : undefined}
-                onClick={() =>
-                  setConfirm({ kind: 'role', row: u, role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' })
-                }
-              >
-                {u.role === 'ADMIN' ? '사용자로 변경' : '관리자로 변경'}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setResetTarget(u.loginId)}>
-                비밀번호 초기화
-              </Button>
-              {u.enabled ? (
+              <DisabledReason reason={isMe ? '자기 자신의 권한은 바꿀 수 없습니다.' : undefined}>
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={isMe}
-                  title={isMe ? '자기 자신은 사용 중지할 수 없습니다.' : undefined}
-                  onClick={() => setConfirm({ kind: 'disable', row: u })}
+                  onClick={() =>
+                    setConfirm({ kind: 'role', row: u, role: u.role === 'ADMIN' ? 'USER' : 'ADMIN' })
+                  }
                 >
-                  사용 중지
+                  {u.role === 'ADMIN' ? '사용자로 변경' : '관리자로 변경'}
                 </Button>
+              </DisabledReason>
+              <Button size="sm" variant="outline" onClick={() => setResetTarget(u.loginId)}>
+                비밀번호 초기화
+              </Button>
+              {u.enabled ? (
+                <DisabledReason reason={isMe ? '자기 자신은 사용 중지할 수 없습니다.' : undefined}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isMe}
+                    onClick={() => setConfirm({ kind: 'disable', row: u })}
+                  >
+                    사용 중지
+                  </Button>
+                </DisabledReason>
               ) : (
                 <Button size="sm" variant="outline" onClick={() => setConfirm({ kind: 'enable', row: u })}>
                   다시 사용
@@ -267,5 +269,16 @@ export default function UserAdminPage() {
         onConfirm={onConfirm}
       />
     </div>
+  )
+}
+
+/** 비활성 버튼은 마우스 이벤트를 받지 않아(pointer-events-none) title 이 뜨지 않는다 - 감싼 요소에 이유를 둔다 */
+function DisabledReason({ reason, children }: { reason?: string; children: ReactNode }) {
+  return reason ? (
+    <span title={reason} className="inline-flex">
+      {children}
+    </span>
+  ) : (
+    children
   )
 }

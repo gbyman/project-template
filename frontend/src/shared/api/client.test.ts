@@ -5,7 +5,7 @@ import { useAuthStore } from '@/shared/auth/authStore'
 import { fail, ok, server } from '@/test/server'
 import { testUser } from '@/test/render'
 import { api, http, postWithoutToken, refreshAccessToken, toApiError } from './client'
-import { ApiError } from './types'
+import { ApiError, DEFAULT_ERROR_MESSAGE } from './types'
 
 function axiosError(status: number, data: unknown) {
   const headers = new AxiosHeaders({ 'x-trace-id': 'hdr-trace' })
@@ -51,7 +51,8 @@ describe('toApiError', () => {
   it('returns ApiError as-is and wraps unknown errors', () => {
     const original = new ApiError({ status: 409, code: 'X', message: 'dup' })
     expect(toApiError(original)).toBe(original)
-    expect(toApiError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', message: 'boom' })
+    // JS 예외 메시지("Cannot read properties of undefined ...")를 사용자에게 보이지 않는다
+    expect(toApiError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', message: DEFAULT_ERROR_MESSAGE })
   })
 })
 

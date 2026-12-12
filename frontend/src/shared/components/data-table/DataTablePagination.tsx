@@ -53,6 +53,8 @@ export function DataTablePagination({
             size="sm"
             variant={p === pageIndex ? 'default' : 'ghost'}
             className="min-w-8"
+            aria-label={`${p + 1}페이지`}
+            aria-current={p === pageIndex ? 'page' : undefined}
             onClick={() => onPageChange(p)}
           >
             {p + 1}

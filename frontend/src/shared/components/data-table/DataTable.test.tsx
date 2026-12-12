@@ -135,12 +135,29 @@ describe('DataTablePagination', () => {
     await user.click(screen.getByRole('button', { name: '다음 페이지' }))
     await user.click(screen.getByRole('button', { name: '마지막 페이지' }))
     await user.click(screen.getByRole('button', { name: '첫 페이지' }))
-    await user.click(screen.getByRole('button', { name: '15' }))
+    await user.click(screen.getByRole('button', { name: '15페이지' }))
     expect(onPageChange.mock.calls.flat()).toEqual([13, 24, 0, 14])
   })
 
   it('formats the total count', () => {
     renderPagination(0, 124, 1234)
     expect(screen.getByText('1,234')).toBeInTheDocument()
+  })
+})
+
+describe('DataTable accessibility', () => {
+  it('marks the current page and names the page buttons', () => {
+    renderTable({ totalElements: 35, pageIndex: 1, pageSize: 10 })
+    expect(screen.getByRole('button', { name: '2페이지' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: '1페이지' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens a clickable row with the keyboard', async () => {
+    const { user, onRowClick } = renderTable()
+    const second = bodyRows()[1]
+    second.focus()
+    expect(second).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onRowClick).toHaveBeenCalledWith(rows[1])
   })
 })

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '@/test/render'
@@ -183,5 +184,38 @@ describe('useListSearch', () => {
 
     await user.click(screen.getByRole('button', { name: '초기화' }))
     expect(screen.getByTestId('state')).toHaveTextContent(JSON.stringify({ keyword: '', page: 0, size: 20 }))
+  })
+})
+
+let probeFetches = 0
+
+function RefreshProbe() {
+  const { search, pageParams, onSearch } = useListSearch(() => ({ keyword: '' }))
+  const { data } = useQuery({
+    queryKey: ['refresh-probe', search, pageParams],
+    queryFn: () => ++probeFetches,
+    staleTime: 30_000,
+  })
+  return (
+    <form onSubmit={onSearch}>
+      <button type="submit">조회</button>
+      <p data-testid="fetches">{data}</p>
+    </form>
+  )
+}
+
+describe('useListSearch search button', () => {
+  it('reloads the list even when the conditions did not change', async () => {
+    probeFetches = 0
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<RefreshProbe />} />
+      </Routes>,
+      { route: '/list' },
+    )
+    expect(await screen.findByText('1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '조회' }))
+    expect(await screen.findByText('2')).toBeInTheDocument()
   })
 })

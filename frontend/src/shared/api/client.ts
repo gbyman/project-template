@@ -2,7 +2,14 @@ import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestCo
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
 import { useAuthStore, type TokenResponse } from '@/shared/auth/authStore'
-import { ApiError, apiErrorFromBody, NETWORK_ERROR_MESSAGE, TRACE_ID_HEADER, type ApiResponse } from './types'
+import {
+  ApiError,
+  apiErrorFromBody,
+  DEFAULT_ERROR_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  TRACE_ID_HEADER,
+  type ApiResponse,
+} from './types'
 
 /**
  * 공통 axios 인스턴스
@@ -128,7 +135,9 @@ export function toApiError(error: unknown): ApiError {
     }
     return new ApiError({ status: 0, code: 'NETWORK', message: NETWORK_ERROR_MESSAGE })
   }
-  return new ApiError({ status: 0, code: 'UNKNOWN', message: (error as Error)?.message ?? '알 수 없는 오류' })
+  // 코드 오류(TypeError 등)의 메시지는 사용자에게 보이지 않는다 - 개발자 도구에만 남긴다
+  console.error('[api] unexpected error', error)
+  return new ApiError({ status: 0, code: 'UNKNOWN', message: DEFAULT_ERROR_MESSAGE })
 }
 
 function headerTraceId(error: AxiosError): string | undefined {
