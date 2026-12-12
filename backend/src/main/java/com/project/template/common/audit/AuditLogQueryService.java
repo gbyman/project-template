@@ -16,12 +16,12 @@ import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
 import com.project.template.common.util.SqlLike;
+import com.project.template.common.util.Texts;
 import com.project.template.security.ActiveAdminGuard;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.cursor.Cursor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 /** 감사 로그 조회 · 무결성 확인 (MyBatis) */
 @Service
@@ -40,7 +40,7 @@ public class AuditLogQueryService {
         activeAdminGuard.require();   // 접속기록에는 아이디·IP 가 있다 - 강등·사용 중지된 관리자의 남은 토큰 거부
         AuditLogQuery query = new AuditLogQuery(
                 DateTimeUtils.startOfDay(fromOrDefault(cond.from())), DateTimeUtils.startOfDay(toOrDefault(cond.toExclusive())),
-                blankToNull(cond.actor()), blankToNull(cond.action()),
+                Texts.stripToNull(cond.actor()), Texts.stripToNull(cond.action()),
                 cond.result() == null ? null : cond.result().name(), likePattern(cond.target()));
         List<AuditLogRow> rows = mapper.search(query, page.offset(), page.size());
         return PageResponse.of(rows, page, () -> mapper.count(query));
@@ -95,14 +95,10 @@ public class AuditLogQueryService {
 
     /** LIKE 특수문자(\ % _)를 이스케이프 - 입력은 글자 그대로 부분 일치 */
     static String likePattern(String target) {
-        String value = blankToNull(target);
+        String value = Texts.stripToNull(target);
         if (value == null) {
             return null;
         }
         return SqlLike.escape(value);
-    }
-
-    private static String blankToNull(String value) {
-        return StringUtils.hasText(value) ? value.strip() : null;
     }
 }

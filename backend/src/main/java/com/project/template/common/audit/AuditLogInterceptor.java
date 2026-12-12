@@ -11,6 +11,7 @@ import com.project.template.common.api.PageQuery;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.GlobalExceptionHandler;
 import com.project.template.common.masking.MaskingUtils;
+import com.project.template.common.util.Texts;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -78,7 +79,7 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     private void record(HttpServletRequest request, AuditLog audit, AuditContext ctx, AuditResult result,
                         String errorCode) {
         ctx.markRecorded();
-        String targetType = ctx.targetType() != null ? ctx.targetType() : blankToNull(audit.targetType());
+        String targetType = ctx.targetType() != null ? ctx.targetType() : Texts.blankToNull(audit.targetType());
         String targetIds = ctx.targetList() != null ? joinTargets(ctx.targetList()) : pathTarget(request, audit);
         String detail = ctx.detailValue() != null ? ctx.detailValue() : queryString(request);
         writer.write(AuditEvents.fromRequest(request, ctx, audit.action(), targetType, targetIds, result, errorCode,
@@ -139,9 +140,5 @@ public class AuditLogInterceptor implements HandlerInterceptor {
 
     private static AuditLog annotation(Object handler) {
         return handler instanceof HandlerMethod method ? method.getMethodAnnotation(AuditLog.class) : null;
-    }
-
-    private static String blankToNull(String value) {
-        return StringUtils.hasText(value) ? value : null;
     }
 }

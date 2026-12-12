@@ -113,9 +113,7 @@ public class AuthService {
             return Optional.empty();
         }
         String tokenHash = HashUtils.sha256Hex(rawRefreshToken);
-        Optional<String> owner = refreshTokenRepository.findByTokenHash(tokenHash)
-                .flatMap(token -> userRepository.findById(token.getUserId()))
-                .map(User::getLoginId);
+        Optional<String> owner = refreshTokenRepository.findOwnerLoginId(tokenHash);
         refreshTokenRepository.deleteByTokenHash(tokenHash);
         return owner;
     }

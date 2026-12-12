@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { BatchParam } from './types'
+import { isValidDate } from '@/shared/lib/date'
 
 /*
  * 배치 입력값 선언으로 만드는 폼 검증. 규칙·문구는 백엔드 BatchParams 와 같다 (서버가 최종 검사).
@@ -12,12 +13,6 @@ const LONG_MAX = 2n ** 63n - 1n
 function rangeMessage(min: number | null, max: number | null): string {
   if (min != null && max != null) return `${min}~${max} 사이여야 합니다.`
   return min != null ? `${min} 이상이어야 합니다.` : `${max} 이하여야 합니다.`
-}
-
-function isValidDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /** 한 입력값의 오류 문구 (없으면 undefined) */

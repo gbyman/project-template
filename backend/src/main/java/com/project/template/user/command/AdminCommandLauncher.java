@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import com.project.template.common.audit.AuditEvent;
 import com.project.template.common.audit.AuditLogWriter;
 import com.project.template.common.audit.AuditResult;
+import com.project.template.common.util.Texts;
 import com.project.template.user.PasswordPolicy;
 import com.project.template.user.User;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -132,7 +133,7 @@ public final class AdminCommandLauncher {
 
     private static String option(DefaultApplicationArguments arguments, String name) {
         List<String> values = arguments.getOptionValues(name);
-        return values == null || values.isEmpty() || values.getFirst().isBlank() ? null : values.getFirst();
+        return values == null || values.isEmpty() ? null : Texts.blankToNull(values.getFirst());
     }
 
     private static String rootMessage(Throwable e) {

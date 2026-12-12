@@ -4,7 +4,7 @@ import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
 import { PAGE_SIZE_OPTIONS } from '@/shared/components/data-table/pageSize'
-import { dayjs } from '@/shared/lib/date'
+import { isValidDate } from '@/shared/lib/date'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 
 interface Options<T> {
@@ -54,7 +54,7 @@ export function dateParam(params: URLSearchParams, key: string, fallback: string
   if (!params.has(key)) return fallback
   const value = params.get(key) ?? ''
   if (value === '') return ''
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format('YYYY-MM-DD') === value ? value : fallback
+  return isValidDate(value) ? value : fallback
 }
 
 /** parse 옵션용 boolean - {@link enumParam} 과 같은 규칙 */
