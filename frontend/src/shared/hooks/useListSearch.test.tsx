@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { Link, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { parseBooleanParam, parseEnumParam, useListSearch } from './useListSearch'
+import { booleanParam, enumParam, parseBooleanParam, parseEnumParam, useListSearch } from './useListSearch'
 
 interface DemoSearch {
   keyword: string
@@ -45,7 +45,7 @@ function ListProbe() {
       </button>
       <Link to="/detail">상세로 이동</Link>
       <p data-testid="state">
-        {JSON.stringify({ keyword: search.keyword, role: search.role, enabled: search.enabled, page: pageParams.page })}
+        {JSON.stringify({ keyword: search.keyword, role: search.role, enabled: search.enabled, page: pageParams.page, size: pageParams.size })}
       </p>
     </div>
   )
@@ -62,6 +62,70 @@ function DetailProbe() {
     </div>
   )
 }
+
+interface FilterSearch {
+  keyword: string
+  role?: 'ADMIN' | 'USER'
+  enabled?: boolean
+}
+
+/** 기본값이 있는 필터 - "전체"(undefined)로 바꿔 조회할 수 있어야 한다 */
+function FilterProbe({ customParse }: { customParse: boolean }) {
+  const { search, setForm, onSearch } = useListSearch<FilterSearch>(
+    () => ({ keyword: '', role: 'USER', enabled: true }),
+    customParse
+      ? {
+          parse: (params, defaults) => ({
+            keyword: params.get('keyword') ?? defaults.keyword,
+            role: enumParam(params, 'role', ['ADMIN', 'USER'] as const, defaults.role),
+            enabled: booleanParam(params, 'enabled', defaults.enabled),
+          }),
+        }
+      : {},
+  )
+  return (
+    <form onSubmit={onSearch}>
+      <button type="button" onClick={() => setForm((f) => ({ ...f, role: undefined, enabled: undefined }))}>
+        전체로
+      </button>
+      <button type="submit">조회</button>
+      <p data-testid="filters">{JSON.stringify({ role: search.role || 'ALL', enabled: search.enabled ?? 'ALL' })}</p>
+    </form>
+  )
+}
+
+describe('useListSearch filters with defaults', () => {
+  it.each([true, false])('can clear a filter that has a default (custom parse: %s)', async (customParse) => {
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<FilterProbe customParse={customParse} />} />
+      </Routes>,
+      { route: '/list' },
+    )
+    expect(screen.getByTestId('filters')).toHaveTextContent('{"role":"USER","enabled":true}')
+
+    await user.click(screen.getByRole('button', { name: '전체로' }))
+    await user.click(screen.getByRole('button', { name: '조회' }))
+
+    expect(screen.getByTestId('filters')).toHaveTextContent('{"role":"ALL","enabled":"ALL"}')
+  })
+})
+
+describe('useListSearch page size from the URL', () => {
+  it.each([
+    ['/list?size=5000', 20],
+    ['/list?size=7', 20],
+    ['/list?size=50', 50],
+  ])('%s → size %i (only the offered page sizes)', (route, size) => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<ListProbe />} />
+      </Routes>,
+      { route },
+    )
+    expect(screen.getByTestId('state')).toHaveTextContent(`"size":${size}`)
+  })
+})
 
 describe('useListSearch', () => {
   it('keeps typed but unsubmitted conditions when the page changes', async () => {
@@ -94,7 +158,7 @@ describe('useListSearch', () => {
     await user.click(screen.getByRole('button', { name: '3페이지' }))
 
     expect(screen.getByTestId('state')).toHaveTextContent(
-      JSON.stringify({ keyword: '점검', role: 'ADMIN', enabled: true, page: 2 }),
+      JSON.stringify({ keyword: '점검', role: 'ADMIN', enabled: true, page: 2, size: 20 }),
     )
 
     await user.click(screen.getByRole('link', { name: '상세로 이동' }))
@@ -102,7 +166,7 @@ describe('useListSearch', () => {
 
     await user.click(screen.getByRole('button', { name: '뒤로가기' }))
     expect(screen.getByTestId('state')).toHaveTextContent(
-      JSON.stringify({ keyword: '점검', role: 'ADMIN', enabled: true, page: 2 }),
+      JSON.stringify({ keyword: '점검', role: 'ADMIN', enabled: true, page: 2, size: 20 }),
     )
     expect(screen.getByLabelText('검색어')).toHaveValue('점검')
   })
@@ -115,9 +179,9 @@ describe('useListSearch', () => {
       { route: '/list?keyword=ok&role=HACK&enabled=maybe&page=-5&size=0' },
     )
 
-    expect(screen.getByTestId('state')).toHaveTextContent(JSON.stringify({ keyword: 'ok', page: 0 }))
+    expect(screen.getByTestId('state')).toHaveTextContent(JSON.stringify({ keyword: 'ok', page: 0, size: 20 }))
 
     await user.click(screen.getByRole('button', { name: '초기화' }))
-    expect(screen.getByTestId('state')).toHaveTextContent(JSON.stringify({ keyword: '', page: 0 }))
+    expect(screen.getByTestId('state')).toHaveTextContent(JSON.stringify({ keyword: '', page: 0, size: 20 }))
   })
 })

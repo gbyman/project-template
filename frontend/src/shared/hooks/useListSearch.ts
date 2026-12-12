@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
+import { PAGE_SIZE_OPTIONS } from '@/shared/components/data-table/pageSize'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 
 interface Options<T> {
@@ -28,6 +29,24 @@ export function parseBooleanParam(value: string | null): boolean | undefined {
   return undefined
 }
 
+/**
+ * parse 옵션용: URL 에 key 가 없으면 기본값, 있으면 그 값 (빈 값·허용되지 않은 값은 "전체" = undefined).
+ * `parseEnumParam(...) ?? defaults.x` 로 쓰면 "전체"로 비운 조건이 기본값으로 되돌아간다.
+ */
+export function enumParam<T extends string>(
+  params: URLSearchParams,
+  key: string,
+  allowed: readonly T[],
+  fallback?: T,
+): T | undefined {
+  return params.has(key) ? parseEnumParam(params.get(key), allowed) : fallback
+}
+
+/** parse 옵션용 boolean - {@link enumParam} 과 같은 규칙 */
+export function booleanParam(params: URLSearchParams, key: string, fallback?: boolean): boolean | undefined {
+  return params.has(key) ? parseBooleanParam(params.get(key)) : fallback
+}
+
 function parseNonNegativeInt(value: string | null, fallback: number): number {
   if (value === null || !/^\d+$/.test(value)) return fallback
   const n = Number(value)
@@ -46,7 +65,7 @@ function defaultParseSearch<T extends object>(params: URLSearchParams, defaults:
     const raw = params.get(key)
     const def = next[key]
     if (typeof def === 'boolean') {
-      next[key] = parseBooleanParam(raw) ?? def
+      next[key] = raw === '' ? undefined : (parseBooleanParam(raw) ?? def) // 빈 값 = "전체"로 비운 조건
     } else if (raw !== null) {
       next[key] = raw
     }
@@ -56,7 +75,9 @@ function defaultParseSearch<T extends object>(params: URLSearchParams, defaults:
 
 function parsePageParams(params: URLSearchParams, defaults: PageParams): PageParams {
   const page = parseNonNegativeInt(params.get('page'), defaults.page)
-  const size = parsePositiveInt(params.get('size'), defaults.size)
+  // 화면이 고를 수 있는 크기만 (5000 같은 값은 서버 상한 1000 과 어긋나고 선택 칸이 비어 보인다)
+  const requested = parsePositiveInt(params.get('size'), defaults.size)
+  const size = requested === defaults.size || PAGE_SIZE_OPTIONS.includes(requested) ? requested : defaults.size
   if (!defaults.sort) return { page, size }
   const sort = params.get('sort') || defaults.sort
   const rawDir = params.get('direction')

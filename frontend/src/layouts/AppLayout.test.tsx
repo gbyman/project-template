@@ -1,12 +1,15 @@
 import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { trackUnhandledRejections } from '@/test/node'
 import { renderWithProviders, testAdmin, testUser } from '@/test/render'
 import { server } from '@/test/server'
 import { AppLayout } from './AppLayout'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 function renderWithRoutes() {
   return renderWithProviders(
@@ -36,6 +39,8 @@ describe('AppLayout', () => {
 
       await user.click(screen.getByRole('button', { name: '로그아웃' }))
       expect(await screen.findByText('로그인 화면')).toBeInTheDocument()
+      // 서버 세션이 끝나지 않았을 수 있음을 알린다 (정상 로그아웃처럼 보이지 않게)
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('로그아웃'))
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(unhandled.reasons).toEqual([])
     } finally {

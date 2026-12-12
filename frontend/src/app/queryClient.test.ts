@@ -69,7 +69,23 @@ describe('queryClient global error toast', () => {
 
     queryClient.setQueryData(['k'], 'cached')
     await fetchFail()
-    expect(toast.error).toHaveBeenCalledWith('오류 500 (문의코드: trace-1)')
+    expect(toast.error).toHaveBeenCalledWith('오류 500 (문의코드: trace-1)', expect.anything())
+  })
+
+  it('reuses one toast per query so polling failures do not pile up', async () => {
+    const fetchFail = () =>
+      queryClient
+        .fetchQuery({ queryKey: ['poll'], queryFn: () => Promise.reject(apiError(503)), retry: false, staleTime: 0 })
+        .catch(() => undefined)
+    queryClient.setQueryData(['poll'], 'cached')
+
+    await fetchFail()
+    await fetchFail()
+
+    const ids = vi.mocked(toast.error).mock.calls.map(([, options]) => (options as { id?: unknown } | undefined)?.id)
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBeDefined()
+    expect(ids[1]).toBe(ids[0]) // sonner 는 같은 id 의 토스트를 새로 쌓지 않고 바꾼다
   })
 })
 

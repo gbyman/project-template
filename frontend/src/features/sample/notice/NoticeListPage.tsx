@@ -10,7 +10,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/form'
@@ -32,7 +32,7 @@ const NOTICE_PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as
 function parseNoticeSearch(params: URLSearchParams, defaults: NoticeSearch): NoticeSearch {
   return {
     keyword: params.get('keyword') ?? defaults.keyword,
-    category: parseEnumParam(params.get('category'), NOTICE_CATEGORIES) ?? defaults.category,
+    category: enumParam(params, 'category', NOTICE_CATEGORIES, defaults.category),
     from: params.get('from') ?? defaults.from,
     to: params.get('to') ?? defaults.to,
   }

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Play } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
+import { toast } from 'sonner'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
@@ -10,7 +11,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { QueryError } from '@/shared/components/QueryError'
 import { formatDateTime } from '@/shared/lib/date'
@@ -32,7 +33,7 @@ const INITIAL_SEARCH: BatchExecutionSearch = { jobName: undefined, status: undef
 function parseBatchSearch(params: URLSearchParams, defaults: BatchExecutionSearch): BatchExecutionSearch {
   return {
     jobName: params.get('jobName') || defaults.jobName,
-    status: parseEnumParam(params.get('status'), BATCH_STATUSES) ?? defaults.status,
+    status: enumParam(params, 'status', BATCH_STATUSES, defaults.status),
     from: params.get('from') ?? defaults.from,
     to: params.get('to') ?? defaults.to,
   }
@@ -58,7 +59,14 @@ export default function BatchAdminPage() {
   const rerun = useCallback(
     (row: BatchExecutionRow) => {
       const job = jobs?.find((j) => j.name === row.manualName)
-      if (!job) return
+      if (!job) {
+        toast.error(
+          jobs
+            ? '등록된 배치 목록에 없어 다시 실행할 수 없습니다.'
+            : '배치 목록을 불러오지 못해 다시 실행할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        )
+        return
+      }
       setDetailId(null)
       setRunTarget({ job, initial: row.parameters })
     },

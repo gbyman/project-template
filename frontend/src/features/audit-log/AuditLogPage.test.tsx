@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route, Routes, useNavigate } from 'react-router'
 import { useAuthStore } from '@/shared/auth/authStore'
 import type { PageResponse } from '@/shared/api/types'
 import { renderWithProviders, testAdmin } from '@/test/render'
@@ -121,5 +122,39 @@ describe('AuditLogPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류가 발생했습니다.')
     expect(screen.queryByText('감사 기록이 없습니다.')).not.toBeInTheDocument()
+  })
+
+  it('hides an earlier verify result once the period changes outside the search form (browser back/forward)', async () => {
+    serveRows([])
+    server.use(http.get('/api/admin/audit-logs/verify', () => ok({ checked: 12, valid: true, firstBrokenId: null })))
+    function GoToOtherPeriod() {
+      const navigate = useNavigate()
+      return (
+        <button type="button" onClick={() => navigate('/audit?from=2026-11-01&to=2026-11-07')}>
+          다른 기간으로
+        </button>
+      )
+    }
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/audit"
+          element={
+            <>
+              <AuditLogPage />
+              <GoToOtherPeriod />
+            </>
+          }
+        />
+      </Routes>,
+      { route: '/audit?from=2026-12-01&to=2026-12-07' },
+    )
+
+    await user.click(await screen.findByRole('button', { name: /무결성 확인/ }))
+    expect(await screen.findByText('12건 확인, 이상 없음')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '다른 기간으로' }))
+    await waitFor(() => expect(screen.queryByText('12건 확인, 이상 없음')).not.toBeInTheDocument())
   })
 })

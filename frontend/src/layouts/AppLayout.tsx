@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/shared/ui/d
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
+import { toast } from 'sonner'
 import { logout } from '@/features/auth/api'
 import { isAdmin, useAuthStore } from '@/shared/auth/authStore'
 import { sampleMenus } from '@/features/sample' // @sample
@@ -63,7 +64,8 @@ export function AppLayout() {
     try {
       await logout()
     } catch {
-      /* 서버 호출이 실패해도 세션은 이미 지웠다 (refresh token 은 만료되면 정리된다) - 로그인 화면으로 간다 */
+      // 화면 세션은 지웠고 이 브라우저는 다시 로그인할 때까지 세션을 되살리지 않는다. 서버 세션은 남았을 수 있어 알린다
+      toast.error('서버에 로그아웃을 알리지 못했습니다. 공용 PC 라면 브라우저를 모두 닫아 주세요.')
     }
     navigate('/login', { replace: true, state: null })
   }

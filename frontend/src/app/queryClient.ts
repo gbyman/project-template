@@ -25,7 +25,8 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
       if (query.state.data !== undefined) {
-        toast.error(errorMessage(error, '데이터를 새로고침하지 못했습니다.'))
+        // 쿼리마다 토스트 하나 - 폴링(refetchInterval) 중 서버가 내려가 있어도 실패마다 쌓이지 않고 같은 토스트를 바꾼다
+        toast.error(errorMessage(error, '데이터를 새로고침하지 못했습니다.'), { id: `query-error:${query.queryHash}` })
       }
     },
   }),

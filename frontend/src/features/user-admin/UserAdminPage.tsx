@@ -12,7 +12,7 @@ import { DataTable } from '@/shared/components/data-table/DataTable'
 import { FilterSelect } from '@/shared/components/FilterSelect'
 import { FormField } from '@/shared/components/FormField'
 import { SearchActions } from '@/shared/components/SearchActions'
-import { parseBooleanParam, parseEnumParam, useListSearch } from '@/shared/hooks/useListSearch'
+import { booleanParam, enumParam, useListSearch } from '@/shared/hooks/useListSearch'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { useAuthStore } from '@/shared/auth/authStore'
@@ -27,8 +27,8 @@ const USER_PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as c
 function parseUserSearch(params: URLSearchParams, defaults: UserSearch): UserSearch {
   return {
     keyword: params.get('keyword') ?? defaults.keyword,
-    role: parseEnumParam(params.get('role'), USER_ROLES) ?? defaults.role,
-    enabled: parseBooleanParam(params.get('enabled')) ?? defaults.enabled,
+    role: enumParam(params, 'role', USER_ROLES, defaults.role),
+    enabled: booleanParam(params, 'enabled', defaults.enabled),
   }
 }
 

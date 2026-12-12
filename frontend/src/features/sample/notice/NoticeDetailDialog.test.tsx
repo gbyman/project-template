@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthStore, type AuthUser } from '@/shared/auth/authStore'
@@ -80,5 +80,19 @@ describe('NoticeDetailDialog load failure', () => {
     } finally {
       unhandled.stop()
     }
+  })
+
+  it('keeps showing the loaded notice when a background refetch fails', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    server.use(http.get('/api/notices/7', () => ok(notice('someone'))))
+    const { queryClient } = renderWithProviders(<NoticeDetailDialog noticeId={7} onClose={vi.fn()} onEdit={vi.fn()} />)
+    await screen.findByRole('heading', { name: '점검 안내' })
+
+    server.use(http.get('/api/notices/7', () => fail(503, 'HTTP_503', '점검 중')))
+    await queryClient.refetchQueries()
+    await waitFor(() => expect(queryClient.getQueryCache().getAll().some((q) => q.state.status === 'error')).toBe(true))
+
+    expect(screen.getByRole('heading', { name: '점검 안내' })).toBeInTheDocument()
+    expect(screen.queryByText('공지사항을 불러오지 못했습니다')).not.toBeInTheDocument()
   })
 })

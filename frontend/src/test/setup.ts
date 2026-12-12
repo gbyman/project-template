@@ -21,6 +21,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   server.resetHandlers()
+  localStorage.clear()
   useAuthStore.setState({ accessToken: null, user: null, status: 'initializing', loggedOut: false })
 })
 
