@@ -217,10 +217,11 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void methodSecurityDenialIsRecorded() throws Exception {
         User user = createUser(UserRole.USER);
-        mvc.perform(delete("/api/notices/999999").header(AUTHORIZATION, bearer(user))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/test/items/{id}", 1).header(AUTHORIZATION, bearer(user)))
+                .andExpect(status().isForbidden());
         assertThat(latest(AuditActions.ACCESS_DENIED, user.getLoginId()))
                 .containsEntry("result", "FAILURE").containsEntry("error_code", "A100")
-                .containsEntry("detail", "DELETE /api/notices/999999");
+                .containsEntry("detail", "DELETE /api/test/items/1");
     }
 
     @Test
