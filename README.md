@@ -100,7 +100,7 @@ make gen-api
 - Virtual Thread executor + MDC 전파(`MdcTaskDecorator`), `ParallelUtils.mapConcurrently` (동시성 제한 + 실패 전파)
 - JPA Auditing(`BaseEntity`: created/updated at/by), MyBatis 동적 SQL · 정렬 whitelist · Cursor 스트리밍
 - 목록 `PageResponse.of(rows, page, count)` (마지막 페이지면 COUNT 쿼리 생략), 기간 검색 `DateRangeCondition` (`[from, toExclusive)`)
-- 인증: Refresh Token 회전 + 동시 요청용 재사용 유예(`JWT_REFRESH_REUSE_GRACE`, 기본 10초), 로그인 실패 잠금, 없는 계정도 같은 응답 시간, 공개 API 는 Bearer 헤더를 읽지 않음
+- 인증: Refresh Token 회전 + 동시 요청용 재사용 유예(`JWT_REFRESH_REUSE_GRACE`, 기본 10초), 로그인 실패 잠금, 없는 계정도 bcrypt 비교를 한 번 수행(응답 시간으로 계정 존재를 추측하기 어렵게), 공개 API 는 Bearer 헤더를 읽지 않음
 - 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건)
 - 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, path traversal 차단)
 - 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`

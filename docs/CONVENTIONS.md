@@ -115,7 +115,7 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - Access Token: 메모리 보관(30분). Refresh Token: HttpOnly + SameSite=Strict cookie, DB 에 해시만, 사용 시 회전
   - 회전된 토큰은 `JWT_REFRESH_REUSE_GRACE`(10s) 뒤 만료 — 그 사이 여러 탭의 동시 refresh 는 허용, 이후 재사용은 401
   - 공개 API(로그인·refresh·로그아웃, actuator health·info, Swagger, `/error`)는 Bearer 헤더를 읽지 않는다 (`SecurityConfig.PUBLIC_ENDPOINTS` 한 곳). 만료된 토큰이 붙어 와도 401 이 아니다
-  - 로그인은 없는 아이디도 비밀번호 비교 시간을 같게 해 아이디 존재 여부가 드러나지 않게 한다
+  - 로그인은 없는 아이디도 가짜 해시로 bcrypt 비교를 한 번 수행해, 응답 시간으로 아이디 존재 여부를 추측하기 어렵게 한다 (실패 횟수 기록 등 나머지 처리 시간까지 같지는 않다)
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
   - 규칙: 10자 이상 72바이트 이하(bcrypt 한도, 한글은 1자=3바이트), 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
     프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`

@@ -9,7 +9,7 @@
 - [ ] `make init GROUP=... PROJECT=... DRY_RUN=1` 로 바뀔 내용 확인 후 `make init GROUP=... PROJECT=...` 으로 프로젝트 생성, 고객사 Git 저장소 생성
 
 ## Day 1
-- [ ] `make db && make be && make fe` 로 로컬 기동 확인, 또는 `make up && make smoke` 로 전체 스택(컨테이너) 확인
+- [ ] 로컬 기동 확인: `make db` 후 터미널 두 개에서 각각 `make be` · `make fe` (둘 다 계속 실행되는 명령), 또는 `make up && make smoke` 로 전체 스택(컨테이너) 확인
 - [ ] `./scripts/gen-secrets.sh` 로 dev/stg/prod 비밀키 생성 → 고객사 Secret 저장소에 등록
 - [ ] 브랜드 적용: `frontend/src/styles/index.css` 의 `--primary` 등 token, `APP_TITLE`, favicon
 - [ ] 고객 DB 연결 정보로 `DB_URL` 설정, Flyway 적용 확인 (`flyway_schema_history`)
