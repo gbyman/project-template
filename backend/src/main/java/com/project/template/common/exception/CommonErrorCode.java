@@ -33,6 +33,9 @@ public enum CommonErrorCode implements ErrorCode {
     FILE_EXTENSION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "F002", "허용되지 않는 파일 형식입니다."),
     FILE_IO_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "F500", "파일 처리 중 오류가 발생했습니다."),
 
+    // External
+    EXTERNAL_API_ERROR(HttpStatus.BAD_GATEWAY, "E502", "외부 시스템 연동 중 오류가 발생했습니다."),
+
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "C999", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
 

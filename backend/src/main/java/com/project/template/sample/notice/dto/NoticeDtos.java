@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.project.template.common.api.DateRangeCondition;
+import com.project.template.common.validation.ValidDateRange;
 import com.project.template.sample.notice.domain.Notice;
 import com.project.template.sample.notice.domain.NoticeCategory;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,7 @@ public final class NoticeDtos {
     }
 
     /** 목록 검색 조건 (query string). MyBatis 동적 SQL 파라미터로 그대로 사용. 기간은 [from, toExclusive) */
+    @ValidDateRange
     public record NoticeSearchCondition(
             @Size(max = 100) String keyword,
             NoticeCategory category,

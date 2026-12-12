@@ -143,3 +143,5 @@ app:
     # <<< sample
     refresh-token-cleanup:
       cron: ${BATCH_TOKEN_CLEANUP_CRON:0 30 4 * * *}
+    orphan-attachment-cleanup:
+      cron: ${BATCH_ORPHAN_ATTACHMENT_CLEANUP_CRON:0 0 4 * * *}

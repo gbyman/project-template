@@ -2,6 +2,7 @@ package com.project.template.common.audit;
 
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.logging.MdcUtils;
+import com.project.template.common.util.ClientIpUtils;
 import com.project.template.security.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -32,7 +33,7 @@ public final class AuditEvents {
     private static AuditEvent event(HttpServletRequest request, Actor actor, String action, String targetType,
                                     String targetIds, Integer targetCount, String reason, AuditResult result,
                                     String errorCode, String detail) {
-        return new AuditEvent(actor.id(), actor.loginId(), actor.role(), request.getRemoteAddr(),
+        return new AuditEvent(actor.id(), actor.loginId(), actor.role(), ClientIpUtils.resolve(request),
                 MdcUtils.currentTraceId(), action, targetType, targetIds, targetCount, reason, result, errorCode, detail);
     }
 
