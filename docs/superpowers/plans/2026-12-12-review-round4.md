@@ -27,5 +27,5 @@ stage 는 고친 파일 경로만.
 - [x] F6 현재 페이지가 스크린리더에 안 알려지고, 클릭 행을 키보드로 못 엶
 
 ## 검증
-- [ ] `cd backend && ./gradlew build`
-- [ ] `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
+- [x] `cd backend && ./gradlew build`
+- [x] `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`
