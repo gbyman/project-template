@@ -67,8 +67,9 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         if (audit == null || ctx == null || ctx.recorded()) {
             return;
         }
-        boolean success = ex == null && response.getStatus() < 400;
-        Object errorCode = request.getAttribute(GlobalExceptionHandler.ERROR_CODE_ATTRIBUTE);
+        boolean success = ex == null && response.getStatus() < 400 && ctx.failureCode() == null;
+        Object errorCode = ctx.failureCode() != null ? ctx.failureCode()
+                : request.getAttribute(GlobalExceptionHandler.ERROR_CODE_ATTRIBUTE);
         record(request, audit, ctx, success ? AuditResult.SUCCESS : AuditResult.FAILURE,
                 success || errorCode == null ? null : errorCode.toString());
     }

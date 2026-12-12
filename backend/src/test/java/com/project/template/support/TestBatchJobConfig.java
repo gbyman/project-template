@@ -106,6 +106,23 @@ public class TestBatchJobConfig {
         return manual("test-recover", testRecoverJob);
     }
 
+    /** 항상 실패하는 배치 - 실패한 실행의 감사 결과 확인용 */
+    @Bean
+    public Job testFailJob(JobRepository jobRepository, PlatformTransactionManager transactionManager) {
+        return new JobBuilder("testFailJob", jobRepository)
+                .start(new StepBuilder("testFailStep", jobRepository)
+                        .tasklet((contribution, context) -> {
+                            throw new IllegalStateException("의도한 실패");
+                        }, transactionManager)
+                        .build())
+                .build();
+    }
+
+    @Bean
+    public ManualBatchJob testFailManualJob(Job testFailJob) {
+        return manual("test-fail", testFailJob);
+    }
+
     private static ManualBatchJob manual(String name, Job job) {
         return new ManualBatchJob() {
             @Override

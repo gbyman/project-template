@@ -2,6 +2,7 @@ package com.project.template.common.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -211,5 +212,23 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         long before = AuditRows.count(jdbc);
         mvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
         assertThat(AuditRows.count(jdbc)).isEqualTo(before);
+    }
+
+    @Test
+    void methodSecurityDenialIsRecorded() throws Exception {
+        User user = createUser(UserRole.USER);
+        mvc.perform(delete("/api/notices/999999").header(AUTHORIZATION, bearer(user))).andExpect(status().isForbidden());
+        assertThat(latest(AuditActions.ACCESS_DENIED, user.getLoginId()))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "A100")
+                .containsEntry("detail", "DELETE /api/notices/999999");
+    }
+
+    @Test
+    void urlDenialIsRecordedOnlyOnce() throws Exception {
+        User user = createUser(UserRole.USER);
+        mvc.perform(get("/api/admin/users").header(AUTHORIZATION, bearer(user))).andExpect(status().isForbidden());
+        Long rows = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_login_id = ?",
+                Long.class, AuditActions.ACCESS_DENIED, user.getLoginId());
+        assertThat(rows).isEqualTo(1);
     }
 }

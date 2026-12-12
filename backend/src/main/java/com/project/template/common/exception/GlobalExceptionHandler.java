@@ -2,6 +2,10 @@ package com.project.template.common.exception;
 
 import java.util.List;
 
+import com.project.template.common.audit.AuditContext;
+import com.project.template.common.audit.AuditEvents;
+import com.project.template.common.audit.AuditLogWriter;
+import jakarta.servlet.http.HttpServletRequest;
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.api.ApiResponse.FieldErrorDetail;
 import com.project.template.common.masking.MaskingUtils;
@@ -40,6 +44,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private final AuditLogWriter auditLogWriter;
+
+    public GlobalExceptionHandler(AuditLogWriter auditLogWriter) {
+        this.auditLogWriter = auditLogWriter;
+    }
 
     /** 응답한 ErrorCode 를 남기는 요청 속성 - 감사 기록(@AuditLog)이 실패 행의 에러 코드로 읽는다 */
     public static final String ERROR_CODE_ATTRIBUTE = GlobalExceptionHandler.class.getName() + ".errorCode";
@@ -155,9 +165,16 @@ public class GlobalExceptionHandler {
         return respond(code);
     }
 
+    /**
+     * URL 권한(RestAccessDeniedHandler 가 위임)과 메서드 권한(@PreAuthorize) 거부가 모두 여기로 온다 → ACCESS_DENIED 감사 기록.
+     * {@code @AuditLog} API 의 거부는 그 API 의 FAILURE 기록에 남으므로 따로 남기지 않는다.
+     */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
         log.warn("[AccessDenied] {}", e.getMessage());
+        if (!AuditContext.isAudited(request)) {
+            auditLogWriter.write(AuditEvents.accessDenied(request));
+        }
         return respond(CommonErrorCode.FORBIDDEN);
     }
 

@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.stream.IntStream;
 
 import com.project.template.IntegrationTestBase;
 import com.project.template.batch.BatchJobRunner;
 import com.project.template.common.api.PageQuery;
+import com.project.template.common.util.ParallelUtils;
 import com.project.template.sample.notice.domain.NoticeCategory;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeCreateRequest;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeSearchCondition;
@@ -101,5 +104,39 @@ class NoticeIntegrationTest extends IntegrationTestBase {
                 "SELECT archived FROM notice WHERE title = 'old'", Boolean.class)).isTrue();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT archived FROM notice WHERE title = 'old-pinned'", Boolean.class)).isFalse();
+    }
+
+    @Test
+    void viewingKeepsTheLastEditor_andConcurrentViewsAreAllCounted() {
+        Long id = jdbcTemplate.queryForObject("""
+                INSERT INTO notice (title, content, category, pinned, created_at, created_by, updated_at, updated_by)
+                VALUES ('view-count', 'x', 'GENERAL', false, '2001-01-01 00:00:00', 'author', '2001-01-01 00:00:00', 'author')
+                RETURNING id
+                """, Long.class);
+
+        ParallelUtils.runConcurrently(IntStream.range(0, 10).boxed().toList(), i -> noticeService.getAndIncreaseView(id), 10);
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT view_count, updated_by, updated_at FROM notice WHERE id = ?", id);
+        assertThat(((Number) row.get("view_count")).longValue()).isEqualTo(10);
+        assertThat(row.get("updated_by")).isEqualTo("author");   // 조회는 수정이 아니다
+        assertThat(row.get("updated_at").toString()).startsWith("2001-01-01");
+    }
+
+    @Test
+    void keywordSearchTreatsPercentAndUnderscoreLiterally() {
+        String tag = "lk" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        noticeService.create(new NoticeCreateRequest(tag + " 50%", "본문", NoticeCategory.GENERAL, false));
+        noticeService.create(new NoticeCreateRequest(tag + " 500", "본문", NoticeCategory.GENERAL, false));
+        noticeService.create(new NoticeCreateRequest(tag + " a_b", "본문", NoticeCategory.GENERAL, false));
+        noticeService.create(new NoticeCreateRequest(tag + " axb", "본문", NoticeCategory.GENERAL, false));
+
+        assertThat(titles(tag + " 50%")).containsExactly(tag + " 50%");
+        assertThat(titles(tag + " a_b")).containsExactly(tag + " a_b");
+    }
+
+    private java.util.List<String> titles(String keyword) {
+        return noticeService.search(new NoticeSearchCondition(keyword, null, null, null), PageQuery.of(0, 50))
+                .content().stream().map(r -> r.title()).toList();
     }
 }

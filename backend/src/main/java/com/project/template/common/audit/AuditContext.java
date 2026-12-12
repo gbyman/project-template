@@ -28,6 +28,7 @@ public final class AuditContext {
     private String actorRole;
     private String reason;
     private boolean recorded;
+    private String failureCode;
 
     private AuditContext() {
     }
@@ -65,6 +66,18 @@ public final class AuditContext {
             ctx.actorLoginId = loginId;
             ctx.actorRole = role;
         });
+    }
+
+    /** 이 요청이 {@code @AuditLog} API 로 기록되는 중인지 (그러면 실패도 그 기록에 남는다) */
+    public static boolean isAudited(HttpServletRequest request) {
+        return get(request) != null;
+    }
+
+    /**
+     * 응답은 성공(2xx)이지만 결과는 실패인 경우 (예: 배치가 FAILED 로 끝남) - 감사 기록을 FAILURE + 이 코드로 남긴다
+     */
+    public static void failure(String errorCode) {
+        current(ctx -> ctx.failureCode = errorCode);
     }
 
     static AuditContext begin(HttpServletRequest request) {
@@ -120,6 +133,10 @@ public final class AuditContext {
 
     void reason(String value) {
         this.reason = value;
+    }
+
+    String failureCode() {
+        return failureCode;
     }
 
     boolean recorded() {

@@ -15,6 +15,7 @@ import com.project.template.common.api.PageQuery;
 import com.project.template.common.api.PageResponse;
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.audit.AuditActions;
+import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,7 +58,11 @@ public class BatchAdminController {
     @PostMapping("/{name}")
     public ApiResponse<BatchResult> run(@PathVariable String name, @RequestParam Map<String, String> query) {
         Prepared prepared = batchAdminService.prepare(name, query);
-        return ok(runner.run(prepared.job(), prepared.params()));
+        BatchResult result = runner.run(prepared.job(), prepared.params());
+        if (!"COMPLETED".equals(result.status())) {
+            AuditContext.failure(BatchErrorCode.JOB_FAILED.code());
+        }
+        return ok(result);
     }
 
     @Operation(summary = "등록된 배치 비동기 실행 (즉시 202 반환, 결과는 로그/배치 메타테이블 확인)")

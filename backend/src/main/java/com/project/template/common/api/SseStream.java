@@ -104,6 +104,10 @@ public final class SseStream {
             session.finish();
         } catch (StreamCancelledException e) {
             log.info("[Stream] stopped: {}", e.getMessage());
+            if (!session.isClosed()) {
+                // 연결이 살아 있는데 작업이 스스로 멈춘 경우(인터럽트 등) - done/error 없이 남기지 않는다
+                session.fail(CommonErrorCode.INTERNAL_ERROR);
+            }
         } catch (AccessDeniedException e) {
             // 작업 안의 권한 검사(@PreAuthorize 등) 실패 - 일반 요청의 403 과 같은 코드, 4xx 이므로 WARN
             log.warn("[Stream] access denied: {}", e.getMessage());
