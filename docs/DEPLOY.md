@@ -55,6 +55,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 | `TRUSTED_PROXIES` | (없음) | 앞단 LB/프록시 IP/CIDR. 해당 송신자의 외부 스킴과 실제 사용자 IP를 사용 |
 | `RATE_LIMIT_LOGIN` / `RATE_LIMIT_API` | `10r/m` / `30r/s` | nginx IP 당 요청 제한 |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_DURATION` | `5` / `15m` | 계정 잠금 |
+| `JWT_REFRESH_REUSE_GRACE` | `10s` | 회전된 refresh token 을 동시 요청(여러 탭 등)이 다시 써도 허용하는 시간. 지나면 재사용으로 보고 거부 |
 | `CORS_ALLOWED_ORIGINS` | (없음) | 다른 도메인에서 API 를 부를 때만 |
 | `COMPOSE_PROFILES` | (없음) | `db` 면 같은 VM 에 postgres 도 띄운다 (`DB_URL=jdbc:postgresql://postgres:5432/<DB_NAME>`) |
 | `DB_NAME` | `app` | 내장 DB 이름 (바꾸면 `DB_URL` 도 같이) |
