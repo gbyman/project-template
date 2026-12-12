@@ -32,10 +32,17 @@ class AccessReasonTest {
     }
 
     @Test
+    void removesControlCharactersBeforeCheckingLength() {
+        String reason = "가".repeat(500);
+        assertThat(AccessReason.require(encode("\u0000 " + reason + "\r\n"))).isEqualTo(reason);
+    }
+
+    @Test
     void missingIsRejected() {
         assertRejected(null, AccessReason.MISSING_MESSAGE);
         assertRejected("", AccessReason.MISSING_MESSAGE);
         assertRejected("%20%20", AccessReason.MISSING_MESSAGE);
+        assertRejected(encode("\u0001 \r\n\u00a0"), AccessReason.MISSING_MESSAGE);
         assertThat(AccessReason.MISSING_MESSAGE).isEqualTo("개인정보 다운로드 사유를 입력하세요.");
     }
 

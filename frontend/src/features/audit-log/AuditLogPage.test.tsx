@@ -99,8 +99,18 @@ describe('AuditLogPage', () => {
     expect(await screen.findByText('#57 부터 기록이 맞지 않습니다')).toBeInTheDocument()
   })
 
-  it('disables verify over 31 days', async () => {
+  it('submits a long period and shows the server validation message', async () => {
     serveRows([])
+    const reason = '무결성 확인 기간은 31일 이내여야 합니다.'
+    const verify = vi.fn(({ request }: { request: Request }) => {
+      const query = new URL(request.url).searchParams
+      expect(query.get('from')).toBe('2026-01-01')
+      expect(query.get('toExclusive')).toBe('2026-03-02')
+      return fail(400, 'C001', '입력값이 올바르지 않습니다.', [
+        { field: 'toExclusive', rejectedValue: null, reason },
+      ])
+    })
+    server.use(http.get('/api/admin/audit-logs/verify', verify))
     const user = userEvent.setup()
     renderWithProviders(<AuditLogPage />)
 
@@ -112,8 +122,9 @@ describe('AuditLogPage', () => {
     await user.type(to, '2026-03-01')
     await user.click(screen.getByRole('button', { name: /조회/ }))
 
-    expect(await screen.findByText('무결성 확인은 31일 이내 기간만 가능합니다.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /무결성 확인/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /무결성 확인/ }))
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(verify).toHaveBeenCalledOnce()
   })
 
   it('shows the load error instead of "no records" when the list fails', async () => {

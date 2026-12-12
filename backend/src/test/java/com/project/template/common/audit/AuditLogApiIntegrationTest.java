@@ -19,6 +19,8 @@ import com.project.template.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -144,9 +146,28 @@ class AuditLogApiIntegrationTest extends ApiIntegrationTestBase {
     void verifyRangeOver31DaysIs400() throws Exception {
         mvc.perform(get("/api/admin/audit-logs/verify?from=2026-01-01&toExclusive=2026-02-02").header(AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("C001"));
+                .andExpect(jsonPath("$.error.code").value("C001"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("toExclusive"));
         mvc.perform(get("/api/admin/audit-logs/verify?from=2026-01-01&toExclusive=2026-02-01").header(AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-01-01", "2025-12-31"})
+    void verifyRangeWithZeroOrNegativeLengthIs400(String end) throws Exception {
+        mvc.perform(get("/api/admin/audit-logs/verify").header(AUTHORIZATION, bearer(admin))
+                        .param("from", "2026-01-01").param("toExclusive", end))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("C001"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("toExclusive"));
+    }
+
+    @Test
+    void verifyRangeValidatesAfterApplyingTheDefaultStart() throws Exception {
+        mvc.perform(get("/api/admin/audit-logs/verify").header(AUTHORIZATION, bearer(admin))
+                        .param("toExclusive", today.minusDays(10).toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("toExclusive"));
     }
 
     @Test
