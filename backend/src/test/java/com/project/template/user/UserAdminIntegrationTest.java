@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import com.project.template.ApiIntegrationTestBase;
+import com.project.template.common.util.DateTimeUtils;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -180,8 +181,9 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     void lockedIsFalseAfterLockExpires() throws Exception {
         User expired = createUser(UserRole.USER);
         User active = createUser(UserRole.USER);
-        lockUntil(expired, LocalDateTime.now().minusMinutes(1));
-        lockUntil(active, LocalDateTime.now().plusMinutes(10));
+        LocalDateTime now = DateTimeUtils.now();
+        lockUntil(expired, now.minusMinutes(1));
+        lockUntil(active, now.plusMinutes(10));
         User admin = createUser(UserRole.ADMIN);
 
         mvc.perform(get("/api/admin/users").param("keyword", expired.getLoginId()).header(AUTHORIZATION, bearer(admin)))
@@ -244,7 +246,7 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     void resetPasswordForcesChangeUnlocksAndRevokesRefresh() throws Exception {
         User target = createUser(UserRole.USER);
         Cookie cookie = refreshCookie(login(target, DEFAULT_PASSWORD).andReturn());
-        lockUntil(target, LocalDateTime.now().plusMinutes(10));
+        lockUntil(target, DateTimeUtils.now().plusMinutes(10));
 
         resetPassword(createUser(UserRole.ADMIN), target.getLoginId(), "Reset1234!").andExpect(status().isOk());
 
