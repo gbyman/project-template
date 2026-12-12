@@ -186,7 +186,8 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
 - 스트림 응답(SSE)은 `useSseStream()`(`shared/hooks`) 사용: `{ text, status, error, start, stop }`. 캐시할 서버 상태가 아니므로 TanStack Query 예외. 언마운트 시 자동 중지
 - 스타일: Tailwind token class 만 사용. 고객사 브랜드 변경은 `src/styles/index.css` 의 `:root` 값만 수정
 - 직접 구현하지 말 것: Modal/Dialog, Select/Combobox, DatePicker, Dropdown, Tooltip → Radix 기반 `shared/ui`
-- 타입 생성: 백엔드 실행 후 `npm run gen:api` → `src/shared/api/schema.d.ts`
+- 타입 생성은 백엔드를 띄운 뒤 `make gen-api`로 실행한다. `/v3/api-docs/contract`에서 업무 및 공통 API 타입을 생성한다. Swagger의 `all` 그룹은 템플릿 예제 API도 보여 준다.
+- API 계약을 변경하면 생성된 `frontend/src/shared/api/schema.d.ts`를 함께 커밋한다. `make check-api`는 이 파일과 현재 백엔드의 생성 결과를 비교한다.
 
 ### 프론트엔드 테스트
 

@@ -1,10 +1,13 @@
 package com.project.template.user.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import java.time.LocalDateTime;
 
 import com.project.template.user.Password;
 import com.project.template.user.User;
 import com.project.template.user.UserRole;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -46,14 +49,14 @@ public final class UserAdminDtos {
 
     /** 목록 행 (MyBatis). 전화번호(암호화 컬럼)는 목록에 없다 */
     public record UserRow(
-            Long id,
-            String loginId,
-            String name,
-            String email,
-            String role,
-            boolean enabled,
-            boolean locked,
-            boolean passwordChangeRequired,
-            LocalDateTime createdAt) {
+            @Schema(requiredMode = REQUIRED) Long id,
+            @Schema(requiredMode = REQUIRED) String loginId,
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED, types = {"string", "null"}) String email,
+            @Schema(requiredMode = REQUIRED) UserRole role,
+            @Schema(requiredMode = REQUIRED) boolean enabled,
+            @Schema(requiredMode = REQUIRED) boolean locked,
+            @Schema(requiredMode = REQUIRED) boolean passwordChangeRequired,
+            @Schema(requiredMode = REQUIRED) LocalDateTime createdAt) {
     }
 }

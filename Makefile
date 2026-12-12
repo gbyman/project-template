@@ -106,4 +106,7 @@ fe-check: ## 프론트 타입체크 + 린트 + 테스트
 gen-api: ## 백엔드 OpenAPI → 프론트 TS 타입 생성 (백엔드 실행 중이어야 함)
 	cd frontend && npm run gen:api
 
-.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down prod-backup prod-restore-check prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api
+check-api: ## 실행 중인 백엔드의 OpenAPI 계약과 체크인된 프론트 타입 비교
+	cd frontend && npm run gen:api -- --check
+
+.PHONY: help init remove-samples secrets db up smoke down prod-env-check prod-config prod-up prod-down prod-backup prod-restore-check prod-create-admin prod-reset-admin-password be be-test be-test-unit fe fe-check gen-api check-api

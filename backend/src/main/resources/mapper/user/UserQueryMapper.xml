@@ -9,7 +9,7 @@
             <arg column="login_id" javaType="java.lang.String"/>
             <arg column="name" javaType="java.lang.String"/>
             <arg column="email" javaType="java.lang.String"/>
-            <arg column="role" javaType="java.lang.String"/>
+            <arg column="role" javaType="com.project.template.user.UserRole"/>
             <arg column="enabled" javaType="_boolean"/>
             <arg column="locked" javaType="_boolean"/>
             <arg column="password_change_required" javaType="_boolean"/>
