@@ -17,6 +17,7 @@ import com.project.template.common.audit.AuditLogWriter;
 import com.project.template.common.audit.AuditResult;
 import com.project.template.common.audit.archive.AuditArchiveStore.Range;
 import com.project.template.common.audit.mapper.AuditLogMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
@@ -46,6 +47,39 @@ class AuditArchiveIntegrationTest extends IntegrationTestBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate transaction;
     @Autowired ObjectMapper json;
+
+    @BeforeEach
+    void clearArchiveFiles() throws IOException {
+        for (Path file : files()) {
+            Files.delete(file);
+        }
+    }
+
+    @Test
+    void stopsWhenCheckpointBodyIsMissingOrChangedAndResumesAfterRecovery() throws IOException {
+        write("보관된 기록");
+        assertThat(run()).isEqualTo("COMPLETED");
+        List<Path> published = files();
+        Path checkpoint = published.getLast();
+        List<String> intact = Files.readAllLines(checkpoint);
+        write("다음 보관 대상");
+
+        Files.write(checkpoint, List.of(intact.getFirst()));
+        assertThat(run()).as("헤더만 남은 보관 파일").isEqualTo("FAILED");
+        assertThat(files()).isEqualTo(published);
+
+        var changed = new ArrayList<>(intact);
+        changed.set(changed.size() - 1, intact.getLast().replace("TEST_ARCHIVE", "CHANGED_ARCHIVE"));
+        assertThat(changed).isNotEqualTo(intact);
+        Files.write(checkpoint, changed);
+        assertThat(run()).as("본문이 변경된 보관 파일").isEqualTo("FAILED");
+        assertThat(files()).isEqualTo(published);
+
+        Files.write(checkpoint, intact);
+        assertThat(run()).isEqualTo("COMPLETED");
+        assertThat(files()).containsAll(published).hasSize(published.size() + 1);
+        assertThat(Files.readAllLines(checkpoint)).isEqualTo(intact);
+    }
 
     @Test
     void archivesInOrderAndDetectsChangedOrDeletedCheckpoint() throws IOException {
