@@ -29,6 +29,9 @@ export function postWithoutToken<T>(url: string, body?: unknown): Promise<T> {
     .then(unwrap<T>, (e: unknown) => Promise.reject(toApiError(e)))
 }
 
+/** refresh 도중 로그아웃된 경우 (프론트 전용 코드) */
+const SESSION_ENDED = 'SESSION_ENDED'
+
 /** 백엔드 CommonErrorCode.PASSWORD_CHANGE_REQUIRED */
 const PASSWORD_CHANGE_REQUIRED = 'A103'
 
@@ -51,8 +54,13 @@ export function isSessionRejected(error: unknown): boolean {
 /** access token 재발급. 동시에 여러 401 이 와도 refresh 요청은 1번만 보낸다 */
 export function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
+    const startedEpoch = useAuthStore.getState().sessionEpoch
     refreshPromise = postWithoutToken<TokenResponse>('/api/auth/refresh')
       .then((data) => {
+        if (useAuthStore.getState().sessionEpoch !== startedEpoch) {
+          // refresh 중에 로그아웃(세션 삭제)됐다 - 늦게 온 응답으로 세션을 되살리지 않는다
+          throw new ApiError({ status: 401, code: SESSION_ENDED, message: '로그아웃되었습니다.' })
+        }
         useAuthStore.getState().setSession(data.accessToken, data.user)
         return data.accessToken
       })

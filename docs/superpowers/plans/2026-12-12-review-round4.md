@@ -7,7 +7,7 @@ stage 는 고친 파일 경로만.
 ## Important
 - [x] I1 검증 오류가 `rejectedValue` 를 로그·응답에 남김 → 아이디 칸에 친 비밀번호 노출 (`GlobalExceptionHandler`)
 - [x] I2 강등·사용 중지된 관리자가 남은 토큰으로 개인정보 조회·엑셀 (`ActiveAdminGuard` 를 관리자 조회에도)
-- [ ] I3 로그아웃 뒤 늦게 도착한 refresh 응답이 세션을 되살림 (`refreshAccessToken` 세션 세대)
+- [x] I3 로그아웃 뒤 늦게 도착한 refresh 응답이 세션을 되살림 (`refreshAccessToken` 세션 세대)
 
 ## Backend nit
 - [ ] B1 응답이 이미 나간 뒤 실패해도 감사 SUCCESS (`ERROR_CODE_ATTRIBUTE` 도 실패로)
