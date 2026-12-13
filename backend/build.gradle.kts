@@ -102,6 +102,7 @@ tasks.register<Test>("mysqlTest") {
     filter {
         includeTestsMatching("*UserAdminIntegrationTest")
         includeTestsMatching("*DatabaseBehaviorIntegrationTest")
+        includeTestsMatching("*MigrationParityIntegrationTest")
         includeTestsMatching("*PasswordChangeIntegrationTest")
         includeTestsMatching("*BatchRunIntegrationTest")
         includeTestsMatching("*NoticeArchiveBatchIntegrationTest")

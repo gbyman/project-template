@@ -90,6 +90,7 @@
     <!-- 마지막 갱신 = 실행과 단계의 LAST_UPDATED 중 최신 (멈춘 실행 판단 근거) -->
     <select id="findExecution" resultMap="executionMap">
         SELECT <include refid="executionColumns"/>, e.EXIT_MESSAGE AS exit_message,
+               <!-- GREATEST: PostgreSQL 은 NULL 을 건너뛰고 MySQL 은 NULL 을 돌려준다. COALESCE 로 둘이 같은 값을 낸다 -->
                COALESCE(GREATEST(e.LAST_UPDATED, step_times.latest), e.LAST_UPDATED, step_times.latest) AS last_updated
           FROM BATCH_JOB_EXECUTION e
           CROSS JOIN (SELECT MAX(LAST_UPDATED) AS latest FROM BATCH_STEP_EXECUTION

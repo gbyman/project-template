@@ -10,7 +10,7 @@
 
 ## 새 도메인 추가 절차 (기존 도메인 구조를 따른다)
 1. 백엔드는 기존 도메인 패키지 구조를 복사: `domain/`(Entity, Repository, ErrorCode) · `mapper/` · `dto/` · `service/` · `web/`
-2. 테이블은 `db/migration/V{n}__설명.sql` **새 파일**로 추가 (기존 V 파일 수정 금지)
+2. 테이블은 `db/migration/V{n}__설명.sql` **새 파일**로 추가 (기존 V 파일 수정 금지). MySQL 도 지원하면 `db/mysql/migration` 에도 같은 번호로 - `./gradlew mysqlTest` 가 두 스키마의 테이블·컬럼을 비교
 3. 프론트는 기존 feature 폴더 구조를 복사: `types.ts` · `api.ts`(query key factory) · `*Page.tsx` · `*Dialog.tsx`
 4. 라우트는 `src/app/router.tsx`, 메뉴는 `src/layouts/AppLayout.tsx` 의 `MENUS`
 

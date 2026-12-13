@@ -46,9 +46,9 @@
 - [x] C10 formatFileSize 1024 KB
 
 ## D. /simplify (MySQL 구조)
-- [ ] D1 마이그레이션 두 벌 → CI/테스트에서 스키마 일치 검사
-- [ ] D2 스크립트별 MySQL 판별 → 판별 함수 하나
-- [ ] D3 GREATEST NULL 처리 설명 (잠금 동작 설명은 DatabaseVendor 로 모음)
+- [x] D1 마이그레이션 두 벌 → CI/테스트에서 스키마 일치 검사
+- [x] D2 스크립트별 MySQL 판별 → 보류: doctor(개발 compose 의 mysql 서비스)와 backup-restore(운영 DB_VENDOR)는 보는 설정이 달라 규칙 하나로 합치면 한쪽이 틀린다
+- [x] D3 GREATEST NULL 처리 설명 (잠금 동작 설명은 DatabaseVendor 로 모음)
 
 ## 보류
 - 감사 마지막 해시 캐시: 다중 인스턴스에서 해시 체인이 깨질 수 있음
