@@ -29,24 +29,25 @@ class ParallelUtilsTest {
         List<String> result = ParallelUtils.mapConcurrently(input,
                 i -> i + ":" + MDC.get(MdcKeys.TRACE_ID), 8);
 
-        assertThat(result).hasSize(50);
-        assertThat(result.getFirst()).isEqualTo("1:trace-123");
-        assertThat(result.getLast()).isEqualTo("50:trace-123");
+        assertThat(result).containsExactlyElementsOf(input.stream().map(i -> i + ":trace-123").toList());
     }
 
     @Test
     void limitsConcurrency() {
         AtomicInteger running = new AtomicInteger();
         AtomicInteger maxObserved = new AtomicInteger();
+        AtomicInteger completed = new AtomicInteger();
 
         ParallelUtils.runConcurrently(IntStream.range(0, 40).boxed().toList(), i -> {
             int now = running.incrementAndGet();
             maxObserved.accumulateAndGet(now, Math::max);
             sleep(20);
             running.decrementAndGet();
+            completed.incrementAndGet();
         }, 5);
 
-        assertThat(maxObserved.get()).isLessThanOrEqualTo(5);
+        assertThat(completed.get()).isEqualTo(40);
+        assertThat(maxObserved.get()).isBetween(2, 5);
     }
 
     @Test

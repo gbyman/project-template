@@ -337,6 +337,8 @@ if [[ "$(id -u)" -ne 0 ]]; then
       pass "failure midway prints the revert command"
     fi
   fi
+else
+  echo "SKIP  failure midway prints the revert command (running as root)"
 fi
 
 # 초기화된 프로젝트에서는 이 테스트가 의미 없다 (CI 가 고객 프로젝트에서 실패하지 않도록 건너뛴다)

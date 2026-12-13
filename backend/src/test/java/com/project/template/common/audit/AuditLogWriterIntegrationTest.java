@@ -175,9 +175,15 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
                     .mapToObj(i -> Thread.ofVirtual().start(() ->
                             writer.write(event("TEST_WRITE", traceId, "waiting " + i))))
                     .toList();
-            Thread.sleep(700);
-            // holder 1개 + 잠금을 기다리는 쓰기 1개까지만 (예전에는 쓰기 5개가 전부 커넥션을 잡고 기다렸다)
-            assertThat(pool.getActiveConnections()).isLessThanOrEqualTo(3);
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (pool.getActiveConnections() < 2 && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            Thread.sleep(500);
+            // 모든 쓰기가 실제로 advisory lock 에 막혀 대기 중이어야 하며, 커넥션은 holder 1개 + 대기자 1개까지만 사용
+            assertThat(threads).allMatch(Thread::isAlive);
+            assertThat(rowsForTrace(traceId)).isEmpty();
+            assertThat(pool.getActiveConnections()).isBetween(2, 3);
             holder.rollback();
         }
         for (Thread t : threads) {

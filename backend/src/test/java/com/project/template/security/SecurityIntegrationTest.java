@@ -18,6 +18,7 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.jayway.jsonpath.JsonPath;
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.common.crypto.HashUtils;
 import com.project.template.user.User;
@@ -171,11 +172,17 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
         @Test
         void wrongPasswordAndUnknownUser_lookIdentical() throws Exception {
             User user = createUser(UserRole.USER);
-            String wrongPassword = login(user.getLoginId(), "wrong-password").andReturn().getResponse().getContentAsString();
-            String unknownUser = login("no-such-user-" + UUID.randomUUID(), "wrong-password").andReturn().getResponse().getContentAsString();
+            String wrongPassword = login(user.getLoginId(), "wrong-password")
+                    .andExpect(status().isUnauthorized())
+                    .andReturn().getResponse().getContentAsString();
+            String unknownUser = login("no-such-user-" + UUID.randomUUID(), "wrong-password")
+                    .andExpect(status().isUnauthorized())
+                    .andReturn().getResponse().getContentAsString();
 
-            assertThat(wrongPassword).contains("\"code\":\"A003\"");
-            assertThat(unknownUser).contains("\"code\":\"A003\"");
+            Object wrongError = JsonPath.read(wrongPassword, "$.error");
+            Object unknownError = JsonPath.read(unknownUser, "$.error");
+            assertThat(wrongError).isEqualTo(unknownError);
+            assertThat((String) JsonPath.read(wrongPassword, "$.error.code")).isEqualTo("A003");
         }
 
         @Test
@@ -189,9 +196,12 @@ class SecurityIntegrationTest extends ApiIntegrationTestBase {
                     .andReturn();
             assertThat(refreshCookie(rotated).getValue()).isNotEqualTo(first.getValue());
 
-            // grace(app.jwt.refresh-reuse-grace)가 지난 이전 토큰 재사용 → 거부
-            jdbcTemplate.update("UPDATE refresh_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
+            // grace(app.jwt.refresh-reuse-grace)가 지난 이전 토큰 재사용 → 거부 (rotated_at 기반 재사용 감지 경로)
+            int updated = jdbcTemplate.update(
+                    "UPDATE refresh_token SET rotated_at = rotated_at - interval '1 hour' "
+                            + "WHERE token_hash = ? AND rotated_at IS NOT NULL",
                     HashUtils.sha256Hex(first.getValue()));
+            assertThat(updated).isEqualTo(1);
             mvc.perform(post("/api/auth/refresh").cookie(first))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("A004"));

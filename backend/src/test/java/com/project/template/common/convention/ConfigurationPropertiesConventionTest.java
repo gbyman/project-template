@@ -20,8 +20,11 @@ class ConfigurationPropertiesConventionTest {
     void onlyAppPropertiesBindsConfiguration() {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(ConfigurationProperties.class));
-        List<String> others = scanner.findCandidateComponents("com.project.template").stream()
+        List<String> found = scanner.findCandidateComponents("com.project.template").stream()
                 .map(bean -> bean.getBeanClassName())
+                .toList();
+        assertThat(found).contains(AppProperties.class.getName());
+        List<String> others = found.stream()
                 .filter(name -> !name.equals(AppProperties.class.getName()))
                 .filter(name -> !List.of(name.split("\\.")).contains("sample"))   // 샘플 패키지 (remove-samples 대상)
                 .toList();

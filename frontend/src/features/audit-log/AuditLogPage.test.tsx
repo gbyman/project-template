@@ -76,7 +76,7 @@ describe('AuditLogPage', () => {
 
     await waitFor(() => expect(queries.at(-1)?.get('actor')).toBe('kim'))
     expect(queries.at(-1)?.get('action')).toBe('LOGIN')
-    expect(queries.at(-1)?.get('from')).toBeTruthy()
+    expect(queries.at(-1)?.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('shows verify success', async () => {

@@ -127,6 +127,7 @@ test('local mode detects overridden TCP ports and accepts a publication from its
   assert.ok(conflict.output.includes(`FAIL  백엔드 TCP 포트 ${port} 이미 사용 중`), conflict.output)
 
   const running = run('local', { ...env, RUNNING_POSTGRES: `127.0.0.1:${port}` })
+  assert.equal(running.status, 1, running.output)
   assert.ok(running.output.includes(`PASS  PostgreSQL TCP 포트 ${port} (이 프로젝트의 DB 실행 중)`), running.output)
   assert.ok(running.output.includes(`FAIL  백엔드 TCP 포트 ${port} 이미 사용 중`), running.output)
 })

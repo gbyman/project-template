@@ -1,5 +1,5 @@
 import { http } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ok, server } from '@/test/server'
 import { uploadFile, validateUploadFile } from './upload'
 
@@ -36,9 +36,8 @@ describe('uploadFile', () => {
       }),
     )
 
-    const onProgress = vi.fn()
     const file = new File(['hello'], 'hello.txt', { type: 'text/plain' })
-    const saved = await uploadFile(file, { onProgress })
+    const saved = await uploadFile(file)
 
     expect(saved).toEqual({ id: 42, originalName: 'hello.txt', sizeBytes: 5 })
     expect(receivedField).toMatchObject({ name: 'hello.txt', size: 5 })

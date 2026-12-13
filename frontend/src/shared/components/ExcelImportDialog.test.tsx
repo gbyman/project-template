@@ -29,6 +29,7 @@ describe('ExcelImportDialog', () => {
 
     expect(await screen.findByText('15건의 데이터를 정상적으로 업로드했습니다.')).toBeInTheDocument()
     expect(onImport).toHaveBeenCalledOnce()
+    expect(onImport).toHaveBeenCalledWith(file, expect.any(Function))
   })
 
   it('renders row error table when validation errors are returned', async () => {

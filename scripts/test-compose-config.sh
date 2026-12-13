@@ -137,10 +137,10 @@ for var in $REQUIRED_VARS; do
 done
 
 prod_config .env.prod.example --profile db
-if [[ $STATUS -ne 0 ]]; then
+if [[ -f .env.prod.example && $STATUS -ne 0 && "$OUT" == *".env.prod 에"* ]]; then
   pass ".env.prod.example as-is is rejected"
 else
-  fail ".env.prod.example as-is is rejected" "config succeeded with the example's empty required values"
+  fail ".env.prod.example as-is is rejected" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
 fi
 
 prod_config "$TMP/prod.env" --profile db
@@ -165,18 +165,21 @@ fi
 
 # 로컬 스택이 만드는 이미지(<로컬 프로젝트 이름>-backend/-frontend)를 배포가 기본으로 가져다 쓰면 안 된다
 local_config
+local_status=$STATUS
 local_name="$(printf '%s\n' "$OUT" | sed -n 's/^name: //p' | head -1)"
 prod_config "$TMP/prod.env"
 reused=""
+image_count=0
 for image in $(printf '%s\n' "$OUT" | sed -n 's/^ *image: //p'); do
+  image_count=$((image_count + 1))
   case "${image%%:*}" in
     "$local_name-backend" | "$local_name-frontend") reused="$reused $image" ;;
   esac
 done
-if [[ -n "$local_name" && -z "$reused" ]]; then
+if [[ $local_status -eq 0 && $STATUS -eq 0 && -n "$local_name" && $image_count -ge 2 && -z "$reused" ]]; then
   pass "prod images do not reuse the local stack's image names"
 else
-  fail "prod images do not reuse the local stack's image names" "local project: '$local_name', reused:$reused"
+  fail "prod images do not reuse the local stack's image names" "local status=$local_status, prod status=$STATUS, local project='$local_name', images=$image_count, reused:$reused"
 fi
 
 # 내장 DB 선택은 .env.prod 의 COMPOSE_PROFILES 로 (모든 make prod-* 명령에 같은 선택이 적용되도록)
