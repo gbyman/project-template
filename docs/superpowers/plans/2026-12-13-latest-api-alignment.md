@@ -19,9 +19,9 @@
 - [x] F7 `@typescript-eslint/no-deprecated` 를 lint 에 상시 적용 (F4~F6 재발 방지). 의도적 사용(execCommand·returnValue 호환 경로)은 이유를 단 disable 주석
 
 ## 버전 (patch·minor)
-- [ ] V1 springdoc 3.2.1 → 3.3.0 (OpenAPI 계약 `gen:api --check` 확인)
-- [ ] V2 Gradle wrapper 9.9.3 → 9.9.4
-- [ ] V3 @hookform/resolvers 7.0.15, lucide-react 1.91.0
+- [x] V1 springdoc 3.2.1 → 3.3.0 (OpenAPI 계약 `gen:api --check` 확인)
+- [x] V2 Gradle wrapper 9.9.3 → 9.9.4 (`gradle wrapper` 로 생성, jar 체크섬 공식값 일치)
+- [x] V3 @hookform/resolvers 7.0.15, lucide-react 1.91.0
 
 ## 검증
 - [ ] backend `./gradlew build` (통합 포함)
