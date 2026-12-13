@@ -21,6 +21,19 @@ jobs:
       # Testcontainers 는 GitHub runner 의 Docker 사용
       - run: ./gradlew build --no-daemon
 
+  mysql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew mysqlTest --no-daemon
+        working-directory: backend
+      - run: ./scripts/test-backup-restore.sh mysql
+
   init-script:
     # make init (scripts/init-project.sh) 의 안전장치·결과를 임시 사본에서 검증
     runs-on: ubuntu-latest

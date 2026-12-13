@@ -67,7 +67,7 @@ public class BatchJobRunner {
     }
 
     /**
-     * PostgreSQL 트랜잭션 락으로 같은 Job 이름의 등록을 직렬화한다.
+     * DB 락으로 같은 Job 이름의 등록을 직렬화한다.
      * Spring Batch 가 별도 트랜잭션에서 STARTING 실행을 커밋한 뒤 락을 놓고, 작업 본문을 실행하거나 제출한다.
      */
     private Launch register(Job job, JobParametersBuilder params) {
@@ -82,15 +82,25 @@ public class BatchJobRunner {
 
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+            boolean mysql = "MySQL".equals(connection.getMetaData().getDatabaseProductName());
+            boolean locked = false;
             try {
-                if (!tryLaunchLock(connection, job.getName())
-                        || !jobRepository.findRunningJobExecutions(job.getName()).isEmpty()) {
+                locked = launchLock(connection, job.getName(), mysql
+                        ? "SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256), 0)"
+                        : "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))");
+                if (!locked || !jobRepository.findRunningJobExecutions(job.getName()).isEmpty()) {
                     throw new BusinessException(BatchErrorCode.ALREADY_RUNNING);
                 }
                 JobExecution execution = operator.start(job, jobParameters);
                 return new Launch(execution, task.get());
             } finally {
-                connection.rollback();
+                try {
+                    connection.rollback();
+                } finally {
+                    if (mysql && locked) {
+                        launchLock(connection, job.getName(), "SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256))");
+                    }
+                }
             }
         } catch (BusinessException e) {
             throw e;
@@ -99,9 +109,8 @@ public class BatchJobRunner {
         }
     }
 
-    private static boolean tryLaunchLock(Connection connection, String jobName) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
+    private static boolean launchLock(Connection connection, String jobName, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, "batch-job:" + jobName);
             try (ResultSet result = statement.executeQuery()) {
                 result.next();

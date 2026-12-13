@@ -19,8 +19,8 @@ doctor: export MODE ?= compose
 doctor: ## 개발 환경 사전 점검 (서비스별 로컬 실행은 MODE=local)
 	@./scripts/doctor.sh "$$MODE"
 
-db: ## PostgreSQL 만 기동 (로컬 개발)
-	docker compose up -d postgres
+db: ## 선택한 개발 DB 기동
+	@service=$$(docker compose config --services | grep -Ex 'postgres|mysql') && docker compose up -d --wait "$$service"
 
 up: ## 전체 스택 기동, 모두 준비될 때까지 대기 (postgres + backend + frontend, 최대 5분)
 	@docker compose --profile app up -d --build --wait --wait-timeout 300 || { \

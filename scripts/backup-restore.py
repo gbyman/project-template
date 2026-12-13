@@ -74,19 +74,21 @@ def ensure_stopped(project):
 def create_backup(stack, config, destination):
     project = config["name"]
     services = config["services"]
-    postgres = services.get("postgres")
-    if not postgres:
-        raise ValueError("백업은 COMPOSE_PROFILES=db인 내장 PostgreSQL을 지원합니다.")
-    db_name = postgres["environment"]["POSTGRES_DB"]
-    db_url = f"jdbc:postgresql://postgres:5432/{db_name}"
+    mysql = services["backend"]["environment"].get("SPRING_PROFILES_INCLUDE") == "mysql"
+    service = "mysql" if mysql else "postgres"
+    database = services.get(service)
+    if not database:
+        raise ValueError("백업은 선택한 DB의 내장 Compose 서비스를 통해 실행하세요.")
+    db_name = database["environment"]["MYSQL_DATABASE" if mysql else "POSTGRES_DB"]
+    db_url = f"jdbc:mysql://mysql:3306/{db_name}" if mysql else f"jdbc:postgresql://postgres:5432/{db_name}"
     if services["backend"]["environment"]["DB_URL"] != db_url:
-        raise ValueError("backend의 DB_URL이 내장 PostgreSQL을 가리켜야 합니다.")
+        raise ValueError("backend의 DB_URL이 내장 DB를 가리켜야 합니다.")
     ensure_stopped(project)
     backend_id = output(stack, "ps", "-aq", "backend")
     if backend_id:
         deployed = json.loads(output(["docker", "inspect"], "--format", "{{json .Config.Env}}", backend_id))
         if f"DB_URL={db_url}" not in deployed:
-            raise ValueError("배포된 backend의 DB_URL이 내장 PostgreSQL 설정과 다릅니다.")
+            raise ValueError("배포된 backend의 DB_URL이 내장 DB 설정과 다릅니다.")
 
     volume = config["volumes"]["backend-files"]["name"]
     labels = json.loads(output(["docker", "volume", "inspect"], "--format", "{{json .Labels}}", volume))
@@ -96,18 +98,22 @@ def create_backup(stack, config, destination):
     destination.mkdir(mode=0o700)
     try:
         with (destination / DATABASE).open("wb") as dump:
-            run(stack, "exec", "-T", "postgres", "sh", "-ec",
-                'test "$POSTGRES_DB" = "$1"; exec pg_dump -w -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"',
-                "backup", db_name, stdout=dump)
+            command = ('test "$MYSQL_DATABASE" = "$1"; export MYSQL_PWD="$MYSQL_PASSWORD"; '
+                       'exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF '
+                       '-u "$MYSQL_USER" "$MYSQL_DATABASE"') if mysql else (
+                       'test "$POSTGRES_DB" = "$1"; exec pg_dump -w -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"')
+            run(stack, "exec", "-T", service, "sh", "-ec", command, "backup", db_name, stdout=dump)
         with (destination / ATTACHMENTS).open("wb") as archive:
             run(["docker", "run"], "--rm", "--network", "none",
                 "--mount", f"type=volume,src={volume},dst=/data,readonly",
-                "--entrypoint", "tar", postgres["image"], "-czf", "-", "-C", "/data", ".", stdout=archive)
+                "--entrypoint", "tar", "postgres:17-alpine", "-czf", "-", "-C", "/data", ".", stdout=archive)
         ensure_stopped(project)
         with (destination / ATTACHMENTS).open("rb") as archive:
             count = len(attachment_hashes(archive))
         manifest = {
             "version": 1,
+            "vendor": "mysql" if mysql else "postgresql",
+            "db_user": database["environment"]["MYSQL_USER"] if mysql else None,
             "sha256": {name: file_hash(destination / name) for name in DUMP_FILES},
         }
         (destination / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -125,20 +131,26 @@ def check_bundle(source):
         if file_hash(source / name) != manifest["sha256"][name]:
             raise ValueError(f"백업 파일 SHA-256이 일치하지 않습니다: {name}")
     with (source / ATTACHMENTS).open("rb") as archive:
-        return attachment_hashes(archive)
+        return manifest, attachment_hashes(archive)
 
 
 def restore_check(config, source):
-    expected_files = check_bundle(source)
+    manifest, expected_files = check_bundle(source)
+    vendor = manifest.get("vendor", "postgresql")
+    if vendor not in {"postgresql", "mysql"}:
+        raise ValueError("지원하지 않는 백업 DB입니다.")
+    mysql = vendor == "mysql"
+    service = "mysql" if mysql else "postgres"
     backend = config["services"]["backend"]
     # Compose 보간 환경에는 운영 DB·볼륨·프로젝트를 바꿀 수 있는 값이 필요하지 않다.
     env = {name: value for name, value in os.environ.items()
            if name in {"PATH", "HOME", "USER", "TMPDIR"} or name.startswith("DOCKER_")}
     env.update({
-        "COMPOSE_PROFILES": "db",
+        "COMPOSE_PROFILES": "mysql" if mysql else "db",
+        "DB_VENDOR": vendor,
         "DB_NAME": "app",
-        "DB_URL": "jdbc:postgresql://postgres:5432/app",
-        "DB_USERNAME": "app",
+        "DB_URL": "jdbc:mysql://mysql:3306/app" if mysql else "jdbc:postgresql://postgres:5432/app",
+        "DB_USERNAME": manifest["db_user"] if mysql else "app",
         "DB_PASSWORD": secrets.token_hex(16),
         "JWT_SECRET": secrets.token_hex(32),
         "JWT_COOKIE_SECURE": "true",
@@ -151,10 +163,15 @@ def restore_check(config, source):
     # 복원 점검을 지원하는 백엔드 이미지는 운영과 같은 버전을 사용한다.
     run(["docker", "image", "inspect"], backend["image"], stdout=subprocess.DEVNULL)
     try:
-        run(stack, "up", "-d", "--no-build", "--wait", "--wait-timeout", "90", "postgres", env=env)
+        run(stack, "up", "-d", "--no-build", "--wait", "--wait-timeout", "120", service, env=env)
         with (source / DATABASE).open("rb") as dump:
-            run(stack, "exec", "-T", "postgres", "pg_restore", "-w", "-U", "app", "-d", "app",
-                "--single-transaction", "--no-owner", "--no-privileges", stdin=dump, env=env)
+            if mysql:
+                run(stack, "exec", "-T", service, "sh", "-ec",
+                    'export MYSQL_PWD="$MYSQL_PASSWORD"; exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"',
+                    stdin=dump, env=env)
+            else:
+                run(stack, "exec", "-T", service, "pg_restore", "-w", "-U", "app", "-d", "app",
+                    "--single-transaction", "--no-owner", "--no-privileges", stdin=dump, env=env)
         files = [*stack, "run", "--rm", "-T", "--no-deps", "restore-files"]
         with (source / ATTACHMENTS).open("rb") as archive:
             run(files, "-xzf", "-", "--numeric-owner", "-C", "/data", stdin=archive, env=env)

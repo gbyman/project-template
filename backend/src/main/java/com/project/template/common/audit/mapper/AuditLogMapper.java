@@ -17,7 +17,7 @@ import org.apache.ibatis.cursor.Cursor;
 @Mapper
 public interface AuditLogMapper {
 
-    /** 체인 쓰기 직렬화 (트랜잭션 advisory lock, 커밋·롤백 시 해제) */
+    /** 체인 쓰기 직렬화 (DB별 트랜잭션 잠금, 커밋·롤백 시 해제) */
     int lockChain();
 
     /** 마지막 행의 hash (없으면 null) */

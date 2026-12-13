@@ -37,6 +37,26 @@ services:
     logging: *logging
     # 포트를 공개하지 않는다 (backend 만 내부 네트워크로 접속)
 
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    command: ["--log-bin-trust-function-creators=ON", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_as_cs"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${DB_NAME:-app}
+      MYSQL_USER: ${DB_USERNAME:?DB_USERNAME required}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+      TZ: Asia/Seoul
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging: *logging
+
   backend:
     build:
       context: ./backend
@@ -44,6 +64,7 @@ services:
     image: ${BACKEND_IMAGE:-project-template-prod-backend:latest}
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_INCLUDE: ${DB_VENDOR:-postgresql}
       DB_URL: ${DB_URL:?.env.prod 에 DB_URL 을 지정하세요 (docs/DEPLOY.md)}
       DB_USERNAME: ${DB_USERNAME:?.env.prod 에 DB_USERNAME 을 지정하세요 (docs/DEPLOY.md)}
       DB_PASSWORD: ${DB_PASSWORD:?.env.prod 에 DB_PASSWORD 를 지정하세요 (docs/DEPLOY.md)}
@@ -67,6 +88,9 @@ services:
     depends_on:
       # COMPOSE_PROFILES=db 일 때만 내장 DB 를 기다린다 (외부 DB 면 무시)
       postgres:
+        condition: service_healthy
+        required: false
+      mysql:
         condition: service_healthy
         required: false
     restart: unless-stopped
@@ -95,6 +119,7 @@ services:
     logging: *logging
 
 volumes:
+  mysqldata:
   pgdata:
   backend-files:
   backend-logs:

@@ -18,7 +18,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  * 쿼리 보안 컨벤션 강제 (MyBatis XML):
  * <ul>
  *   <li>{@code ${}} 치환은 화이트리스트 검증된 정렬 컬럼({@code ${sortColumn}})만 허용한다 (SQL Injection 방지)</li>
- *   <li>모든 {@code LIKE} / {@code ILIKE} 조건은 {@code ESCAPE '\'} 를 명시한다 (와일드카드 주입 방지)</li>
+ *   <li>모든 {@code LIKE} / {@code ILIKE} 조건은 {@code ESCAPE '!'} 를 명시한다 (와일드카드 주입 방지)</li>
  *   <li>{@code SELECT *} 를 금지하고 컬럼을 명시한다 (민감 컬럼 의도치 않은 노출 · 매핑 불일치 방지)</li>
  * </ul>
  */
@@ -28,7 +28,7 @@ class MyBatisSqlConventionTest {
     private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
     private static final Pattern DOLLAR_EXPR = Pattern.compile("\\$\\{([^}]*)\\}");
     private static final Pattern LIKE_LINE = Pattern.compile("\\bI?LIKE\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ESCAPE_CLAUSE = Pattern.compile("\\bESCAPE\\s+'\\\\'", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ESCAPE_CLAUSE = Pattern.compile("\\bESCAPE\\s+'!'", Pattern.CASE_INSENSITIVE);
     private static final Pattern SELECT_STAR = Pattern.compile("\\bSELECT\\s+\\*", Pattern.CASE_INSENSITIVE);
 
     @Test
@@ -71,7 +71,7 @@ class MyBatisSqlConventionTest {
                 .as("허용되지 않은 MyBatis ${} 치환 (정렬 컬럼 ${sortColumn} 외에는 #{} 를 사용해야 합니다)")
                 .isEmpty();
         assertThat(unescapedLikes)
-                .as("ESCAPE '\\' 가 누락된 LIKE/ILIKE 조건 (SqlLike.escape 와 함께 사용해야 합니다)")
+                .as("ESCAPE '!' 가 누락된 LIKE/ILIKE 조건 (SqlLike.escape 와 함께 사용해야 합니다)")
                 .isEmpty();
         assertThat(selectStars)
                 .as("SELECT * 사용 금지 (컬럼을 명시해야 합니다)")

@@ -99,7 +99,7 @@ public class AuditLogQueryService {
         return toExclusive != null ? toExclusive : DateTimeUtils.today().plusDays(1);
     }
 
-    /** LIKE 특수문자(\ % _)를 이스케이프 - 입력은 글자 그대로 부분 일치 */
+    /** LIKE 특수문자(! % _)를 이스케이프 - 입력은 글자 그대로 부분 일치 */
     static String likePattern(String target) {
         String value = Texts.stripToNull(target);
         if (value == null) {

@@ -128,7 +128,9 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement lock = connection.prepareStatement(
-                    "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
+                    Boolean.getBoolean("test.mysql")
+                            ? "SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256), 0)"
+                            : "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
                 lock.setString(1, "batch-job:testEchoJob");
                 try (ResultSet result = lock.executeQuery()) {
                     assertThat(result.next()).isTrue();
@@ -143,6 +145,11 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
                         .andExpect(jsonPath("$.error.code").value("B001"));
             } finally {
                 connection.rollback();
+                if (Boolean.getBoolean("test.mysql")) {
+                    try (var release = connection.createStatement()) {
+                        release.execute("SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':batch-job:testEchoJob'), 256))");
+                    }
+                }
             }
         }
         mvc.perform(post("/api/admin/batch/test-echo").header(AUTHORIZATION, bearer(admin)))

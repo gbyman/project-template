@@ -41,7 +41,7 @@ spring:
 
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    locations: classpath:${app.db-root:db}/migration
     baseline-on-migrate: true
 
   batch:

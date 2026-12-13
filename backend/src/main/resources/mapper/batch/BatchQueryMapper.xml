@@ -90,10 +90,10 @@
     <!-- 마지막 갱신 = 실행과 단계의 LAST_UPDATED 중 최신 (멈춘 실행 판단 근거) -->
     <select id="findExecution" resultMap="executionMap">
         SELECT <include refid="executionColumns"/>, e.EXIT_MESSAGE AS exit_message,
-               GREATEST(e.LAST_UPDATED,
-                        (SELECT MAX(s.LAST_UPDATED) FROM BATCH_STEP_EXECUTION s
-                          WHERE s.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID)) AS last_updated
+               COALESCE(GREATEST(e.LAST_UPDATED, step_times.latest), e.LAST_UPDATED, step_times.latest) AS last_updated
           FROM BATCH_JOB_EXECUTION e
+          CROSS JOIN (SELECT MAX(LAST_UPDATED) AS latest FROM BATCH_STEP_EXECUTION
+                       WHERE JOB_EXECUTION_ID = #{id}) step_times
           JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
          WHERE e.JOB_EXECUTION_ID = #{id}
     </select>

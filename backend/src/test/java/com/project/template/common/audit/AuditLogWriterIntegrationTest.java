@@ -57,7 +57,9 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
     }
 
     private static AuditLogEntry toEntry(Map<String, Object> r) {
-        return new AuditLogEntry(((Number) r.get("id")).longValue(), ((Timestamp) r.get("occurred_at")).toLocalDateTime(),
+        Object stored = r.get("occurred_at");
+        var occurredAt = stored instanceof Timestamp timestamp ? timestamp.toLocalDateTime() : (java.time.LocalDateTime) stored;
+        return new AuditLogEntry(((Number) r.get("id")).longValue(), occurredAt,
                 r.get("actor_id") == null ? null : ((Number) r.get("actor_id")).longValue(),
                 (String) r.get("actor_login_id"), (String) r.get("actor_role"), (String) r.get("client_ip"),
                 (String) r.get("trace_id"), (String) r.get("action"), (String) r.get("target_type"),
@@ -114,7 +116,8 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
         long id = appendRow("any-abcd1234-5678-4123-8123-abcdefabcdef");
         assertThatThrownBy(() -> jdbc.execute("TRUNCATE audit_log"))
                 .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("audit_log 는 추가만 할 수 있습니다 (TRUNCATE)");
+                .rootCause()
+                .hasMessageContaining(Boolean.getBoolean("test.mysql") ? "foreign key" : "audit_log 는 추가만 할 수 있습니다 (TRUNCATE)");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE id = ?", Long.class, id)).isEqualTo(1L);
     }
 
@@ -169,7 +172,8 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
         try (Connection holder = dataSource.getConnection()) {
             holder.setAutoCommit(false);
             try (Statement st = holder.createStatement()) {
-                st.execute("SELECT pg_advisory_xact_lock(7240011)");
+                st.execute(Boolean.getBoolean("test.mysql") ? "SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE"
+                        : "SELECT pg_advisory_xact_lock(7240011)");
             }
             threads = IntStream.range(0, 5)
                     .mapToObj(i -> Thread.ofVirtual().start(() ->

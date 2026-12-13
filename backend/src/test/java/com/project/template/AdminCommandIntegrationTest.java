@@ -52,9 +52,9 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
         String[] args = new String[commandArgs.length + 5];
         System.arraycopy(commandArgs, 0, args, 0, commandArgs.length);
         args[commandArgs.length] = "--spring.profiles.active=test";
-        args[commandArgs.length + 1] = "--spring.datasource.url=" + POSTGRES.getJdbcUrl();
-        args[commandArgs.length + 2] = "--spring.datasource.username=" + POSTGRES.getUsername();
-        args[commandArgs.length + 3] = "--spring.datasource.password=" + POSTGRES.getPassword();
+        args[commandArgs.length + 1] = "--spring.datasource.url=" + DATABASE.getJdbcUrl();
+        args[commandArgs.length + 2] = "--spring.datasource.username=" + DATABASE.getUsername();
+        args[commandArgs.length + 3] = "--spring.datasource.password=" + DATABASE.getPassword();
         args[commandArgs.length + 4] = "--logging.level.root=INFO";   // 같은 JVM 의 로깅 설정을 다른 테스트와 같게 유지
         return AdminCommandLauncher.run(ProjectTemplateApplication.class, args,
                 new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)),

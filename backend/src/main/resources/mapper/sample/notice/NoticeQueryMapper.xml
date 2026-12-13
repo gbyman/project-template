@@ -37,8 +37,8 @@
             <if test="cond.keyword() != null and cond.keyword() != ''">
                 <!-- 검색어의 % _ 는 글자 그대로 (SqlLike) -->
                 <bind name="keywordPattern" value="@com.project.template.common.util.SqlLike@escape(cond.keyword())"/>
-                AND (n.title ILIKE '%' || #{keywordPattern} || '%' ESCAPE '\'
-                     OR n.content ILIKE '%' || #{keywordPattern} || '%' ESCAPE '\')
+                AND (LOWER(n.title) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!'
+                     OR LOWER(n.content) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!')
             </if>
             <if test="cond.category() != null">
                 AND n.category = #{cond.category}
@@ -76,7 +76,7 @@
     <select id="statsByCategory" resultMap="categoryStatMap">
         SELECT n.category,
                COUNT(*)                                   AS total,
-               COUNT(*) FILTER (WHERE n.pinned)           AS pinned_count,
+               COUNT(CASE WHEN n.pinned THEN 1 END)       AS pinned_count,
                COALESCE(SUM(n.view_count), 0)             AS total_views
           FROM notice n
          WHERE n.archived = false
