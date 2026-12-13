@@ -1,0 +1,29 @@
+# 최신 API 정렬 (Context7 점검 결과)
+
+기준: `main` 14ad9a8. Context7 MCP·설정 메타데이터·`no-deprecated` lint 로 찾은 사용 중단 API 정리.
+각 항목은 테스트(또는 검사)를 먼저 실패시킨 뒤 고친다. major 업그레이드(POI 6, TanStack Table 9, TypeScript 7, jsdom 31, @types/node 26)는 범위 밖.
+
+## Backend
+- [ ] B1 `server.forward-headers-strategy` → `server.request.header.forwarded.strategy` (Boot 4.2 사용 중단, 4.4 제거 예정). X-Forwarded-For 가 감사 기록 IP 로 남는 통합 테스트로 고정
+- [ ] B2 `server.error.include-*` → `spring.web.error.include-*` (Boot 4.0 부터 적용 안 됨)
+- [ ] B3 application*.yml 에 사용 중단 Spring 설정 키가 없는지 검사하는 테스트 (B1·B2 재발 방지)
+- [ ] B4 docs(DEPLOY.md) 의 설정 키 이름 갱신
+
+## Frontend
+- [ ] F1 dialog 닫기 버튼 `focus:outline-none` → `outline-hidden` + 포커스 링 (Tailwind v4). 색상 토큰 검사에 `focus:outline-none` 금지 추가
+- [ ] F2 `tseslint.config` → `defineConfig` (eslint/config), react-hooks 는 `configs.flat.recommended`
+- [ ] F3 `RouterProvider` 를 `react-router/dom` 에서 import
+- [ ] F4 zod `message` → `error`
+- [ ] F5 `FormEvent` → `SubmitEvent`
+- [ ] F6 테스트의 `fetchQuery` → `queryClient.query`
+- [ ] F7 `@typescript-eslint/no-deprecated` 를 lint 에 상시 적용 (F4~F6 재발 방지). 의도적 사용(execCommand·returnValue 호환 경로)은 이유를 단 disable 주석
+
+## 버전 (patch·minor)
+- [ ] V1 springdoc 3.2.1 → 3.3.0 (OpenAPI 계약 `gen:api --check` 확인)
+- [ ] V2 Gradle wrapper 9.9.3 → 9.9.4
+- [ ] V3 @hookform/resolvers 7.0.15, lucide-react 1.91.0
+
+## 검증
+- [ ] backend `./gradlew build` (통합 포함)
+- [ ] frontend typecheck·lint·test·build
+- [ ] PR
