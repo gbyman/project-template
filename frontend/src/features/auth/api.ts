@@ -6,6 +6,7 @@ import {
   refreshAccessToken,
   waitForPendingRefresh,
 } from '@/shared/api/client'
+import { API } from '@/shared/api/endpoints'
 import { useAuthStore, type AuthUser, type TokenResponse } from '@/shared/auth/authStore'
 import { broadcastAuthEvent } from '@/shared/auth/authSync'
 
@@ -42,7 +43,7 @@ export async function login(loginId: string, password: string): Promise<AuthUser
   // 늦게 온 로그아웃 응답이 새 로그인 쿠키를 지우지 않도록 먼저 완료를 기다린다.
   if (logoutRequest) await logoutRequest.catch(() => {})
   const epoch = useAuthStore.getState().sessionEpoch
-  const session = await postWithoutToken<TokenResponse>('/api/auth/login', { loginId, password })
+  const session = await postWithoutToken<TokenResponse>(API.auth.login, { loginId, password })
   assertCurrentSession(epoch)
   setLoggedOutMark(false)
   const user = applySession(session)
@@ -57,7 +58,7 @@ export function logout(): Promise<void> {
   useAuthStore.getState().clear({ loggedOut: true })
   broadcastAuthEvent({ type: 'LOGOUT' })
   logoutRequest = waitForPendingRefresh()
-    .then(() => postWithoutToken<void>('/api/auth/logout'))
+    .then(() => postWithoutToken<void>(API.auth.logout))
     .finally(() => {
       logoutRequest = undefined
     })
@@ -67,7 +68,7 @@ export function logout(): Promise<void> {
 /** 본인 비밀번호 변경 - 성공하면 새 토큰으로 세션 갱신 (변경 강제 해제, 다른 기기 세션은 서버가 폐기) */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
   const epoch = useAuthStore.getState().sessionEpoch
-  const session = await api.post<TokenResponse>('/api/auth/password', { currentPassword, newPassword })
+  const session = await api.post<TokenResponse>(API.auth.password, { currentPassword, newPassword })
   assertCurrentSession(epoch)
   return applySession(session)
 }

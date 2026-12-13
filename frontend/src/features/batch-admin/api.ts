@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
+import { API } from '@/shared/api/endpoints'
 import type { PageParams, PageResponse } from '@/shared/api/types'
 import { useInvalidatingMutation } from '@/shared/api/query'
 import { rangeParams } from '@/shared/lib/date'
@@ -22,7 +23,6 @@ export const batchAdminKeys = {
   execution: (id: number) => [...batchAdminKeys.all, 'execution', id] as const,
 }
 
-const BASE = '/api/admin/batch'
 /** 실행 중인 배치가 있을 때 다시 읽는 간격 */
 const RUNNING_REFETCH_MS = 5000
 /** 방금 실행한 직후 - 비동기 실행이라 202 응답 뒤에야 실행 기록이 생기므로 잠깐 촘촘히 다시 읽는다 */
@@ -39,7 +39,7 @@ function refetchMs(running: boolean, pollUntil?: number): number | false {
 export function useBatchJobs(pollUntil?: number) {
   return useQuery({
     queryKey: batchAdminKeys.jobs(),
-    queryFn: () => api.get<BatchJobInfo[]>(`${BASE}/jobs`),
+    queryFn: () => api.get<BatchJobInfo[]>(API.admin.batch.jobs),
     refetchInterval: (query) => refetchMs(query.state.data?.some((j) => j.running) ?? false, pollUntil),
   })
 }
@@ -47,7 +47,7 @@ export function useBatchJobs(pollUntil?: number) {
 export function useBatchJobNames() {
   return useQuery({
     queryKey: batchAdminKeys.jobNames(),
-    queryFn: () => api.get<string[]>(`${BASE}/job-names`),
+    queryFn: () => api.get<string[]>(API.admin.batch.jobNames),
   })
 }
 
@@ -56,7 +56,7 @@ export function useBatchExecutions(search: BatchExecutionSearch, page: PageParam
   return useQuery({
     queryKey: batchAdminKeys.executions(search, page),
     queryFn: () =>
-      api.get<PageResponse<BatchExecutionRow>>(`${BASE}/executions`, { params: rangeParams({ ...search, ...page }) }),
+      api.get<PageResponse<BatchExecutionRow>>(API.admin.batch.executions, { params: rangeParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       refetchMs(query.state.data?.content.some((r) => isRunning(r.status)) ?? false, pollUntil),
@@ -66,7 +66,7 @@ export function useBatchExecutions(search: BatchExecutionSearch, page: PageParam
 export function useBatchExecution(id: number | null) {
   return useQuery({
     queryKey: batchAdminKeys.execution(id ?? 0),
-    queryFn: () => api.get<BatchExecutionDetail>(`${BASE}/executions/${id}`),
+    queryFn: () => api.get<BatchExecutionDetail>(API.admin.batch.execution(id!)),
     enabled: id != null,
     refetchInterval: (query) => (query.state.data && isRunning(query.state.data.execution.status) ? RUNNING_REFETCH_MS : false),
   })
@@ -75,10 +75,10 @@ export function useBatchExecution(id: number | null) {
 /** 비동기 실행 (202) - 결과는 실행 이력에서 확인 */
 export function useRunBatch() {
   return useInvalidatingMutation(batchAdminKeys.all, ({ name, values }: { name: string; values: Record<string, string> }) =>
-    api.post<void>(`${BASE}/${encodeURIComponent(name)}/async`, undefined, { params: toQueryParams(values) }),
+    api.post<void>(API.admin.batch.runAsync(name), undefined, { params: toQueryParams(values) }),
   )
 }
 
 export function useRecoverExecution() {
-  return useInvalidatingMutation(batchAdminKeys.all, (id: number) => api.post<void>(`${BASE}/executions/${id}/recover`))
+  return useInvalidatingMutation(batchAdminKeys.all, (id: number) => api.post<void>(API.admin.batch.recover(id)))
 }

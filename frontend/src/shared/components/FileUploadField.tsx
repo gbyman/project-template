@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { FileText, Upload, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
+import { API } from '@/shared/api/endpoints'
 import { errorMessage } from '@/shared/lib/form'
 import { formatFileSize } from '@/shared/lib/format'
 import {
@@ -35,7 +36,7 @@ export function FileUploadField({
   maxFiles = multiple ? 10 : 1,
   allowedExtensions = DEFAULT_ALLOWED_EXTENSIONS,
   maxSizeBytes = DEFAULT_MAX_FILE_SIZE,
-  uploadUrl = '/api/files',
+  uploadUrl = API.files.upload,
   disabled = false,
   className,
 }: Props) {
