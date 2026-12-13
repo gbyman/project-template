@@ -8,6 +8,7 @@ import com.project.template.common.audit.mapper.AuditLogMapper;
 import com.project.template.common.masking.MaskingUtils;
 import com.project.template.common.util.ControlChars;
 import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.util.Texts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -76,19 +77,15 @@ public class AuditLogWriter {
     }
 
     private static String sanitizeReason(String value) {
-        String reason = MaskingUtils.maskAll(clean(value));
-        int max = AccessReason.MAX_LENGTH;
-        if (reason == null || reason.codePointCount(0, reason.length()) <= max) {
-            return reason;
-        }
-        return reason.substring(0, reason.offsetByCodePoints(0, max));
+        return Texts.truncate(MaskingUtils.maskAll(clean(value)), AccessReason.MAX_LENGTH);
     }
 
     private static String clean(String value) {
         return ControlChars.strip(value);   // NUL 은 PostgreSQL 이 거부해 insert 가 실패하고 기록이 사라진다
     }
 
+    /** 컬럼 길이(글자 수)에 맞춰 자른다 */
     private static String cut(String value, int max) {
-        return value == null || value.length() <= max ? value : value.substring(0, max);
+        return Texts.truncate(value, max);
     }
 }

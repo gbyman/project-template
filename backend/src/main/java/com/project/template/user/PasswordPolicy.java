@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.Texts;
 
 /**
  * 비밀번호 규칙 - 10자 이상 72바이트(UTF-8) 이하, 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨.
@@ -35,7 +36,7 @@ public final class PasswordPolicy {
 
     /** 형식 위반 사유 (없으면 empty) */
     public static Optional<String> violation(String password) {
-        if (password == null || password.codePointCount(0, password.length()) < MIN_LENGTH
+        if (password == null || Texts.length(password) < MIN_LENGTH
                 || password.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             return Optional.of(RULE_MESSAGE);
         }

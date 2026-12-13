@@ -6,8 +6,8 @@
 ## 적용
 - [x] S1 감사 로그 외부 보관: 실행마다 마지막 보관 파일을 한 번만 검증 (파일마다 디렉터리 목록·HMAC 재계산 제거)
 - [x] S2 검색어 공백 정리를 한 곳에서: backend 요청 파라미터 trim(빈 값 → null), frontend `useListSearch` 가 문자열 조건 trim → 화면별 `normalize` 3곳 제거
-- [ ] S3 LIKE `ESCAPE '!'` 와 `SqlLike` 이스케이프 문자를 컨벤션 테스트로 묶기
-- [ ] S4 코드 포인트 길이·자르기 helper (`Texts.length`·`Texts.truncate`) 로 중복 제거, 감사 로그 컬럼 자르기도 코드 포인트 기준
+- [x] ~~S3 LIKE `ESCAPE '!'` 컨벤션 테스트~~ - 건너뜀: `MyBatisSqlConventionTest` 가 이미 모든 LIKE 의 `ESCAPE '!'` 를 강제한다 (오탐)
+- [x] S4 코드 포인트 길이·자르기 helper (`Texts.length`·`Texts.truncate`) 로 중복 제거, 감사 로그 컬럼 자르기도 코드 포인트 기준
 - [ ] S5 전역 토스트가 있는 mutation 의 빈 `catch` 3곳 → `mutate(vars, { onSuccess })`
 - [ ] S6 `AccessReasonDialog` 필드 오류 매핑을 `applyFieldErrors` 로
 - [ ] S7 숫자 포맷터 `formatNumber` 를 `format.ts` 로 옮기고 `formatCurrency` 가 재사용

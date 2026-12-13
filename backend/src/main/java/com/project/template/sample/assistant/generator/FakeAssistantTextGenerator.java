@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import com.project.template.common.api.StreamCancelledException;
+import com.project.template.common.util.Texts;
 import com.project.template.sample.assistant.AssistantProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -38,9 +39,8 @@ public class FakeAssistantTextGenerator implements AssistantTextGenerator {
 
     static String answerFor(String prompt) {
         String quote = prompt.strip();
-        // 글자(code point) 기준으로 자른다: UTF-16 단위로 자르면 이모지가 반으로 잘려 깨진다
-        if (quote.codePointCount(0, quote.length()) > QUOTE_MAX) {
-            quote = quote.substring(0, quote.offsetByCodePoints(0, QUOTE_MAX)) + "…";
+        if (Texts.length(quote) > QUOTE_MAX) {
+            quote = Texts.truncate(quote, QUOTE_MAX) + "…";
         }
         return "\"" + quote + "\" 에 대한 샘플 답변입니다.\n"
                 + "이 문장은 가짜 생성기(FakeAssistantTextGenerator)가 단어 단위로 보내고 있습니다. "
