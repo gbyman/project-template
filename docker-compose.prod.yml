@@ -44,8 +44,8 @@ services:
     environment:
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
       MYSQL_DATABASE: ${DB_NAME:-app}
-      MYSQL_USER: ${DB_USERNAME:?DB_USERNAME required}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+      MYSQL_USER: ${DB_USERNAME:?.env.prod 에 DB_USERNAME 을 지정하세요 (docs/DEPLOY.md)}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env.prod 에 DB_PASSWORD 를 지정하세요 (docs/DEPLOY.md)}
       TZ: Asia/Seoul
     volumes:
       - mysqldata:/var/lib/mysql

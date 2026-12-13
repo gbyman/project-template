@@ -136,11 +136,21 @@ for var in $REQUIRED_VARS; do
   fi
 done
 
+# compose 는 프로필 밖 서비스(mysql)까지 보간하고 처음 만난 빈 값을 보고한다 (순서는 매번 다를 수 있다).
+# 모든 필수 변수의 안내가 ".env.prod 에" 로 시작해야 어느 것이 먼저 걸려도 같은 안내가 나온다 - 아래 검사 참고
 prod_config .env.prod.example --profile db
 if [[ -f .env.prod.example && $STATUS -ne 0 && "$OUT" == *".env.prod 에"* ]]; then
   pass ".env.prod.example as-is is rejected"
 else
   fail ".env.prod.example as-is is rejected" "exit $STATUS. $(printf '%s' "$OUT" | head -3)"
+fi
+
+# 필수 변수 안내는 모두 같은 형식 (위 검사가 어떤 변수가 먼저 걸려도 통과하도록, 그리고 사용자에게 같은 안내가 가도록)
+OTHER_MESSAGES="$(grep -v '^[[:space:]]*#' docker-compose.prod.yml | grep -o ':?[^}]*}' | grep -v '^:?\.env\.prod 에 ' || true)"
+if [[ -z "$OTHER_MESSAGES" ]]; then
+  pass "every required prod variable points to .env.prod"
+else
+  fail "every required prod variable points to .env.prod" "$(printf '%s' "$OTHER_MESSAGES" | head -3)"
 fi
 
 prod_config "$TMP/prod.env" --profile db
