@@ -24,5 +24,5 @@
 - 로그아웃 실패 `catch` - mutation 이 아니고 실패 시 안내 문구가 의도된 동작
 
 ## 검증
-- [ ] backend `./gradlew build`
-- [ ] frontend typecheck · lint · test · build
+- [x] backend `./gradlew build` (416 통과, MySQL 전용 2 건너뜀)
+- [x] frontend typecheck · lint · test(324) · build
