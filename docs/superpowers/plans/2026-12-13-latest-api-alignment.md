@@ -24,6 +24,6 @@
 - [x] V3 @hookform/resolvers 7.0.15, lucide-react 1.91.0
 
 ## 검증
-- [ ] backend `./gradlew build` (통합 포함)
-- [ ] frontend typecheck·lint·test·build
-- [ ] PR
+- [x] backend `./gradlew build` (통합 포함) - 412 통과, MySQL 전용 2 건너뜀
+- [x] frontend typecheck·lint·test(324)·build
+- [x] PR
