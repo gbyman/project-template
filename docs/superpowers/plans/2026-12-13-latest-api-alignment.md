@@ -11,7 +11,7 @@
 
 ## Frontend
 - [x] F1 dialog 닫기 버튼 `focus:outline-none` → `outline-hidden` + 포커스 링 (Tailwind v4). `focusStyles.test.ts` 가 `focus:outline-none` 금지
-- [ ] F2 `tseslint.config` → `defineConfig` (eslint/config), react-hooks 는 `configs.flat.recommended`
+- [x] F2 `tseslint.config` → `defineConfig` (eslint/config), react-hooks 는 `configs.flat.recommended`
 - [ ] F3 `RouterProvider` 를 `react-router/dom` 에서 import
 - [ ] F4 zod `message` → `error`
 - [ ] F5 `FormEvent` → `SubmitEvent`
