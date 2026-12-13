@@ -13,7 +13,7 @@
 - [x] S7 숫자 포맷터 `formatNumber` 를 `format.ts` 로 옮기고 `formatCurrency` 가 재사용
 - [x] ~~S8 배치 실행 후 작업 이름 목록 invalidate 제외~~ - 건너뜀: 처음 실행한 작업은 이름 목록에 새로 생기므로 지금 동작이 맞다 (오탐)
 - [x] S9 샘플 공지 상세 조회: UPDATE 먼저(0건이면 404) → SELECT 한 번
-- [ ] S10 죽은 코드: `Attachment.isTemporary`, `parseEnumParam`·`parseBooleanParam` export 제거(실수하기 쉬운 API)
+- [x] S10 죽은 코드: `Attachment.isTemporary`, `parseEnumParam`·`parseBooleanParam` export 제거(실수하기 쉬운 API)
 
 ## 건너뜀 (이유)
 - README 에 소개된 템플릿 부품(`useCopyToClipboard`, `useDebounce`, `EmptyState`, Tabs·Tooltip, `hasRole`) 과 범용 유틸(`DateTimeUtils`, `PageQuery.of/toPageable`, `ExcelImporter.Row.longVal`) - 아직 쓰는 곳이 없어도 템플릿이 제공하는 API

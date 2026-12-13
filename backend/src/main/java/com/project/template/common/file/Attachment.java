@@ -52,8 +52,4 @@ public class Attachment extends BaseEntity {
     public void confirm() {
         this.status = AttachmentStatus.CONFIRMED;
     }
-
-    public boolean isTemporary() {
-        return this.status == AttachmentStatus.TEMP;
-    }
 }

@@ -22,12 +22,12 @@ const FIRST_PAGE: PageParams = { page: 0, size: 20 }
 const RESERVED_PAGE_KEYS = new Set(['page', 'size', 'sort', 'direction'])
 
 /** URL 쿼리에서 허용된 enum 값만 복원한다 */
-export function parseEnumParam<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
+function parseEnumParam<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
   return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
 }
 
 /** URL 쿼리에서 boolean 값을 복원한다 ('true' | 'false') */
-export function parseBooleanParam(value: string | null): boolean | undefined {
+function parseBooleanParam(value: string | null): boolean | undefined {
   if (value === 'true') return true
   if (value === 'false') return false
   return undefined
@@ -35,7 +35,7 @@ export function parseBooleanParam(value: string | null): boolean | undefined {
 
 /**
  * parse 옵션용: URL 에 key 가 없으면 기본값, 있으면 그 값 (빈 값·허용되지 않은 값은 "전체" = undefined).
- * `parseEnumParam(...) ?? defaults.x` 로 쓰면 "전체"로 비운 조건이 기본값으로 되돌아간다.
+ * (`?? defaults.x` 로 기본값을 채우면 "전체"로 비운 조건이 기본값으로 되돌아간다.)
  */
 export function enumParam<T extends string>(
   params: URLSearchParams,
