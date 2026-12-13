@@ -20,6 +20,8 @@ export function useUnsavedChanges(when: boolean): UnsavedChangesGuard {
     if (!when) return
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault()
+      // preventDefault 만으로 확인창을 띄우지 않는 구형 브라우저 호환 (모든 브라우저 지원)
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', handleBeforeUnload)

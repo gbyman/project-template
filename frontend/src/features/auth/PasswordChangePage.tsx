@@ -18,7 +18,7 @@ const schema = z
   .object({ currentPassword: z.string(), newPassword: z.string(), confirm: z.string() })
   .refine(({ newPassword, confirm }) => newPassword === confirm, {
     path: ['confirm'],
-    message: '비밀번호가 일치하지 않습니다.',
+    error: '비밀번호가 일치하지 않습니다.',
   })
 type FormValues = z.infer<typeof schema>
 

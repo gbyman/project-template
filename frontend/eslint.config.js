@@ -20,7 +20,28 @@ export default defineConfig([
     rules: {
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // 이 규칙은 shared·features 계층 블록이 다시 정의하므로 그 계층에는 적용되지 않는다 (RouterProvider 는 app 계층에서만 쓴다)
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-router',
+              importNames: ['RouterProvider'],
+              message: "브라우저 앱은 flushSync 가 연결된 'react-router/dom' 의 RouterProvider 를 쓴다.",
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    // 사용 중단(@deprecated) API 금지 - 라이브러리를 올릴 때 새로 사용 중단된 API 도 여기서 걸린다 (타입 정보 필요)
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: { '@typescript-eslint/no-deprecated': 'error' },
   },
   {
     // shadcn 스타일 ui 컴포넌트는 variants 등을 함께 export 한다

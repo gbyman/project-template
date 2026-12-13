@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import { RouterProvider } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { Toaster } from 'sonner'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { subscribeAuthSync } from '@/shared/auth/authSync'

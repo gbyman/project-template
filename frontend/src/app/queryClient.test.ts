@@ -61,7 +61,7 @@ describe('queryClient global error toast', () => {
   it('toasts query errors only on background refetch (data already shown)', async () => {
     const fetchFail = () =>
       queryClient
-        .fetchQuery({ queryKey: ['k'], queryFn: () => Promise.reject(apiError(500)), retry: false, staleTime: 0 })
+        .query({ queryKey: ['k'], queryFn: () => Promise.reject(apiError(500)), retry: false, staleTime: 0 })
         .catch(() => undefined)
 
     await fetchFail()
@@ -75,7 +75,7 @@ describe('queryClient global error toast', () => {
   it('reuses one toast per query so polling failures do not pile up', async () => {
     const fetchFail = (key: string) =>
       queryClient
-        .fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(apiError(503)), retry: false, staleTime: 0 })
+        .query({ queryKey: [key], queryFn: () => Promise.reject(apiError(503)), retry: false, staleTime: 0 })
         .catch(() => undefined)
     queryClient.setQueryData(['poll'], 'cached')
     queryClient.setQueryData(['other'], 'cached')

@@ -1,4 +1,4 @@
-import { useMemo, type FormEvent } from 'react'
+import { useMemo, type SubmitEvent } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ShieldCheck } from 'lucide-react'
 import { Badge } from '@/shared/ui/badge'
@@ -99,7 +99,7 @@ export default function AuditLogPage() {
     [],
   )
 
-  const onSearch = (e: FormEvent) => {
+  const onSearch = (e: SubmitEvent) => {
     list.onSearch(e)
     verifyMutation.reset()
   }

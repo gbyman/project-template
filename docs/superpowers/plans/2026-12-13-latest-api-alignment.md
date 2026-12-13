@@ -12,11 +12,11 @@
 ## Frontend
 - [x] F1 dialog 닫기 버튼 `focus:outline-none` → `outline-hidden` + 포커스 링 (Tailwind v4). `focusStyles.test.ts` 가 `focus:outline-none` 금지
 - [x] F2 `tseslint.config` → `defineConfig` (eslint/config), react-hooks 는 `configs.flat.recommended`
-- [ ] F3 `RouterProvider` 를 `react-router/dom` 에서 import
-- [ ] F4 zod `message` → `error`
-- [ ] F5 `FormEvent` → `SubmitEvent`
-- [ ] F6 테스트의 `fetchQuery` → `queryClient.query`
-- [ ] F7 `@typescript-eslint/no-deprecated` 를 lint 에 상시 적용 (F4~F6 재발 방지). 의도적 사용(execCommand·returnValue 호환 경로)은 이유를 단 disable 주석
+- [x] F3 `RouterProvider` 를 `react-router/dom` 에서 import (lint `no-restricted-imports` 로 고정)
+- [x] F4 zod `message` → `error`
+- [x] F5 `FormEvent` → `SubmitEvent`
+- [x] F6 테스트의 `fetchQuery` → `queryClient.query`
+- [x] F7 `@typescript-eslint/no-deprecated` 를 lint 에 상시 적용 (F4~F6 재발 방지). 의도적 사용(execCommand·returnValue 호환 경로)은 이유를 단 disable 주석
 
 ## 버전 (patch·minor)
 - [ ] V1 springdoc 3.2.1 → 3.3.0 (OpenAPI 계약 `gen:api --check` 확인)
