@@ -24,8 +24,13 @@ export function formatFileSize(bytes?: number | null): string {
   return `${formatted} ${SIZE_UNITS[unit]}`
 }
 
+/** 숫자를 한국식 천 단위 구분(예: 1,234,567)으로 표시한다 */
+export function formatNumber(value?: number | null): string {
+  return value == null ? '-' : value.toLocaleString('ko-KR')
+}
+
 /** 금액을 한국 원화 표기(예: 15,000원)로 표시한다 */
 export function formatCurrency(amount?: number | null, unit = '원'): string {
   if (amount == null || !Number.isFinite(amount)) return '-'
-  return `${new Intl.NumberFormat('ko-KR').format(amount)}${unit}`
+  return `${formatNumber(amount)}${unit}`
 }

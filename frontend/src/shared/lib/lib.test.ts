@@ -11,7 +11,7 @@ import {
   toExclusiveDate,
   today,
 } from './date'
-import { cleanParams, cn, formatNumber, newTraceId } from './utils'
+import { cleanParams, cn, newTraceId } from './utils'
 
 describe('utils', () => {
   it('newTraceId works without crypto.randomUUID (plain HTTP intranet host)', () => {
@@ -33,12 +33,6 @@ describe('utils', () => {
     for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9]{16}$/)
   })
 
-  it('formatNumber uses Korean grouping and handles empty', () => {
-    expect(formatNumber(1234567)).toBe('1,234,567')
-    expect(formatNumber(0)).toBe('0')
-    expect(formatNumber(null)).toBe('-')
-    expect(formatNumber(undefined)).toBe('-')
-  })
 
   it('cn resolves conflicting tailwind classes (last wins)', () => {
     expect(cn('px-2 text-sm', { hidden: false }, 'px-4')).toBe('text-sm px-4')

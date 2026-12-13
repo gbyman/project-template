@@ -15,7 +15,7 @@ import { dateParam, enumParam, useListSearch } from '@/shared/hooks/useListSearc
 import { PageHeader } from '@/shared/components/PageHeader'
 import { formatDateTime } from '@/shared/lib/date'
 import { errorMessage } from '@/shared/lib/form'
-import { formatNumber } from '@/shared/lib/utils'
+import { formatNumber } from '@/shared/lib/format'
 import { downloadNoticeExcel, noticeKeys, useNoticeList } from './api'
 import { NoticeDetailDialog } from './NoticeDetailDialog'
 import { NoticeFormDialog } from './NoticeFormDialog'

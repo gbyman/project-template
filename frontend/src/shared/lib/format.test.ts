@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatFileSize } from './format'
+import { formatCurrency, formatFileSize, formatNumber } from './format'
 
 describe('formatFileSize', () => {
   it('formats bytes through gigabytes', () => {
@@ -37,5 +37,14 @@ describe('formatCurrency', () => {
     expect(formatCurrency(null)).toBe('-')
     expect(formatCurrency(undefined)).toBe('-')
     expect(formatCurrency(Number.POSITIVE_INFINITY)).toBe('-')
+  })
+})
+
+describe('formatNumber', () => {
+  it('uses Korean grouping and handles empty', () => {
+    expect(formatNumber(1234567)).toBe('1,234,567')
+    expect(formatNumber(0)).toBe('0')
+    expect(formatNumber(null)).toBe('-')
+    expect(formatNumber(undefined)).toBe('-')
   })
 })
