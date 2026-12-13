@@ -13,7 +13,7 @@
 - [x] A6 AuthService 병렬 로그인으로 잠금 우회
 - [x] A7 한 탭 유휴 만료가 모든 탭 로그아웃 → 마지막 활동 시각 공유 (useIdleTimeout deadline + ticker 하나로 단순화)
 - [x] A8 refresh 로 사용자가 바뀌면 sessionEpoch 증가
-- [ ] A9 FileUploadField 일부 실패·업로드 중 삭제·드롭·초과 파일 무시 · 같은 파일 재선택
+- [x] A9 FileUploadField 일부 실패·업로드 중 삭제·드롭·초과 파일 무시 · 같은 파일 재선택
 
 ## B. backend nit
 - [x] B1 BatchJobRunner RELEASE_LOCK finally 예외 / MariaDB 등 미지원 DB 명확한 오류 (+ simplify: DB 분기 정리)
