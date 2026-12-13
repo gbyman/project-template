@@ -98,4 +98,13 @@ class ExcelImporterTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }
+
+    /** 워크북 전체를 메모리에 올리므로 가져올 수 있는 파일 크기를 제한한다 */
+    @Test
+    void rejectsFilesLargerThanTheImportLimit() {
+        byte[] tooLarge = new byte[(int) ExcelImporter.MAX_FILE_BYTES + 1];
+        assertThatThrownBy(() -> ExcelImporter.read(new ByteArrayInputStream(tooLarge), List.of("a"), row -> row))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
+    }
 }

@@ -1,5 +1,6 @@
 package com.project.template.common.excel;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -39,6 +40,8 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 public final class ExcelImporter {
 
     public static final int DEFAULT_MAX_ROWS = 50_000;
+    /** 가져올 수 있는 파일 크기 - 워크북 전체를 메모리에 올리므로 (압축 해제 후 수십 배) */
+    public static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
     private static final long MAX_UNCOMPRESSED_ENTRY_BYTES = 50L * 1024 * 1024;
 
     static {
@@ -71,7 +74,7 @@ public final class ExcelImporter {
     public static <T> ImportResult<T> read(InputStream in, List<String> expectedHeaders,
                                            Function<RowReader, T> mapper, Validator validator, int maxRows) {
         DataFormatter formatter = new DataFormatter();
-        try (Workbook workbook = WorkbookFactory.create(in)) {
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(readLimited(in)))) {
             if (workbook.getNumberOfSheets() == 0) {
                 throw new BusinessException(CommonErrorCode.INVALID_INPUT, "file", "엑셀 시트가 비어 있습니다.");
             }
@@ -161,6 +164,15 @@ public final class ExcelImporter {
     }
 
     /** 행의 각 셀을 타입별로 안전하게 읽는 헬퍼. 형식이 틀리면 행 단위 오류로 수집된다. */
+    private static byte[] readLimited(InputStream in) throws IOException {
+        byte[] bytes = in.readNBytes((int) MAX_FILE_BYTES + 1);
+        if (bytes.length > MAX_FILE_BYTES) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT,
+                    "엑셀 파일은 %dMB까지 가져올 수 있습니다.".formatted(MAX_FILE_BYTES / 1024 / 1024));
+        }
+        return bytes;
+    }
+
     public static final class RowReader {
 
         private final Row row;

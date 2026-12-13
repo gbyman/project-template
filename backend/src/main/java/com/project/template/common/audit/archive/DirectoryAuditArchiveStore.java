@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -30,12 +31,19 @@ final class DirectoryAuditArchiveStore implements AuditArchiveStore {
     private static final Pattern ARCHIVE_FILE = Pattern.compile("audit-[0-9]{19}-[0-9]{19}\\.jsonl");
 
     private final Path directory;
+    private final Linker linker;
     private final AuditChain chain;
     private final ObjectReader rangeReader;
     private final ObjectReader rowReader;
     private final ObjectWriter jsonLine;
 
     DirectoryAuditArchiveStore(Path directory, ObjectMapper mapper, AuditChain chain) throws IOException {
+        this(directory, mapper, chain, Files::createLink);
+    }
+
+    /** linker: 완성된 임시 파일을 대상 이름으로 노출 (기본 하드 링크). 테스트에서 하드 링크 없는 저장소를 흉내 낸다 */
+    DirectoryAuditArchiveStore(Path directory, ObjectMapper mapper, AuditChain chain, Linker linker) throws IOException {
+        this.linker = linker;
         this.directory = Files.createDirectories(directory);
         this.chain = chain;
         this.rangeReader = mapper.readerFor(Range.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -116,8 +124,7 @@ final class DirectoryAuditArchiveStore implements AuditArchiveStore {
                 channel.force(true);
             }
             try {
-                // 같은 디렉터리에서 완성된 파일만 원자적으로 노출하며 기존 파일을 덮어쓰지 않는다.
-                Files.createLink(target, temporary);
+                expose(target, temporary);
             } catch (FileAlreadyExistsException e) {
                 if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) || Files.mismatch(target, temporary) != -1) {
                     throw new IOException("이미 게시된 감사 로그 파일과 내용이 다릅니다: " + target.getFileName());
@@ -126,6 +133,25 @@ final class DirectoryAuditArchiveStore implements AuditArchiveStore {
         } finally {
             Files.deleteIfExists(temporary);
         }
+    }
+
+    /**
+     * 같은 디렉터리에서 완성된 파일만 노출하며 기존 파일을 덮어쓰지 않는다. 하드 링크가 원자적이라 먼저 쓰고,
+     * 하드 링크를 지원하지 않는 저장소(SMB·일부 NAS)에서는 덮어쓰지 않는 이동(rename)으로 대신한다.
+     */
+    private void expose(Path target, Path temporary) throws IOException {
+        try {
+            linker.link(target, temporary);
+        } catch (FileAlreadyExistsException e) {
+            throw e;
+        } catch (UnsupportedOperationException | FileSystemException e) {
+            Files.move(temporary, target);   // 대상이 있으면 FileAlreadyExistsException
+        }
+    }
+
+    @FunctionalInterface
+    interface Linker {
+        void link(Path target, Path existing) throws IOException;
     }
 
     private static String fileName(Range range) {

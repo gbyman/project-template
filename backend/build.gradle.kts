@@ -111,6 +111,13 @@ tasks.register<Test>("mysqlTest") {
     }
 }
 
+// 개발 실행(make be): 프로필을 정하지 않았으면 local. 운영 jar 에는 기본 프로필이 없다 (application.yml)
+tasks.bootRun {
+    if (System.getenv("SPRING_PROFILES_ACTIVE").isNullOrBlank()) {
+        systemProperty("spring.profiles.active", "local")
+    }
+}
+
 tasks.bootJar {
     archiveFileName = "app.jar"
 }

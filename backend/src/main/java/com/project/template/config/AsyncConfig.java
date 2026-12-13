@@ -1,7 +1,6 @@
 package com.project.template.config;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 
 import com.project.template.common.logging.MdcTaskDecorator;
 import com.project.template.config.properties.AppProperties;
@@ -42,7 +41,8 @@ public class AsyncConfig implements AsyncConfigurer {
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
         return (Throwable ex, Method method, Object... params) ->
-                log.error("[Async] uncaught exception in {}.{} params={}",
-                        method.getDeclaringClass().getSimpleName(), method.getName(), Arrays.toString(params), ex);
+                // 인자 값(이메일·토큰 등)은 남기지 않는다 - 메서드와 인자 개수만
+                log.error("[Async] uncaught exception in {}.{} paramCount={}",
+                        method.getDeclaringClass().getSimpleName(), method.getName(), params.length, ex);
     }
 }

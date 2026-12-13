@@ -11,6 +11,8 @@ import com.project.template.common.audit.AuditActions;
 import com.project.template.common.audit.AuditLog;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
+import com.project.template.common.util.ControlChars;
+import com.project.template.common.util.Texts;
 import com.project.template.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -58,7 +60,9 @@ public class FileController {
         if (file.isEmpty()) {
             throw new BusinessException(CommonErrorCode.FILE_EMPTY);
         }
-        String originalName = file.getOriginalFilename() == null ? "unknown" : file.getOriginalFilename();
+        // 제어문자(NUL·개행)는 DB(PostgreSQL 은 NUL 거부)·로그·다운로드 헤더에 들어가지 않게 지운다
+        String name = Texts.stripToNull(ControlChars.strip(file.getOriginalFilename()));
+        String originalName = name == null ? "unknown" : name;
         if (originalName.length() > MAX_NAME_LENGTH) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, "file", "파일 이름은 %d자까지입니다.".formatted(MAX_NAME_LENGTH));
         }

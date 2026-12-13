@@ -1,12 +1,16 @@
 package com.project.template.common.excel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.util.List;
 
+import com.project.template.common.exception.BusinessException;
+import com.project.template.common.exception.CommonErrorCode;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -67,5 +71,32 @@ class ExcelExporterTest {
             assertThat(sheet.getRow(7).getCell(0).getStringCellValue()).isEqualTo("일반 공지 제목");
             assertThat(sheet.getRow(7).getCell(1).getNumericCellValue()).isEqualTo(-99.0);
         }
+    }
+
+    /** 엑셀 숫자는 double 이라 15자리를 넘는 정수·소수는 값이 바뀐다 - 그런 값은 글자로 쓴다 */
+    @Test
+    void keepsLargeIntegersAndPreciseDecimalsExact() throws Exception {
+        record Amount(Number value) {
+        }
+        List<ExcelColumn<Amount>> columns = List.of(ExcelColumn.of("값", Amount::value, 30));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ExcelExporter.write(out, "값", columns, List.of(
+                new Amount(Long.MAX_VALUE), new Amount(new BigDecimal("12345678901234567.89")), new Amount(123L)));
+
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("9223372036854775807");
+            assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).isEqualTo("12345678901234567.89");
+            assertThat(sheet.getRow(3).getCell(0).getNumericCellValue()).isEqualTo(123.0);
+        }
+    }
+
+    /** 최대 행 수를 넘으면 잘린 파일을 정상처럼 내려주지 않고 실패한다 (감사 기록 건수도 실제와 달라진다) */
+    @Test
+    void failsInsteadOfSilentlyTruncating() {
+        List<ExcelColumn<Integer>> columns = List.of(ExcelColumn.of("n", n -> n, 10));
+        assertThatThrownBy(() -> ExcelExporter.write(new ByteArrayOutputStream(), "n", columns, List.of(1, 2, 3), 2))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }
 }

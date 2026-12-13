@@ -1,13 +1,12 @@
 # =========================================================
 # 공통 설정 (모든 profile)
 #  - 고객사/환경마다 바뀌는 값은 ${ENV_VAR:default} 로 노출
-#  - profile: local(기본) / prod
+#  - profile: local / prod. 기본 프로필은 없다 - 프로필 없이 실행하면 JWT_SECRET 등이 없어 기동이 멈춘다
+#    (local 의 고정 키로 운영이 뜨지 않게). make be(bootRun)는 SPRING_PROFILES_ACTIVE 가 없으면 local
 # =========================================================
 spring:
   application:
     name: project-template
-  profiles:
-    default: local
 
   threads:
     virtual:

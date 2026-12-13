@@ -2,6 +2,8 @@ package com.project.template.common.masking;
 
 import java.util.regex.Pattern;
 
+import com.project.template.common.util.Texts;
+
 /**
  * 개인정보 마스킹 유틸 (개인정보보호법 / 금융권 보안 가이드 대응).
  *
@@ -96,7 +98,7 @@ public final class MaskingUtils {
 
     /** 이름: 2자 → 홍*, 3자 → 홍*동, 4자 이상 → 남**수 (첫/끝 글자만 노출) */
     public static String maskName(String name) {
-        if (isBlank(name)) {
+        if (Texts.isBlank(name)) {
             return name;
         }
         String n = name.strip();
@@ -114,7 +116,7 @@ public final class MaskingUtils {
 
     /** 휴대폰/일반전화: 가운데 자리 마스킹 */
     public static String maskPhone(String phone) {
-        if (isBlank(phone)) {
+        if (Texts.isBlank(phone)) {
             return phone;
         }
         String digits = phone.replaceAll("\\D", "");
@@ -129,7 +131,7 @@ public final class MaskingUtils {
 
     /** 이메일: 로컬파트 앞 2자만 노출 */
     public static String maskEmail(String email) {
-        if (isBlank(email) || !email.contains("@")) {
+        if (Texts.isBlank(email) || !email.contains("@")) {
             return email;
         }
         int at = email.indexOf('@');
@@ -141,7 +143,7 @@ public final class MaskingUtils {
 
     /** 주민/외국인등록번호: 생년월일 + 성별자리만 노출 */
     public static String maskRrn(String rrn) {
-        if (isBlank(rrn)) {
+        if (Texts.isBlank(rrn)) {
             return rrn;
         }
         String digits = rrn.replaceAll("\\D", "");
@@ -153,7 +155,7 @@ public final class MaskingUtils {
 
     /** 카드번호: 앞 4자리, 뒤 4자리만 노출 */
     public static String maskCardNumber(String card) {
-        if (isBlank(card)) {
+        if (Texts.isBlank(card)) {
             return card;
         }
         String digits = card.replaceAll("\\D", "");
@@ -165,7 +167,7 @@ public final class MaskingUtils {
 
     /** 계좌번호: 앞 3자리, 뒤 3자리만 노출하고 구분자(-)는 유지 */
     public static String maskAccount(String account) {
-        if (isBlank(account)) {
+        if (Texts.isBlank(account)) {
             return account;
         }
         int total = (int) account.chars().filter(Character::isDigit).count();
@@ -184,14 +186,10 @@ public final class MaskingUtils {
 
     /** 뒤에서 n 자리 마스킹 (형식을 알 수 없을 때 fallback) */
     public static String maskTail(String value, int n) {
-        if (isBlank(value)) {
+        if (Texts.isBlank(value)) {
             return value;
         }
         int keep = Math.max(value.length() - n, 0);
         return value.substring(0, keep) + String.valueOf(MASK).repeat(value.length() - keep);
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
     }
 }

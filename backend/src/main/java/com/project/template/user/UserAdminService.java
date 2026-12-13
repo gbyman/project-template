@@ -1,12 +1,14 @@
 package com.project.template.user;
 
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import com.project.template.auth.RefreshTokenRepository;
 import com.project.template.common.api.PageQuery;
 import com.project.template.common.api.PageResponse;
+import com.project.template.common.audit.AuditContext;
 import com.project.template.common.excel.ExcelColumn;
 import com.project.template.common.excel.ExcelExporter;
 import com.project.template.common.exception.BusinessException;
@@ -66,10 +68,21 @@ public class UserAdminService {
         return PageResponse.of(rows, page, () -> userQueryMapper.count(cond));
     }
 
-    /** 엑셀 다운로드 (검색 조건 기준 전체, 스트리밍). @return 내려보낸 행 수 (감사 기록 건수) */
-    public int exportExcel(UserSearchCondition cond, OutputStream out) {
+    /** 엑셀 다운로드 결과 - 행 수와 감사 대상 아이디 (앞 {@link AuditContext#MAX_TARGETS}개 + 넘쳤는지 알 1개) */
+    public record ExcelExport(int count, List<String> targetLoginIds) {
+    }
+
+    /** 엑셀 다운로드 (검색 조건 기준 전체, 스트리밍) - 누구의 개인정보를 내려받았는지 감사 기록에 남기도록 아이디를 모은다 */
+    public ExcelExport exportExcel(UserSearchCondition cond, OutputStream out) {
         activeAdminGuard.require();   // 개인정보 다운로드
-        return ExcelExporter.write(out, "사용자", EXCEL_COLUMNS, userQueryMapper.streamForExcel(cond, DateTimeUtils.now()));
+        List<String> targets = new ArrayList<>();
+        int count = ExcelExporter.write(out, "사용자", EXCEL_COLUMNS, userQueryMapper.streamForExcel(cond, DateTimeUtils.now()),
+                row -> {
+                    if (targets.size() <= AuditContext.MAX_TARGETS) {
+                        targets.add(row.loginId());
+                    }
+                });
+        return new ExcelExport(count, targets);
     }
 
     /** 등록 - 첫 로그인 때 비밀번호 변경 강제 */

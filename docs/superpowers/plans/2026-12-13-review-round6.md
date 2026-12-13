@@ -18,20 +18,20 @@
 ## B. backend nit
 - [x] B1 BatchJobRunner RELEASE_LOCK finally 예외 / MariaDB 등 미지원 DB 명확한 오류 (+ simplify: DB 분기 정리)
 - [x] B2 MySQL 배치 실행 상태 인덱스 → 오탐: mysql V2 에 idx_batch_running(STATUS, JOB_INSTANCE_ID) 있음, InnoDB 는 FK 인덱스 자동 생성
-- [ ] B3 SqlLike 주석 escape 문자 (+ simplify: LIKE 구문 중복)
-- [ ] B4 ClientIpUtils 16진수 호스트명 DNS 조회
-- [ ] B5 ExcelExporter 100만 행 초과 시 조용히 잘림 / Number → double 정밀도
-- [ ] B6 AsyncConfig 실패 인자 전체 로그
-- [ ] B7 GlobalExceptionHandler JSON 파싱 오류 메시지 원문 로그
-- [ ] B8 개인정보 엑셀 다운로드 감사 targets 없음
-- [ ] B9 DirectoryAuditArchiveStore 하드 링크 미지원 볼륨
+- [x] B3 SqlLike 주석 escape 문자 (LIKE 구문 <sql> fragment 는 ${} 금지 규칙과 충돌해 보류)
+- [x] B4 ClientIpUtils 16진수 호스트명 DNS 조회
+- [x] B5 ExcelExporter 100만 행 초과 시 조용히 잘림 / Number → double 정밀도
+- [x] B6 AsyncConfig 실패 인자 전체 로그
+- [x] B7 GlobalExceptionHandler JSON 파싱 오류 메시지 원문 로그
+- [x] B8 개인정보 엑셀 다운로드 감사 targets 없음
+- [x] B9 DirectoryAuditArchiveStore 하드 링크 미지원 볼륨
 - [x] B10 AttachmentCleanupService 긴 트랜잭션·커밋 전 파일 삭제
-- [ ] B11 application.yml 기본 프로필 local
-- [ ] B12 AuthDtos 비밀번호 100자 vs bcrypt 72바이트 (확인 후 판단)
+- [x] B11 application.yml 기본 프로필 local
+- [x] B12 AuthDtos 비밀번호 100자 vs bcrypt 72바이트 → 문제 없음: 새 비밀번호는 PasswordPolicy 가 72바이트로 막고, 긴 로그인 비밀번호는 401 (테스트로 고정)
 - [x] B13 UserAdminService 아이디 대소문자 중복
-- [ ] B14 FileController 업로드 파일명 제어문자
-- [ ] B15 ExcelImporter 전체 워크북 메모리 / 미사용 오버로드
-- [ ] B16 Texts.isBlank 추가 → AuthService·MaskingUtils·BatchParams
+- [x] B14 FileController 업로드 파일명 제어문자
+- [x] B15 ExcelImporter 전체 워크북 메모리 → 10MB 제한 (readAndValidate 는 템플릿 공개 API 라 유지)
+- [x] B16 Texts.isBlank 추가 → AuthService·MaskingUtils·BatchParams
 
 ## C. frontend nit
 - [x] C1 IdleTimeoutDialog Esc 로 닫으면 로그아웃 (extendedRef 제거)

@@ -1,9 +1,7 @@
 package com.project.template.common.util;
 
 import java.net.Inet4Address;
-import java.net.Inet6Address;
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -123,29 +121,23 @@ public final class ClientIpUtils {
                 return v4;
             }
         }
+        InetAddress addr = parseLiteral(s);
+        return addr == null ? null : addr.getHostAddress();
+    }
+
+    /**
+     * IP 리터럴만 파싱한다 - 이름 조회(DNS)는 하지 않는다. 'cafe', '1.2.3.4.5' 처럼 IP_LITERAL 은 통과해도
+     * IP 가 아닌 값을 {@code InetAddress.getByName} 에 넘기면 호스트명으로 DNS 조회를 한다.
+     */
+    private static InetAddress parseLiteral(String s) {
         try {
-            // IP_LITERAL 통과 후에는 호스트명이 아니므로 InetAddress.getByName 이 DNS 조회 없이 파싱만 수행
-            InetAddress addr = InetAddress.getByName(s);
-            if (addr instanceof Inet4Address) {
-                return addr.getHostAddress();
-            }
-            if (addr instanceof Inet6Address) {
-                return addr.getHostAddress();
-            }
-            return null;
-        } catch (UnknownHostException e) {
+            return InetAddress.ofLiteral(s);
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
 
     private static boolean isValidLiteral(String candidate, Class<? extends InetAddress> expectedType) {
-        if (!IP_LITERAL.matcher(candidate).matches()) {
-            return false;
-        }
-        try {
-            return expectedType.isInstance(InetAddress.getByName(candidate));
-        } catch (UnknownHostException e) {
-            return false;
-        }
+        return IP_LITERAL.matcher(candidate).matches() && expectedType.isInstance(parseLiteral(candidate));
     }
 }

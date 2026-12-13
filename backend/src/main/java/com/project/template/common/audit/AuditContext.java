@@ -3,6 +3,7 @@ package com.project.template.common.audit;
 import java.util.Collection;
 import java.util.List;
 
+import com.project.template.common.api.PageQuery;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -32,6 +33,9 @@ public final class AuditContext {
 
     private AuditContext() {
     }
+
+    /** 감사 기록에 남기는 대상 식별자 수 - 넘으면 앞 {@value}개 뒤에 ",..." (건수는 count 로 따로 남긴다) */
+    public static final int MAX_TARGETS = PageQuery.MAX_SIZE;
 
     /** 대상 식별자 - 타입은 {@code @AuditLog(targetType)} (건수는 기본으로 ids 수) */
     public static void targets(Collection<?> ids) {

@@ -74,4 +74,25 @@ class DirectoryAuditArchiveStoreTest {
         return new AuditLogEntry(id, LocalDateTime.of(2026, 12, 12, 10, 11), null, "tester",
                 null, null, null, "TEST", null, null, null, null, "SUCCESS", null, "한 줄\n다음 줄", previousHash, hash);
     }
+
+    /** 하드 링크를 못 만드는 저장소(SMB·일부 NAS)에서도 게시하고, 이미 있는 다른 내용은 덮어쓰지 않는다 */
+    @Test
+    void publishesWhereHardLinksAreUnsupported() throws Exception {
+        var chain = mock(AuditChain.class);
+        var store = new DirectoryAuditArchiveStore(directory, new JsonMapper(), chain, (target, existing) -> {
+            throw new UnsupportedOperationException("no hard links");
+        });
+        var range = new Range(1, 1, "a".repeat(64));
+        var row = row(1, AuditChain.GENESIS, range.lastHash());
+        when(chain.hash(row)).thenReturn(row.hash());
+
+        store.publish(range, List.of(row));
+        store.publish(range, List.of(row));
+        assertThatIOException().isThrownBy(() -> store.publish(range, List.of(row.withHash("b".repeat(64)))));
+
+        assertThat(store.latest()).contains(range);
+        try (var paths = Files.list(directory)) {
+            assertThat(paths.map(p -> p.getFileName().toString())).noneMatch(n -> n.endsWith(".tmp"));
+        }
+    }
 }
