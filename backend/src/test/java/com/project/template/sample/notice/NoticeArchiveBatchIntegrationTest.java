@@ -45,10 +45,11 @@ class NoticeArchiveBatchIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void archivedAtUsesApplicationClock() throws Exception {
         LocalDateTime old = DateTimeUtils.now().minusYears(2);
+        String title = uniqueId("archive-clock-");   // DB 를 공유하는 다른 테스트의 제목과 겹치지 않게
         jdbcTemplate.update("""
                 INSERT INTO notice (title, content, category, pinned, view_count, archived, created_at, created_by, updated_at, updated_by)
-                VALUES ('old', 'c', 'GENERAL', false, 0, false, ?, 'test', ?, 'test')""", old, old);
-        Long id = jdbcTemplate.queryForObject("SELECT MAX(id) FROM notice", Long.class);
+                VALUES (?, 'c', 'GENERAL', false, 0, false, ?, 'test', ?, 'test')""", title, old, old);
+        Long id = jdbcTemplate.queryForObject("SELECT id FROM notice WHERE title = ?", Long.class, title);
 
         mvc.perform(post("/api/admin/batch/notice-archive").param("retentionDays", "1").header(AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk())
