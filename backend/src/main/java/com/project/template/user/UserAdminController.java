@@ -61,7 +61,9 @@ public class UserAdminController {
     @AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, targetType = TARGET_USER, requireReason = true)
     @GetMapping("/excel")
     public void excel(@Valid @ModelAttribute UserSearchCondition cond, HttpServletResponse response) throws IOException {
-        AuditContext.count(userAdminService.exportExcel(cond, ExcelExporter.attachment(response, "사용자")));
+        UserAdminService.ExcelExport export = userAdminService.exportExcel(cond, ExcelExporter.attachment(response, "사용자"));
+        AuditContext.targets(export.targetLoginIds());
+        AuditContext.count(export.count());
     }
 
     @Operation(summary = "사용자 등록", description = "첫 로그인 때 비밀번호 변경을 강제한다")

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { FileText, Upload, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { API } from '@/shared/api/endpoints'
@@ -46,42 +46,53 @@ export function FileUploadField({
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // 업로드 중에도 최신 목록에 더한다 (그 사이 지운 첨부가 되살아나지 않게). 드롭은 업로드 중이어도 들어오므로 ref 로 막는다
+  const valueRef = useRef(value)
+  useLayoutEffect(() => {
+    valueRef.current = value
+  }, [value])
+  const uploadingRef = useRef(false)
 
   const accept = allowedExtensions.map((e) => (e.startsWith('.') ? e : `.${e}`)).join(',')
 
   const handleFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0 || disabled) return
-    setError(null)
-    const selected = Array.from(fileList)
-    const nextLimit = multiple ? maxFiles - value.length : 1
-    if (nextLimit <= 0) {
-      setError(`최대 ${maxFiles}개까지 첨부할 수 있습니다.`)
-      return
-    }
-    const targets = selected.slice(0, nextLimit)
-    for (const f of targets) {
-      const validationError = validateUploadFile(f, { allowedExtensions, maxSizeBytes })
-      if (validationError) {
-        setError(`${f.name}: ${validationError}`)
+    if (!fileList || fileList.length === 0 || disabled || uploadingRef.current) return
+    try {
+      setError(null)
+      const selected = Array.from(fileList)
+      const nextLimit = multiple ? maxFiles - valueRef.current.length : 1
+      if (nextLimit <= 0) {
+        setError(`최대 ${maxFiles}개까지 첨부할 수 있습니다.`)
         return
       }
-    }
+      const targets = selected.slice(0, nextLimit)
+      for (const f of targets) {
+        const validationError = validateUploadFile(f, { allowedExtensions, maxSizeBytes })
+        if (validationError) {
+          setError(`${f.name}: ${validationError}`)
+          return
+        }
+      }
+      const skipped = selected.length - targets.length
+      if (skipped > 0) setError(`최대 ${maxFiles}개까지 첨부할 수 있어 ${skipped}개는 제외했습니다.`)
 
-    setUploading(true)
-    setProgress(0)
-    const uploaded: UploadedFile[] = []
-    try {
+      uploadingRef.current = true
+      setUploading(true)
+      setProgress(0)
       for (let i = 0; i < targets.length; i++) {
         const saved = await uploadFile(targets[i], {
           url: uploadUrl,
           onProgress: (pct) => setProgress(Math.round(((i + pct / 100) / targets.length) * 100)),
         })
-        uploaded.push(saved)
+        // 한 파일씩 바로 반영 - 뒤 파일이 실패해도 이미 올라간 파일은 목록에 남는다
+        const next = multiple ? [...valueRef.current, saved] : [saved]
+        valueRef.current = next
+        onChange(next)
       }
-      onChange(multiple ? [...value, ...uploaded] : uploaded)
     } catch (e) {
       setError(errorMessage(e, '파일 업로드에 실패했습니다.'))
     } finally {
+      uploadingRef.current = false
       setUploading(false)
       setProgress(0)
       if (inputRef.current) inputRef.current.value = ''

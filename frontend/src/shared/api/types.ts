@@ -65,6 +65,9 @@ export class ApiError extends Error {
   }
 }
 
+/** 사용자가 취소한 요청(AbortController)의 code - 오류 토스트를 띄우지 않는다 */
+export const CANCELED = 'CANCELED'
+
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError
 
 /** 요청·응답의 추적 ID 헤더 (BE 로그와 연결) */

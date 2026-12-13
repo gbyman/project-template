@@ -85,6 +85,8 @@ export async function restoreSession({ retryDelaysMs = RESTORE_RETRY_DELAYS_MS }
     useAuthStore.getState().clear({ loggedOut: true })
     return
   }
+  // 이 탭은 로그아웃했지만 표시가 지워졌다 = 다른 탭에서 로그인했다 → 그 세션을 따라간다
+  if (useAuthStore.getState().loggedOut) useAuthStore.getState().clear()
   const epoch = useAuthStore.getState().sessionEpoch
   for (let attempt = 0; useAuthStore.getState().sessionEpoch === epoch; attempt++) {
     try {

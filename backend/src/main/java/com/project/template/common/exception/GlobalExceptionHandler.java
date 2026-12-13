@@ -6,10 +6,10 @@ import com.project.template.common.api.ApiResponse.FieldErrorDetail;
 import com.project.template.common.api.ApiResponse;
 import com.project.template.common.audit.AuditContext;
 import com.project.template.common.audit.AuditEvents;
-import jakarta.servlet.http.HttpServletRequest;
 import com.project.template.common.audit.AuditLogWriter;
 import com.project.template.common.util.ControlChars;
 import com.project.template.security.SecurityMetrics;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -123,7 +123,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotReadable(HttpMessageNotReadableException e) {
-        log.warn("[NotReadable] {}", e.getMostSpecificCause().getMessage());
+        // 메시지에는 입력값이 그대로 들어간다(개인정보·비밀번호일 수 있음) - 종류만 남긴다
+        log.warn("[NotReadable] {}", e.getMostSpecificCause().getClass().getSimpleName());
         return respond(CommonErrorCode.UNREADABLE_BODY);
     }
 

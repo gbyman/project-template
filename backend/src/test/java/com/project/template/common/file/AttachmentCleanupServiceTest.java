@@ -1,0 +1,66 @@
+package com.project.template.common.file;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+
+class AttachmentCleanupServiceTest {
+
+    /** 행 삭제가 커밋된 뒤에만 파일을 지운다 - 커밋이 실패해 행이 남으면 그 행의 파일도 남아 있어야 한다 */
+    @Test
+    void deletesFilesOnlyAfterEachBatchCommits() {
+        List<String> events = new ArrayList<>();
+        AttachmentRepository repository = mock(AttachmentRepository.class);
+        Attachment orphan = new Attachment("a.txt", "k1", "text/plain", 1);
+        when(repository.findByStatusAndCreatedAtBeforeOrderByIdAsc(eq(AttachmentStatus.TEMP), any(), any(Pageable.class)))
+                .thenReturn(List.of(orphan), List.of());
+        doAnswer(inv -> events.add("rows-deleted")).when(repository).deleteAllInBatch(any());
+        FileStorage storage = mock(FileStorage.class);
+        doAnswer(inv -> events.add("file-deleted:" + inv.getArgument(0))).when(storage).delete(anyString());
+
+        AttachmentCleanupService service = new AttachmentCleanupService(repository, storage, new RecordingTxManager(events));
+
+        assertThat(service.cleanupOrphans(Duration.ofHours(24))).isEqualTo(1);
+        assertThat(events).containsExactly("begin", "rows-deleted", "commit", "file-deleted:k1");
+    }
+
+    private static final class RecordingTxManager extends AbstractPlatformTransactionManager {
+        private final List<String> events;
+
+        RecordingTxManager(List<String> events) {
+            this.events = events;
+        }
+
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) {
+            events.add("begin");
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+            events.add("commit");
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+            events.add("rollback");
+        }
+    }
+}

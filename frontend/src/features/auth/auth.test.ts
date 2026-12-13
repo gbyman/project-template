@@ -45,6 +45,35 @@ describe('auth api', () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: 'restored', status: 'authenticated' })
   })
 
+  /** 이 탭에서 로그아웃한 뒤 다른 탭이 로그인하면(로그아웃 표시가 지워짐) 이 탭도 그 세션을 따라간다 */
+  it('restoreSession follows a login made in another tab after this tab logged out', async () => {
+    useAuthStore.getState().clear({ loggedOut: true })
+    localStorage.removeItem('auth.loggedOut')
+    server.use(http.post('/api/auth/refresh', () => ok({ accessToken: 'other-tab', expiresIn: 1800, user: testUser })))
+
+    await restoreSession()
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'other-tab', status: 'authenticated', loggedOut: false })
+  })
+
+  /** refresh 결과 사용자가 바뀌면(다른 탭에서 다른 계정 로그인) 이전 사용자로 시작한 요청은 무효 */
+  it('a refresh that returns a different user starts a new session epoch', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const epoch = useAuthStore.getState().sessionEpoch
+    server.use(http.post('/api/auth/refresh', () => ok({ accessToken: 'admin-tok', expiresIn: 1800, user: testAdmin })))
+
+    await refreshAccessToken()
+    expect(useAuthStore.getState().sessionEpoch).not.toBe(epoch)
+  })
+
+  it('a refresh for the same user keeps the session epoch', async () => {
+    useAuthStore.getState().setSession('tok', testUser)
+    const epoch = useAuthStore.getState().sessionEpoch
+    server.use(http.post('/api/auth/refresh', () => ok({ accessToken: 'tok-2', expiresIn: 1800, user: testUser })))
+
+    await refreshAccessToken()
+    expect(useAuthStore.getState().sessionEpoch).toBe(epoch)
+  })
+
   it('restoreSession settles to anonymous without throwing', async () => {
     server.use(http.post('/api/auth/refresh', () => fail(401, 'A002', '세션이 만료되었습니다.')))
 

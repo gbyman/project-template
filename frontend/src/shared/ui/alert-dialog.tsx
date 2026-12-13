@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   cancelText?: string
   destructive?: boolean
   onConfirm: () => void
+  /** 취소 버튼을 눌렀을 때만 (Esc·바깥 클릭과 구분해야 할 때) */
+  onCancel?: () => void
 }
 
 export function ConfirmDialog({
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   cancelText = '취소',
   destructive,
   onConfirm,
+  onCancel,
 }: ConfirmDialogProps) {
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -36,7 +39,7 @@ export function ConfirmDialog({
             </AlertDialogPrimitive.Description>
           )}
           <div className="flex justify-end gap-2">
-            <AlertDialogPrimitive.Cancel className={buttonVariants({ variant: 'outline' })}>
+            <AlertDialogPrimitive.Cancel className={buttonVariants({ variant: 'outline' })} onClick={onCancel}>
               {cancelText}
             </AlertDialogPrimitive.Cancel>
             <AlertDialogPrimitive.Action

@@ -26,7 +26,7 @@ class UserAdminServiceTest {
         ActiveAdminGuard guard = mock(ActiveAdminGuard.class);
         when(guard.require()).thenReturn(mock(User.class));
         when(passwordEncoder.encode(anyString())).thenReturn("{bcrypt}hash");
-        when(userRepository.existsByLoginId("kim")).thenReturn(false);   // 다른 요청이 아직 커밋 전
+        when(userRepository.existsByLoginIdIgnoreCase("kim")).thenReturn(false);   // 다른 요청이 아직 커밋 전
         when(userRepository.saveAndFlush(any(User.class)))
                 .thenThrow(new DataIntegrityViolationException("uk_users_login_id"));
         UserAdminService service = new UserAdminService(userRepository, mock(UserQueryMapper.class),

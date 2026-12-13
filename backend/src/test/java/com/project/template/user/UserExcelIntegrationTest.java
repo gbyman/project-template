@@ -66,7 +66,7 @@ class UserExcelIntegrationTest extends ApiIntegrationTestBase {
         assertThat(row).isNotNull()
                 .containsEntry("reason", "점검").containsEntry("target_count", 2)
                 .containsEntry("target_type", "USER").containsEntry("result", "SUCCESS");
-        assertThat(row.get("target_ids")).isNull();
+        assertThat(((String) row.get("target_ids")).split(",")).containsExactlyInAnyOrder(keyword + "-1", keyword + "-2");
         assertThat((String) row.get("detail")).contains("keyword=" + keyword);
     }
 

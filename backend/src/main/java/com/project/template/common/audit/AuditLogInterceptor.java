@@ -7,7 +7,6 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.project.template.common.api.PageQuery;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.GlobalExceptionHandler;
 import com.project.template.common.masking.MaskingUtils;
@@ -32,7 +31,7 @@ import org.springframework.web.servlet.HandlerMapping;
 public class AuditLogInterceptor implements HandlerInterceptor {
 
     /** 목록 한 페이지 최대 크기와 같다 - 화면에 보인 정보주체가 모두 접속기록에 남아야 한다 */
-    static final int MAX_TARGETS = PageQuery.MAX_SIZE;
+    static final int MAX_TARGETS = AuditContext.MAX_TARGETS;
 
     private final AuditLogWriter writer;
 

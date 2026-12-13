@@ -135,6 +135,31 @@ describe('streamSse', () => {
     expect(useAuthStore.getState().accessToken).toBe('fresh')
   })
 
+  /** 다른 요청이 이미 갱신했으면(보낸 토큰 ≠ 지금 토큰) refresh token 을 또 회전하지 않고 새 토큰으로 다시 보낸다 */
+  it('retries with a token refreshed meanwhile instead of refreshing again', async () => {
+    useAuthStore.getState().setSession('expired', testUser)
+    let refreshCalls = 0
+    server.use(
+      mock.post(PATH, ({ request }) => {
+        if (request.headers.get('authorization') === 'Bearer fresh') {
+          return sseResponse([sseEvent('delta', { text: 'ok' }), sseEvent('done', {})])
+        }
+        useAuthStore.getState().setSession('fresh', testUser, { refresh: true }) // 그 사이 다른 요청이 갱신
+        return fail(401, 'A002', '인증이 만료되었습니다.')
+      }),
+      mock.post('/api/auth/refresh', () => {
+        refreshCalls++
+        return ok({ accessToken: 'other', expiresIn: 1800, user: testUser })
+      }),
+    )
+    const deltas: string[] = []
+
+    await streamSse(PATH, {}, { onDelta: (t) => deltas.push(t) })
+
+    expect(deltas).toEqual(['ok'])
+    expect(refreshCalls).toBe(0)
+  })
+
   it('releases the first 401 response body before resending', async () => {
     useAuthStore.getState().setSession('expired', testUser)
     server.use(

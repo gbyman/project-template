@@ -1,5 +1,6 @@
 package com.project.template.common.file;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -10,10 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 
+import com.jayway.jsonpath.JsonPath;
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.user.User;
 import com.project.template.user.UserRole;
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +31,9 @@ class FileAccessIntegrationTest extends ApiIntegrationTestBase {
             return attachment -> attachment.getOriginalName().startsWith("public-");
         }
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private static final byte[] CONTENT = "secret report".getBytes(StandardCharsets.UTF_8);
 
@@ -125,5 +129,15 @@ class FileAccessIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/octet-stream"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    /** 파일 이름의 제어문자(NUL·개행)는 저장·로그·다운로드 헤더에 들어가지 않게 지운다 */
+    @Test
+    void controlCharactersAreStrippedFromUploadedNames() throws Exception {
+        User user = createUser(UserRole.USER);
+        Long id = upload(user, "re\u0000port\r\n.txt");
+
+        String stored = jdbc.queryForObject("SELECT original_name FROM attachment WHERE id = ?", String.class, id);
+        assertThat(stored).isEqualTo("report.txt");
     }
 }

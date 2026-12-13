@@ -9,9 +9,10 @@ import com.project.template.common.crypto.HashUtils;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
+import com.project.template.common.util.Texts;
 import com.project.template.config.properties.AppProperties;
-import com.project.template.security.JwtTokenProvider;
 import com.project.template.security.JwtTokenProvider.IssuedToken;
+import com.project.template.security.JwtTokenProvider;
 import com.project.template.security.SecurityMetrics;
 import com.project.template.user.PasswordPolicy;
 import com.project.template.user.User;
@@ -83,11 +84,16 @@ public class AuthService {
             log.warn("[Login] password mismatch loginId={}", loginId);
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
+        if (userRepository.clearLoginFailuresUnlessLocked(user.getId(), now) == 0) {
+            // 같은 계정으로 동시에 보낸 다른 로그인의 실패로 방금 잠겼다 - 잠김과 같은 응답
+            securityMetrics.recordLoginFailure("locked");
+            log.warn("[Login] locked during concurrent attempts loginId={}", loginId);
+            throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
+        }
         if (!user.isEnabled()) {
             securityMetrics.recordLoginFailure("disabled");
             throw new BusinessException(CommonErrorCode.DISABLED_USER);
         }
-        user.clearLoginFailures();
         log.info("[Login] success loginId={}", loginId);
         return issueTokens(user);
     }
@@ -98,7 +104,7 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = BusinessException.class)   // 재사용 감지 시 폐기는 예외를 던져도 커밋
     public TokenResult refresh(String rawRefreshToken) {
-        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+        if (Texts.isBlank(rawRefreshToken)) {
             throw new BusinessException(CommonErrorCode.INVALID_REFRESH_TOKEN);
         }
         RefreshToken stored = refreshTokenRepository.findByTokenHash(HashUtils.sha256Hex(rawRefreshToken))
@@ -125,7 +131,7 @@ public class AuthService {
     /** @return 토큰 주인의 아이디 (감사 기록용, 토큰이 없거나 모르는 토큰이면 empty) */
     @Transactional
     public Optional<String> logout(String rawRefreshToken) {
-        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+        if (Texts.isBlank(rawRefreshToken)) {
             return Optional.empty();
         }
         String tokenHash = HashUtils.sha256Hex(rawRefreshToken);

@@ -54,4 +54,18 @@ class ClientIpUtilsTest {
 
         assertThat(ClientIpUtils.currentClientIp()).contains("198.51.100.7");
     }
+
+    /** IP 모양 검사만 통과한 이름('cafe', '1.2.3.4.5')으로 DNS 조회를 하지 않는다 (요청 스레드가 외부 이름 조회에 묶임) */
+    @Test
+    void normalizeNeverResolvesNames() {
+        RecordingInetAddressResolverProvider.LOOKUPS.clear();
+
+        assertThat(ClientIpUtils.normalize("cafe")).isNull();
+        assertThat(ClientIpUtils.normalize("dead.beef")).isNull();
+        assertThat(ClientIpUtils.normalize("1.2.3.4.5")).isNull();
+        assertThat(ClientIpUtils.normalize("198.51.100.7")).isEqualTo("198.51.100.7");
+        assertThat(ClientIpUtils.normalize("2001:db8::1")).isEqualTo("2001:db8:0:0:0:0:0:1");
+
+        assertThat(RecordingInetAddressResolverProvider.LOOKUPS).isEmpty();
+    }
 }

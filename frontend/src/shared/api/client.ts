@@ -6,6 +6,7 @@ import { API } from './endpoints'
 import {
   ApiError,
   apiErrorFromBody,
+  CANCELED,
   DEFAULT_ERROR_MESSAGE,
   NETWORK_ERROR_MESSAGE,
   TRACE_ID_HEADER,
@@ -146,6 +147,9 @@ async function toApiErrorAsync(error: unknown): Promise<ApiError> {
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error
+  if (axios.isCancel(error)) {
+    return new ApiError({ status: 0, code: CANCELED, message: '요청이 취소되었습니다.' })
+  }
   if (axios.isAxiosError(error)) {
     if (error.response) {
       return apiErrorFromBody(error.response.status, error.response.data, headerTraceId(error))

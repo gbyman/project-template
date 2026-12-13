@@ -59,7 +59,7 @@ public final class BatchParams {
         Set<String> names = new HashSet<>();
         for (BatchParam spec : specs) {
             String where = "ManualBatchJob " + jobName + " 의 입력값 " + spec.name() + ": ";
-            if (spec.name() == null || spec.name().isBlank() || spec.type() == null) {
+            if (Texts.isBlank(spec.name()) || spec.type() == null) {
                 throw new IllegalStateException(where + "이름과 형식이 필요합니다.");
             }
             if (RESERVED.contains(spec.name())) {

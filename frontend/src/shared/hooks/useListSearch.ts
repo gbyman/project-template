@@ -4,7 +4,7 @@ import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
 import type { PageParams } from '@/shared/api/types'
 import { PAGE_SIZE_OPTIONS } from '@/shared/components/data-table/pageSize'
-import { isValidDate } from '@/shared/lib/date'
+import { dateRangeError, isValidDate } from '@/shared/lib/date'
 import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 
 interface Options<T> {
@@ -81,6 +81,8 @@ function defaultParseSearch<T extends object>(params: URLSearchParams, defaults:
     const def = next[key]
     if (typeof def === 'boolean') {
       next[key] = raw === '' ? undefined : (parseBooleanParam(raw) ?? def) // 빈 값 = "전체"로 비운 조건
+    } else if (def === undefined && (raw === 'true' || raw === 'false')) {
+      next[key] = raw === 'true' // 기본값이 없는 boolean 조건 - 문자열 'false' 는 참으로 취급되므로 boolean 으로
     } else if (raw !== null) {
       next[key] = raw
     }
@@ -189,6 +191,9 @@ export function useListSearch<T extends object>(
   const onSearch = (e?: FormEvent) => {
     e?.preventDefault()
     const next = normalize ? normalize(form) : form
+    // 시작일 > 종료일이면 조회하지 않는다 (DateRangeFields 가 칸 아래에 오류를 보인다)
+    const range = next as { from?: unknown; to?: unknown }
+    if (typeof range.from === 'string' && typeof range.to === 'string' && dateRangeError(range.from, range.to)) return
     setForm(next)
     const params = buildSearchParams(next, defaults, { ...pageParams, page: 0 }, defaultPage)
     if (params.toString() === searchKey) {

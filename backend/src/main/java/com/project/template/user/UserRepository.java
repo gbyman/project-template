@@ -15,7 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByLoginId(String loginId);
 
-    boolean existsByLoginId(String loginId);
+    /** 아이디 중복 확인 - 대소문자만 다른 아이디도 중복 (uk_users_login_id_lower) */
+    boolean existsByLoginIdIgnoreCase(String loginId);
 
     boolean existsByRoleAndEnabledTrue(UserRole role);
 
@@ -40,6 +41,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     void recordLoginFailure(@Param("id") Long id, @Param("maxFailures") int maxFailures,
                             @Param("lockUntil") LocalDateTime lockUntil);
+
+    /**
+     * 로그인 성공 처리 - 지금 잠겨 있지 않을 때만 실패 기록을 지운다. @return 0 이면 그 사이 잠겼다 (로그인 거부)
+     * <p>동시에 보낸 로그인들이 잠기기 전 상태를 읽고 비밀번호를 비교하므로, 성공 판단은 이 원자적 UPDATE 로 한다.
+     */
+    @Modifying
+    @Query("""
+            update User u
+               set u.failedLoginCount = 0, u.lockedUntil = null
+             where u.id = :id
+               and (u.lockedUntil is null or u.lockedUntil <= :now)
+            """)
+    int clearLoginFailuresUnlessLocked(@Param("id") Long id, @Param("now") LocalDateTime now);
 
     /** access token 검증용 - 사용 여부와 세션 버전만 (매 요청 PK 조회) */
     @Query("select u.enabled as enabled, u.sessionVersion as sessionVersion from User u where u.id = :id")

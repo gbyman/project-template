@@ -215,6 +215,14 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void loginIdDifferingOnlyInCaseIsDuplicate() throws Exception {
+        User existing = createUser(UserRole.USER);
+        create(createUser(UserRole.ADMIN), existing.getLoginId().toUpperCase(), "Welcome1234!")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("U001"));
+    }
+
+    @Test
     void weakPasswordIs400WithFieldError() throws Exception {
         create(createUser(UserRole.ADMIN), uniqueId("weak"), "abc")
                 .andExpect(status().isBadRequest())

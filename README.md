@@ -54,6 +54,8 @@ make db                     # postgres:17 (127.0.0.1:5432, fde/fde)
 # 2) Backend  → http://localhost:8080/swagger-ui.html
 make be                     # local profile: 로컬 계정/데이터 자동 seed
 
+# IDE 에서 메인 클래스를 직접 실행할 때는 active profile 을 local 로 지정 (기본 프로필 없음 - 없으면 기동 실패)
+
 # 3) Frontend → http://localhost:5173
 cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
 

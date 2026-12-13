@@ -2,6 +2,9 @@ app:
   db-root: db/mysql
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/fde?useCursorFetch=true}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/fde}
     hikari:
+      # fetchSize(엑셀·배치 스트리밍)가 동작하려면 필요. URL 이 아니라 연결 속성으로 두어 DB_URL 을 바꿔도 유지된다
+      data-source-properties:
+        useCursorFetch: true
       transaction-isolation: TRANSACTION_READ_COMMITTED

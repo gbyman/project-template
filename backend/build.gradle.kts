@@ -72,6 +72,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-mysql")
+    testCompileOnly("com.mysql:mysql-connector-j")
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -96,16 +97,25 @@ tasks.register<Test>("mysqlTest") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     systemProperty("test.mysql", "true")
-    systemProperty("app.db-root", "db/mysql")
-    systemProperty("spring.datasource.hikari.transaction-isolation", "TRANSACTION_READ_COMMITTED")
+    // 운영과 같은 mysql 프로필 설정(application-mysql.yml)으로 실행한다
+    systemProperty("spring.profiles.include", "mysql")
     filter {
         includeTestsMatching("*UserAdminIntegrationTest")
+        includeTestsMatching("*DatabaseBehaviorIntegrationTest")
+        includeTestsMatching("*MigrationParityIntegrationTest")
         includeTestsMatching("*PasswordChangeIntegrationTest")
         includeTestsMatching("*BatchRunIntegrationTest")
         includeTestsMatching("*NoticeArchiveBatchIntegrationTest")
         includeTestsMatching("*AuditLogWriterIntegrationTest")
         includeTestsMatching("*AuditLogApiIntegrationTest.verifyValidChain")
         includeTestsMatching("*AuditLogApiIntegrationTest.targetLikeEscapesWildcards")
+    }
+}
+
+// 개발 실행(make be): 프로필을 정하지 않았으면 local. 운영 jar 에는 기본 프로필이 없다 (application.yml)
+tasks.bootRun {
+    if (System.getenv("SPRING_PROFILES_ACTIVE").isNullOrBlank()) {
+        systemProperty("spring.profiles.active", "local")
     }
 }
 

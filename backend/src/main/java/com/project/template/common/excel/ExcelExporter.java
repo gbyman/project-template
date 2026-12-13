@@ -2,15 +2,20 @@ package com.project.template.common.excel;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.DateTimeUtils;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.ibatis.cursor.Cursor;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -21,7 +26,6 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
-import org.apache.ibatis.cursor.Cursor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 
@@ -46,6 +50,9 @@ public final class ExcelExporter {
     private static final int WINDOW_SIZE = 500;
     /** 엑셀 시트 최대 행(1,048,576) 보다 여유 있게 제한 */
     private static final int MAX_ROWS = 1_000_000;
+    /** double 이 정확히 담는 정수 한계(2^53 - 1)와 엑셀이 보여 주는 유효 자릿수 */
+    private static final long MAX_EXACT_INTEGER = (1L << 53) - 1;
+    private static final int MAX_EXACT_DIGITS = 15;
     private static final String CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private ExcelExporter() {
@@ -95,6 +102,32 @@ public final class ExcelExporter {
     }
 
     /** DB Cursor 를 끝까지 쓰고 닫는다 (닫기 실패도 FILE_IO_ERROR). @return 쓴 데이터 행 수 */
+    /** 행마다 onRow 도 부른다 - 개인정보 다운로드의 감사 대상(아이디)을 쓰는 김에 모을 때 */
+    public static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Cursor<T> rows,
+                                Consumer<? super T> onRow) {
+        try (rows) {
+            Iterable<T> peeking = () -> {
+                Iterator<T> it = rows.iterator();
+                return new Iterator<>() {
+                    @Override
+                    public boolean hasNext() {
+                        return it.hasNext();
+                    }
+
+                    @Override
+                    public T next() {
+                        T row = it.next();
+                        onRow.accept(row);
+                        return row;
+                    }
+                };
+            };
+            return write(out, sheetName, columns, peeking);
+        } catch (IOException e) {
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
+        }
+    }
+
     public static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Cursor<T> rows) {
         try (rows) {
             return write(out, sheetName, columns, (Iterable<T>) rows);
@@ -103,8 +136,12 @@ public final class ExcelExporter {
         }
     }
 
-    /** @return 쓴 데이터 행 수 (머리글 제외, 최대 {@value #MAX_ROWS}) */
+    /** @return 쓴 데이터 행 수 (머리글 제외). {@value #MAX_ROWS}행을 넘으면 잘라 내리지 않고 400 (검색 조건을 좁히도록) */
     public static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Iterable<T> rows) {
+        return write(out, sheetName, columns, rows, MAX_ROWS);
+    }
+
+    static <T> int write(OutputStream out, String sheetName, List<ExcelColumn<T>> columns, Iterable<T> rows, int maxRows) {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(WINDOW_SIZE)) {
             workbook.setCompressTempFiles(true);
             Sheet sheet = workbook.createSheet(sheetName);
@@ -121,8 +158,9 @@ public final class ExcelExporter {
 
             int rowIdx = 1;
             for (T item : rows) {
-                if (rowIdx > MAX_ROWS) {
-                    break;
+                if (rowIdx > maxRows) {
+                    throw new BusinessException(CommonErrorCode.INVALID_INPUT,
+                            "엑셀은 %,d행까지 내려받을 수 있습니다. 검색 조건을 좁혀 주세요.".formatted(maxRows));
                 }
                 Row row = sheet.createRow(rowIdx++);
                 for (int i = 0; i < columns.size(); i++) {
@@ -141,7 +179,8 @@ public final class ExcelExporter {
         cell.setCellStyle(styles.body);
         switch (value) {
             case null -> cell.setBlank();
-            case Number n -> cell.setCellValue(n.doubleValue());
+            case Number n when fitsInDouble(n) -> cell.setCellValue(n.doubleValue());
+            case Number n -> cell.setCellValue(n instanceof BigDecimal d ? d.toPlainString() : n.toString());
             case Boolean b -> cell.setCellValue(b ? "Y" : "N");
             case LocalDateTime dt -> {
                 cell.setCellValue(dt);
@@ -154,6 +193,16 @@ public final class ExcelExporter {
             case Enum<?> e -> cell.setCellValue(e.name());
             default -> cell.setCellValue(sanitizeFormula(value.toString()));
         }
+    }
+
+    /** 엑셀 숫자(double)로 바꿔도 값이 그대로인가 - 15자리를 넘는 정수·소수는 글자로 쓴다 */
+    private static boolean fitsInDouble(Number n) {
+        return switch (n) {
+            case Long l -> Math.abs(l) <= MAX_EXACT_INTEGER;
+            case BigInteger i -> i.abs().compareTo(BigInteger.valueOf(MAX_EXACT_INTEGER)) <= 0;
+            case BigDecimal d -> d.stripTrailingZeros().precision() <= MAX_EXACT_DIGITS;
+            default -> true;   // Integer·Short·Byte·Double·Float 는 그대로 double
+        };
     }
 
     /**

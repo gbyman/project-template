@@ -60,6 +60,7 @@ export function ExcelImportDialog({
   }
 
   const handleOpenChange = (next: boolean) => {
+    if (!next && submitting) return // 가져오는 중에는 닫지 않는다 - 늦게 온 결과가 다시 연 화면에 섞인다
     if (!next) reset()
     onOpenChange(next)
   }
@@ -185,7 +186,7 @@ export function ExcelImportDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+          <Button type="button" variant="outline" disabled={submitting} onClick={() => handleOpenChange(false)}>
             닫기
           </Button>
           <Button type="button" disabled={!file || submitting} loading={submitting} onClick={onSubmit}>

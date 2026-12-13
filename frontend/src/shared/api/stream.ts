@@ -33,11 +33,14 @@ interface SseEvent {
 
 export async function streamSse(path: string, body: unknown, { onDelta, signal }: StreamOptions): Promise<void> {
   const epoch = useAuthStore.getState().sessionEpoch
+  const sentToken = useAuthStore.getState().accessToken
   let res = await send(path, body, signal)
   if (res.status === 401) {
     void res.body?.cancel().catch(() => {}) // 읽지 않은 401 본문의 연결을 바로 놓는다 (정리를 기다리지는 않는다)
     assertCurrentSession(epoch)
-    await refreshAccessToken() // 실패하면 세션 정리 후 ApiError 로 reject
+    // 다른 요청이 이미 갱신했으면 그 토큰으로 다시 보낸다 (refresh token 을 또 회전하지 않음 - axios 쪽과 같음)
+    const current = useAuthStore.getState().accessToken
+    if (!current || current === sentToken) await refreshAccessToken() // 실패하면 세션 정리 후 ApiError 로 reject
     assertCurrentSession(epoch)
     res = await send(path, body, signal)
   }

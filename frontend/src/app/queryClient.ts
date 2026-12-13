@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { DEFAULT_ERROR_MESSAGE, isApiError } from '@/shared/api/types'
+import { CANCELED, DEFAULT_ERROR_MESSAGE, isApiError } from '@/shared/api/types'
 import { useAuthStore } from '@/shared/auth/authStore'
 import { errorMessage } from '@/shared/lib/form'
 
@@ -32,7 +32,7 @@ export const queryClient = new QueryClient({
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
-      if (isApiError(error) && (error.fieldErrors.length > 0 || error.status === 401)) return
+      if (isApiError(error) && (error.fieldErrors.length > 0 || error.status === 401 || error.code === CANCELED)) return
       toast.error(errorMessage(error, DEFAULT_ERROR_MESSAGE))
     },
   }),
