@@ -1,13 +1,13 @@
 -- 1) 문자열 비교를 PostgreSQL 과 같게(대소문자·악센트 구분) 맞춘다.
 --    서버 기본 collation(utf8mb4_0900_ai_ci)이면 storage_key·token_hash 등이 대소문자·악센트를 무시하고 비교된다.
 --    서버 설정(--collation-server)에 기대지 않고 스키마가 정한다. 이후 새 테이블은 DB 기본값을 따른다.
+--    샘플 테이블은 바꾸지 않는다 (make remove-samples 가 지운다 - 이 파일이 샘플 테이블 이름을 쓰면 그 DROP 을 건너뛴다).
 ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 ALTER TABLE users CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE refresh_token CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE attachment CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE shedlock CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
-ALTER TABLE notice CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE audit_log CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE audit_chain_guard CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 ALTER TABLE BATCH_JOB_INSTANCE CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
