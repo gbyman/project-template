@@ -34,7 +34,7 @@ class UserExcelIntegrationTest extends ApiIntegrationTestBase {
 
     private User saveUser(String loginId) {
         return userRepository.save(new User(loginId, passwordEncoder.encode(DEFAULT_PASSWORD), "엑셀대상",
-                loginId + "@example.com", "010-1111-2222", UserRole.USER));
+                loginId + "@example.com", UserRole.USER));
     }
 
     @Test
@@ -60,8 +60,6 @@ class UserExcelIntegrationTest extends ApiIntegrationTestBase {
             Row first = sheet.getRow(1);
             assertThat(first.getCell(0).getStringCellValue()).startsWith(keyword);
             assertThat(first.getCell(4).getStringCellValue()).isEqualTo("사용");
-            // 전화번호는 내려가지 않는다
-            sheet.forEach(r -> r.forEach(c -> assertThat(c.toString()).doesNotContain("010-1111-2222")));
         }
 
         Map<String, Object> row = AuditRows.latest(jdbc, AuditActions.PERSONAL_DATA_DOWNLOAD, admin.getLoginId());

@@ -116,7 +116,7 @@ class AdminCommandIntegrationTest extends IntegrationTestBase {
     @Test
     void failedCommandIsAudited() {
         String loginId = uniqueId("cmd");
-        userRepository.save(new User(loginId, passwordEncoder.encode("Boot1234!x"), "일반", null, null, UserRole.USER));
+        userRepository.save(new User(loginId, passwordEncoder.encode("Boot1234!x"), "일반", null, UserRole.USER));
 
         assertThat(run("Reset5678!y\n", "reset-admin-password", "--login-id=" + loginId)).isEqualTo(1);
 

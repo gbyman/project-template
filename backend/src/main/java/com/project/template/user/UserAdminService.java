@@ -43,7 +43,7 @@ public class UserAdminService {
             "name", "u.name",
             "createdAt", "u.created_at");
 
-    /** 엑셀 열 - 전화번호(암호화 컬럼)는 내려보내지 않는다 */
+    /** 엑셀 열 */
     private static final List<ExcelColumn<UserRow>> EXCEL_COLUMNS = List.of(
             ExcelColumn.of("아이디", UserRow::loginId, 20),
             ExcelColumn.of("이름", UserRow::name, 15),
@@ -81,7 +81,7 @@ public class UserAdminService {
         }
         PasswordPolicy.require(request.password(), request.loginId(), "password");
         User user = new User(request.loginId(), passwordEncoder.encode(request.password()), request.name(),
-                request.email(), null, request.role());
+                request.email(), request.role());
         user.requirePasswordChange();
         try {
             userRepository.saveAndFlush(user);

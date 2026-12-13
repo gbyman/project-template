@@ -171,9 +171,9 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         User admin = createUser(UserRole.ADMIN);
         String keyword = "pv-" + UUID.randomUUID().toString().substring(0, 8);
         User first = userRepository.save(new User(keyword + "-1", passwordEncoder.encode(DEFAULT_PASSWORD), "조회대상",
-                null, null, UserRole.USER));
+                null, UserRole.USER));
         User second = userRepository.save(new User(keyword + "-2", passwordEncoder.encode(DEFAULT_PASSWORD), "조회대상",
-                null, null, UserRole.USER));
+                null, UserRole.USER));
 
         // 실제 요청처럼 쿼리 문자열로 보낸다 (MockMvc .param() 은 getQueryString() 을 채우지 않는다)
         mvc.perform(get("/api/admin/users?keyword=" + keyword + "&size=100")

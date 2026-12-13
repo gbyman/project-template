@@ -45,7 +45,7 @@ class AdminAccountServiceIntegrationTest extends IntegrationTestBase {
     }
 
     private User saveUser(String loginId, UserRole role) {
-        return userRepository.save(new User(loginId, passwordEncoder.encode("Old12345678!"), "기존", null, null, role));
+        return userRepository.save(new User(loginId, passwordEncoder.encode("Old12345678!"), "기존", null, role));
     }
 
     @Test

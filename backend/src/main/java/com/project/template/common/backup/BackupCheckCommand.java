@@ -26,8 +26,8 @@ public final class BackupCheckCommand {
                 .run("--spring.main.banner-mode=off", "--spring.flyway.enabled=false",
                         "--app.scheduling.enabled=false", "--logging.level.root=WARN")) {
             var result = context.getBean(BackupCheckService.class).verify();
-            out.printf("✔ 복원 데이터 검증 통과 (첨부파일 %d, 암호화 컬럼 %d, 감사 로그 %d)%n",
-                    result.attachments(), result.encryptedValues(), result.auditRows());
+            out.printf("✔ 복원 데이터 검증 통과 (첨부파일 %d, 감사 로그 %d)%n",
+                    result.attachments(), result.auditRows());
             return 0;
         } catch (RuntimeException e) {
             if (e instanceof BackupCheckService.VerificationException) {
