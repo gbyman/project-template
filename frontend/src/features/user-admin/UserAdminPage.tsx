@@ -181,14 +181,17 @@ export default function UserAdminPage() {
     [me?.loginId],
   )
 
-  // 오류 토스트(U002 등)는 QueryClient 전역 onError 가 처리
-  const onConfirm = () => {
+  const onConfirm = async () => {
     if (!confirm) return
-    const onSuccess = () => toast.success(confirmText(confirm).done)
-    if (confirm.kind === 'role') {
-      roleMutation.mutate({ loginId: confirm.row.loginId, role: confirm.role }, { onSuccess })
-    } else {
-      userAction.mutate({ loginId: confirm.row.loginId, action: confirm.kind }, { onSuccess })
+    try {
+      if (confirm.kind === 'role') {
+        await roleMutation.mutateAsync({ loginId: confirm.row.loginId, role: confirm.role })
+      } else {
+        await userAction.mutateAsync({ loginId: confirm.row.loginId, action: confirm.kind })
+      }
+      toast.success(confirmText(confirm).done)
+    } catch {
+      // 오류 토스트(U002 등)는 QueryClient 전역 onError 가 처리
     }
   }
 

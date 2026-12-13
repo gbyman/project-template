@@ -28,15 +28,15 @@ export function NoticeDetailDialog({ noticeId, onClose, onEdit }: Props) {
   const canEdit = admin || (data != null && data.createdBy === user?.loginId)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  // 에러 토스트는 전역(MutationCache) 처리 - 실패하면 상세 화면은 그대로 둔다
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!data) return
-    deleteMutation.mutate(data.id, {
-      onSuccess: () => {
-        toast.success('삭제되었습니다.')
-        onClose()
-      },
-    })
+    try {
+      await deleteMutation.mutateAsync(data.id)
+      toast.success('삭제되었습니다.')
+      onClose()
+    } catch {
+      /* 에러 토스트는 전역(MutationCache) 처리 - 상세 화면은 그대로 둔다 */
+    }
   }
 
   return (

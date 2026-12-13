@@ -31,10 +31,14 @@ export function BatchExecutionDialog({ executionId, onOpenChange, onRerun }: Pro
   const execution = data?.execution
   const running = execution != null && isRunning(execution.status)
 
-  // 오류 토스트(B002 등)는 QueryClient 전역 onError 가 처리
-  const onRecover = () => {
+  const onRecover = async () => {
     if (!execution) return
-    recoverMutation.mutate(execution.id, { onSuccess: () => toast.success('실행을 정리했습니다.') })
+    try {
+      await recoverMutation.mutateAsync(execution.id)
+      toast.success('실행을 정리했습니다.')
+    } catch {
+      // 오류 토스트(B002 등)는 QueryClient 전역 onError 가 처리
+    }
   }
 
   return (

@@ -8,7 +8,7 @@
 - [x] S2 검색어 공백 정리를 한 곳에서: backend 요청 파라미터 trim(빈 값 → null), frontend `useListSearch` 가 문자열 조건 trim → 화면별 `normalize` 3곳 제거
 - [x] ~~S3 LIKE `ESCAPE '!'` 컨벤션 테스트~~ - 건너뜀: `MyBatisSqlConventionTest` 가 이미 모든 LIKE 의 `ESCAPE '!'` 를 강제한다 (오탐)
 - [x] S4 코드 포인트 길이·자르기 helper (`Texts.length`·`Texts.truncate`) 로 중복 제거, 감사 로그 컬럼 자르기도 코드 포인트 기준
-- [x] S5 전역 토스트가 있는 mutation 의 빈 `catch` 3곳 → `mutate(vars, { onSuccess })`
+- [x] ~~S5 mutation 의 빈 `catch` 3곳 → `mutate(vars, { onSuccess })`~~ - 되돌림: 호출별 `onSuccess` 는 화면이 닫히거나 같은 mutation 을 다시 부르면 실행되지 않아 성공 토스트·닫기가 사라질 수 있다 (코드 리뷰 지적)
 - [x] S6 `AccessReasonDialog` 필드 오류 매핑을 `applyFieldErrors` 로
 - [x] S7 숫자 포맷터 `formatNumber` 를 `format.ts` 로 옮기고 `formatCurrency` 가 재사용
 - [x] ~~S8 배치 실행 후 작업 이름 목록 invalidate 제외~~ - 건너뜀: 처음 실행한 작업은 이름 목록에 새로 생기므로 지금 동작이 맞다 (오탐)
@@ -26,3 +26,8 @@
 ## 검증
 - [x] backend `./gradlew build` (416 통과, MySQL 전용 2 건너뜀)
 - [x] frontend typecheck · lint · test(324) · build
+
+## /code-review 후속
+- [x] 검색 조건 trim 을 객체 바인딩(@ModelAttribute)으로 한정 - 경로 변수 공백이 null 이 되어 404 대신 400 이 나던 회귀 (important)
+- [x] `Texts.length` null 안전, 샘플 자르기 한 번만 세기, 외부 보관 체크포인트 검증 범위 주석
+- [x] S5 되돌림, 테스트 파일 빈 줄 정리
