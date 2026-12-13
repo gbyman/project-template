@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type SubmitEvent } from 'react'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { SortingState } from '@tanstack/react-table'
 import { useSearchParams } from 'react-router'
@@ -188,7 +188,7 @@ export function useListSearch<T extends object>(
     setSearchParams(buildSearchParams(nextSearch, defaults, nextPage, defaultPage), { replace: true })
   }
 
-  const onSearch = (e?: FormEvent) => {
+  const onSearch = (e?: SubmitEvent) => {
     e?.preventDefault()
     const next = normalize ? normalize(form) : form
     // 시작일 > 종료일이면 조회하지 않는다 (DateRangeFields 가 칸 아래에 오류를 보인다)

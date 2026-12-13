@@ -62,6 +62,8 @@ function copyFallback(text: string) {
   area.style.opacity = '0'
   document.body.appendChild(area)
   area.select()
+  // HTTP(비보안 컨텍스트) 사내망에서는 Clipboard API 가 없다 - 모든 브라우저에서 복사되도록 남겨 둔 대체 경로
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   const ok = document.execCommand('copy')
   area.remove()
   if (!ok) throw new Error('execCommand copy failed')

@@ -27,7 +27,7 @@ repositories {
 
 // Spring Boot BOM 이 관리하지 않는 3rd-party 버전
 val mybatisStarterVersion = "4.1.0"
-val springdocVersion = "3.2.1"
+val springdocVersion = "3.3.0"
 val shedlockVersion = "7.12.0"
 val poiVersion = "5.5.1"
 

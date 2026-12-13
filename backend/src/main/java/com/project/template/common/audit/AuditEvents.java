@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * 웹 요청에서 감사 이벤트 만들기 - 행위자는 로그인 토큰 → {@link AuditContext#actor} → {@code anonymous} 순.
- * IP 는 {@code getRemoteAddr()} (server.forward-headers-strategy=framework 이면 프록시 뒤 실제 접속 IP).
+ * IP 는 {@code getRemoteAddr()} (server.request.header.forwarded.strategy=framework 이면 프록시 뒤 실제 접속 IP).
  */
 public final class AuditEvents {
 

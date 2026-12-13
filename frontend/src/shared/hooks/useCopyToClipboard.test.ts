@@ -43,6 +43,7 @@ describe('useCopyToClipboard', () => {
       configurable: true,
     })
     const execCommand = vi.fn().mockReturnValue(true)
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- 구현의 HTTP 대체 경로(execCommand)를 시험한다
     document.execCommand = execCommand
 
     const { result } = renderHook(() => useCopyToClipboard({ successMessage: null }))

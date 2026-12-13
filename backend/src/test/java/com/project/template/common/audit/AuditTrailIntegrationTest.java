@@ -57,6 +57,17 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         assertThat(((Number) row.get("actor_id")).longValue()).isEqualTo(user.getId());
     }
 
+    /** 프록시(nginx)가 덮어쓴 X-Forwarded-For 가 접속 IP 로 남는다 - forwarded 헤더 전략 설정이 빠지면 프록시 IP 가 남는다 */
+    @Test
+    void loginRecordsForwardedClientIp() throws Exception {
+        User user = createUser(UserRole.USER);
+        mvc.perform(post("/api/auth/login").header("X-Forwarded-For", "203.0.113.77")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loginId\":\"%s\",\"password\":\"%s\"}".formatted(user.getLoginId(), DEFAULT_PASSWORD)))
+                .andExpect(status().isOk());
+        assertThat(latest(AuditActions.LOGIN, user.getLoginId())).containsEntry("client_ip", "203.0.113.77");
+    }
+
     @Test
     void loginFailureRecordsInputId() throws Exception {
         User user = createUser(UserRole.USER);

@@ -18,7 +18,7 @@
     "gen:api": "openapi-typescript \"${API_DOCS_URL:-http://127.0.0.1:8080/v3/api-docs/contract}\" --alphabetize -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.14",
+    "@hookform/resolvers": "^7.0.15",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.34",
@@ -26,7 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
-    "lucide-react": "^1.90.0",
+    "lucide-react": "^1.91.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
