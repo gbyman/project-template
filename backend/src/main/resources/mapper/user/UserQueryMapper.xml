@@ -22,8 +22,8 @@
             <if test="cond.keyword() != null and cond.keyword() != ''">
                 <!-- 검색어의 % _ 는 글자 그대로 (SqlLike) -->
                 <bind name="keywordPattern" value="@com.project.template.common.util.SqlLike@escape(cond.keyword())"/>
-                AND (u.login_id ILIKE '%' || #{keywordPattern} || '%' ESCAPE '\'
-                     OR u.name ILIKE '%' || #{keywordPattern} || '%' ESCAPE '\')
+                AND (LOWER(u.login_id) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!'
+                     OR LOWER(u.name) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!')
             </if>
             <if test="cond.role() != null">
                 AND u.role = #{cond.role}

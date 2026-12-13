@@ -7,6 +7,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
+import org.testcontainers.containers.JdbcDatabaseContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -27,10 +29,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public abstract class IntegrationTestBase {
 
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+    static final JdbcDatabaseContainer<?> DATABASE = Boolean.getBoolean("test.mysql")
+            ? new MySQLContainer("mysql:8.4").withCommand("--log-bin-trust-function-creators=ON", "--collation-server=utf8mb4_0900_as_cs")
+            : new PostgreSQLContainer("postgres:17-alpine");
 
     static {
-        POSTGRES.start();
+        DATABASE.start();
     }
 
     /** 테스트 간 데이터가 공유되므로 아이디는 매번 고유하게: prefix + 임의 8자 */

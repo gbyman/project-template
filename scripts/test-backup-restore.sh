@@ -34,9 +34,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+case "${1:-postgresql}" in
+  mysql) vendor=mysql; db_profile=mysql; jdbc_url=jdbc:mysql://mysql:3306/app ;;
+  postgresql) vendor=postgresql; db_profile=db; jdbc_url=jdbc:postgresql://postgres:5432/app ;;
+  *) exit 2 ;;
+esac
+
 {
-  printf '%s\n' "COMPOSE_PROJECT_NAME=$project" COMPOSE_PROFILES=db \
-    DB_URL=jdbc:postgresql://postgres:5432/app DB_USERNAME=app "DB_PASSWORD=$(openssl rand -hex 16)" \
+  printf '%s\n' "COMPOSE_PROJECT_NAME=$project" "COMPOSE_PROFILES=$db_profile" "DB_VENDOR=$vendor" \
+    "DB_URL=$jdbc_url" DB_USERNAME=app "DB_PASSWORD=$(openssl rand -hex 16)" \
     FRONTEND_BIND=127.0.0.1 FRONTEND_PORT=0 JWT_COOKIE_SECURE=false \
     "BACKEND_IMAGE=$project-backend:test" "FRONTEND_IMAGE=$project-frontend:test" \
     AES_KEY=VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=

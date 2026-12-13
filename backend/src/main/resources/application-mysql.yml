@@ -1,0 +1,7 @@
+app:
+  db-root: db/mysql
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/fde?useCursorFetch=true}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED

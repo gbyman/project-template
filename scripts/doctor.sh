@@ -102,13 +102,14 @@ check_node() {
 }
 
 check_ports() {
-  local db_config='' running_port=''
+  local db_config='' running_port='' db_service db_port
   if (( compose_ready )); then
-    if ! db_config="$(docker compose config --format json postgres 2>/dev/null)"; then
+    if ! db_config="$(docker compose config --format json 2>/dev/null)"; then
       db_config=''
-      fail 'PostgreSQL 포트 설정 확인 실패' 'docker compose config --quiet로 Compose 설정과 .env를 확인하세요.'
+      fail 'DB 포트 설정 확인 실패' 'docker compose config --quiet로 Compose 설정과 .env를 확인하세요.'
     elif (( daemon_ready )); then
-      running_port="$(docker compose port postgres 5432 2>/dev/null)" || running_port=''
+      read -r db_service db_port <<< "$(node -pe "JSON.parse(require('fs').readFileSync(0)).services.mysql ? 'mysql 3306' : 'postgres 5432'" <<< "$db_config")"
+      running_port="$(docker compose port "$db_service" "$db_port" 2>/dev/null)" || running_port=''
     fi
   fi
   if ! node scripts/doctor-ports.cjs "${SERVER_PORT-8080}" "${SERVER_ADDRESS:-}" "$running_port" <<< "$db_config"; then

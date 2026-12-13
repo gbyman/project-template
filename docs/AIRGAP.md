@@ -36,6 +36,7 @@ npm cache verify && tar czf npm-cache.tgz -C ~/.npm _cacache
 ### Docker 이미지
 ```bash
 IMAGES="eclipse-temurin:25-jdk eclipse-temurin:25-jre node:22-alpine nginxinc/nginx-unprivileged:1.29-alpine postgres:17-alpine"
+# MySQL 프로젝트: IMAGES="$IMAGES mysql:8.4"
 for image in $IMAGES; do docker pull "$image"; done   # docker pull 은 이미지를 하나씩만 받는다
 docker save -o images.tar $IMAGES
 # 반입 후: docker load -i images.tar → 사내 registry 로 tag/push
@@ -54,4 +55,4 @@ docker build --build-arg JRE_IMAGE=registry.고객사/base/temurin:25-jre ...
 | Testcontainers | Docker Hub 접근 불가 → `-PexcludeIntegration` 또는 사내 registry 이미지로 `PostgreSQLContainer("registry.../postgres:17")` |
 | 시간 동기화 | ShedLock 은 DB 시간 기준(`usingDbTime`)이라 서버 시계 차이 무관 |
 | 암호모듈 | 국정원 검증필 암호모듈(ARIA/SEED) 요구 시 `AesGcmCipher` 를 고객사 모듈 래퍼로 교체 |
-| DB | PostgreSQL 이 아닌 경우: Flyway DB 모듈, JDBC 드라이버, MyBatis SQL 방언(ILIKE, FILTER, LIMIT/OFFSET), Batch schema 교체 |
+| DB | PostgreSQL 또는 MySQL 8.4의 이미지와 드라이버를 반입한다. 다른 엔진은 [DB 확장 안내](DATABASES.md)를 따른다. |

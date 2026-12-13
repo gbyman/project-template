@@ -60,7 +60,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 | `JWT_REFRESH_REUSE_GRACE` | `10s` | 회전된 refresh token 을 동시 요청(여러 탭 등)이 다시 써도 허용하는 시간. 지나면 재사용으로 보고 거부 |
 | `API_BASE_URL` | (없음) | 브라우저가 별도 출처의 API 를 호출할 때 사용하는 주소. 예 `https://api.example.com` (`/api` 는 호출 경로에 포함됨) |
 | `CORS_ALLOWED_ORIGINS` | (없음) | 별도 출처에서 API 를 호출할 때 허용할 프런트 주소. 예 `https://portal.example.com` |
-| `COMPOSE_PROFILES` | (없음) | `db` 면 같은 VM 에 postgres 도 띄운다 (`DB_URL=jdbc:postgresql://postgres:5432/<DB_NAME>`) |
+| `COMPOSE_PROFILES` | (없음) | `db`는 PostgreSQL, `mysql`은 MySQL 내장 서비스를 기동한다. [DB별 설정](DATABASES.md) |
 | `DB_NAME` | `app` | 내장 DB 이름 (바꾸면 `DB_URL` 도 같이) |
 | `APP_TITLE` | 프로젝트 이름 | 화면 타이틀 |
 | `BACKEND_IMAGE` / `FRONTEND_IMAGE` | `project-template-prod-*:latest` (VM 에서 빌드) | 사내 registry 이미지. 로컬 개발 스택의 이미지 이름과 겹치지 않게 기본값을 분리했다 |
@@ -96,7 +96,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 
 ### 내장 PostgreSQL과 첨부파일 볼륨 복원 점검
 
-Docker Compose와 Python 3이 필요하다. `COMPOSE_PROFILES=db`를 쓰고, 앱과 첨부파일 저장소에 쓰는 모든 작업을 백업 시간 동안 중지한다. 아래 명령은 PostgreSQL을 켜 둔 상태에서 실행한다. 별도 작업자나 배치가 DB를 직접 사용하면 함께 멈춘다.
+Docker Compose와 Python 3이 필요하다. [DB별 설정](DATABASES.md)에 따라 `COMPOSE_PROFILES=db` 또는 `mysql`을 쓰고, 앱과 첨부파일 저장소에 쓰는 모든 작업을 백업 시간 동안 중지한다. 아래 명령은 DB를 켜 둔 상태에서 실행한다. 별도 작업자나 배치가 DB를 직접 사용하면 함께 멈춘다.
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod stop frontend backend
@@ -105,8 +105,8 @@ make prod-up PROD_BUILD=
 make prod-restore-check BACKUP_DIR=/mnt/backup/app-2026-12-12
 ```
 
-- `BACKUP_DIR`에는 기존에 없는 디렉터리 경로를 지정한다. 백업에는 PostgreSQL 덤프, 첨부파일 아카이브, 두 파일의 SHA-256을 담은 `manifest.json`이 들어간다. 백업 파일에는 운영 데이터가 들어가므로 접근을 제한하고 DB와 다른 매체에 보관한다. `AES_KEY`는 백업 시점의 값으로 Secret 저장소에 별도 보관한다.
-- 복원 점검은 임시 Compose 프로젝트의 새 PostgreSQL과 새 첨부파일 볼륨을 사용한다. 앱의 웹 서버와 스케줄러 없이 복원한 파일의 SHA-256, DB가 참조하는 첨부파일, 감사 로그 HMAC 체인 전체(동일 `AES_KEY` 검증 포함)를 확인한다. 점검이 끝나면 임시 프로젝트와 볼륨을 정리한다.
+- `BACKUP_DIR`에는 기존에 없는 디렉터리 경로를 지정한다. 백업에는 선택한 DB의 덤프, 첨부파일 아카이브, 두 파일의 SHA-256을 담은 `manifest.json`이 들어간다. 백업 파일에는 운영 데이터가 들어가므로 접근을 제한하고 DB와 다른 매체에 보관한다. `AES_KEY`는 백업 시점의 값으로 Secret 저장소에 별도 보관한다.
+- 복원 점검은 임시 Compose 프로젝트의 같은 엔진의 새 DB와 새 첨부파일 볼륨을 사용한다. 앱의 웹 서버와 스케줄러 없이 복원한 파일의 SHA-256, DB가 참조하는 첨부파일, 감사 로그 HMAC 체인 전체(동일 `AES_KEY` 검증 포함)를 확인한다. 점검이 끝나면 임시 프로젝트와 볼륨을 정리한다.
 - 필요하면 `PROD_ENV=/경로/백업시점.env`로 백업 당시 `AES_KEY`와 백엔드 이미지 설정을 지정한다. 점검은 `verify-backup` 명령이 포함된 로컬 백엔드 이미지로 실행하며, 복원 DB 스키마와 호환되는 버전을 사용한다. 결과에 감사 로그 검증 건수가 0이면 해당 데이터로 키를 확인할 수 없다. 여러 키를 사용한 기간이나 보관 기간 만료로 앞부분을 삭제한 감사 체인은 아래 감사 로그 절차에 따라 구간별로 점검한다.
 - 외부 관리형 DB와 외부 파일 저장소는 고객사 백업 도구로 같은 복구 시점에 복원한다. 격리된 스택의 설정이 복원한 DB·저장소만 가리키게 한 뒤 `docker compose -f docker-compose.prod.yml --env-file 복원점검.env run --rm -T --no-deps backend verify-backup`으로 앱이 데이터를 읽는지 확인한다.
 
@@ -118,12 +118,12 @@ make prod-restore-check BACKUP_DIR=/mnt/backup/app-2026-12-12
   - 자동 삭제는 없다. DB 백업은 운영 DB 와 **다른 매체**에 보관한다
 - **점검**: 월 1회 이상 관리자 화면 '감사 로그'에서 개인정보 다운로드(사유)·접근 거부·실패를 확인하고, 같은 기간 [무결성 확인]을 실행한다. 서버는 1~31일의 기간을 허용한다.
 - **다운로드 사유**: 서버가 제어문자와 앞뒤 공백을 제거한 후, 내용이 있는 500자 이하의 사유를 요구한다.
-- **위·변조 방지**: UPDATE·DELETE·TRUNCATE 는 트리거가 거부한다. 행마다 HMAC-SHA256 체인이 있어 DB 권한으로 트리거를 끄고
+- **위·변조 방지**: UPDATE·DELETE는 트리거가 거부한다. TRUNCATE는 PostgreSQL 트리거 또는 MySQL 외래 키 참조로 차단한다. 행마다 HMAC-SHA256 체인이 있어 DB 권한으로 트리거를 끄고
   **중간 행을 고치거나 지우면** 무결성 확인에서 그 다음 행부터 "맞지 않음"으로 드러난다
   - 한계: **가장 최근 행들을 끝에서부터 지우면** 남은 체인은 정상으로 보인다. 월간 점검 기록에 그때의 마지막 행 번호(#id)와 일시를
     DB 밖(점검 문서)에 적어 두고, 다음 점검 때 그 번호가 그대로 있는지 확인한다. 더 강하게 지키려면 외부 WORM 저장소로 내보낸다
   - 체인 키는 `AES_KEY` 에서 파생한다. **`AES_KEY` 를 바꾸면 그 이전 기록은 옛 키로만 확인된다** → 교체 시점·옛 키를 함께 보관하고, 교체 전 기간을 미리 확인해 둔다
-- **보관 기간이 지난 기록 삭제** (DBA 절차, 앱으로는 불가):
+- **보관 기간이 지난 기록 삭제** (PostgreSQL DBA 절차, 앱으로는 불가):
   ```sql
   BEGIN;
   ALTER TABLE audit_log DISABLE TRIGGER USER;

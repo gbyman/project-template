@@ -1,0 +1,33 @@
+services:
+  postgres:
+    profiles: ["postgres-only"]
+  mysql:
+    image: mysql:8.4
+    command: ["--log-bin-trust-function-creators=ON", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_as_cs"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${DB_NAME:-fde}
+      MYSQL_USER: ${DB_USERNAME:-fde}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-fde}
+      TZ: Asia/Seoul
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-3306}:3306"
+  backend:
+    environment:
+      SPRING_PROFILES_INCLUDE: mysql
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-fde}?useCursorFetch=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      mysql:
+        condition: service_healthy
+volumes:
+  mysqldata:

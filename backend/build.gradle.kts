@@ -48,6 +48,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
+    implementation("org.flywaydb:flyway-mysql")
+    runtimeOnly("com.mysql:mysql-connector-j")
 
     // --- Batch / Scheduling ---
     implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
@@ -69,6 +71,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-mysql")
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -87,6 +90,23 @@ tasks.withType<Test> {
     }
     // 셸 스크립트 테스트(DockerEntrypointTest, HealthcheckScriptTest) 대상: 스크립트만 바뀌어도 테스트를 다시 실행
     inputs.files("docker-entrypoint.sh", "healthcheck.sh")
+}
+
+tasks.register<Test>("mysqlTest") {
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    systemProperty("test.mysql", "true")
+    systemProperty("app.db-root", "db/mysql")
+    systemProperty("spring.datasource.hikari.transaction-isolation", "TRANSACTION_READ_COMMITTED")
+    filter {
+        includeTestsMatching("*UserAdminIntegrationTest")
+        includeTestsMatching("*PasswordChangeIntegrationTest")
+        includeTestsMatching("*BatchRunIntegrationTest")
+        includeTestsMatching("*NoticeArchiveBatchIntegrationTest")
+        includeTestsMatching("*AuditLogWriterIntegrationTest")
+        includeTestsMatching("*AuditLogApiIntegrationTest.verifyValidChain")
+        includeTestsMatching("*AuditLogApiIntegrationTest.targetLikeEscapesWildcards")
+    }
 }
 
 tasks.bootJar {

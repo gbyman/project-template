@@ -22,7 +22,7 @@ function fixture(t) {
 case "$*" in
   'compose version --short') echo "$COMPOSE_VERSION" ;;
   'version --format {{.Server.Version}}') [[ -z "$DAEMON_DOWN" ]] && echo 29.0.0 ;;
-  'compose config --format json postgres') printf '%s\\n' "$POSTGRES_CONFIG" ;;
+  'compose config --format json') printf '%s\\n' "$POSTGRES_CONFIG" ;;
   'compose port postgres 5432') [[ -n "$RUNNING_POSTGRES" ]] && echo "$RUNNING_POSTGRES" ;;
   *) exit 1 ;;
 esac`)

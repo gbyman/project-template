@@ -45,7 +45,11 @@
     </resultMap>
 
     <!-- 7240011: 감사 로그 체인 전용 advisory lock 키 (다른 기능과 겹치지 않게 고정값) -->
-    <select id="lockChain" resultType="int">
+    <select id="lockChain" resultType="int" databaseId="MySQL">
+        SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE
+    </select>
+
+    <select id="lockChain" resultType="int" databaseId="PostgreSQL">
         SELECT 1 FROM (SELECT pg_advisory_xact_lock(7240011)) l
     </select>
 
@@ -75,7 +79,7 @@
                 AND a.result = #{q.result}
             </if>
             <if test="q.targetPattern() != null">
-                AND a.target_ids LIKE '%' || #{q.targetPattern} || '%' ESCAPE '\'
+                AND a.target_ids LIKE CONCAT('%', #{q.targetPattern}, '%') ESCAPE '!'
             </if>
         </where>
     </sql>

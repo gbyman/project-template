@@ -5,7 +5,7 @@
 spring:
   flyway:
     # 로컬에서만 샘플 계정/데이터 seed 적용
-    locations: classpath:db/migration,classpath:db/seed
+    locations: classpath:${app.db-root:db}/migration,classpath:${app.db-root:db}/seed
   jpa:
     properties:
       hibernate:

@@ -1,6 +1,7 @@
 # Project Template
 
-Java + React(TypeScript) + PostgreSQL 기반 **FDE(Forward Deployed Engineer) 투입용 프로젝트 템플릿**.
+Java + React(TypeScript) 기반 **FDE(Forward Deployed Engineer) 투입용 프로젝트 템플릿**.
+프로젝트별로 PostgreSQL 17 또는 MySQL 8.4 하나를 선택한다. [DB 선택과 Oracle 확장 안내](docs/DATABASES.md)
 고객사 투입 첫날 `make init` → `make up` 으로 로그인·CRUD·엑셀·배치가 동작하는 상태에서 시작하는 것이 목표.
 
 ## 기술 스택
@@ -62,7 +63,7 @@ make check-api              # 백엔드 계약과 저장된 타입 비교
 ```
 
 - `make doctor MODE=local`은 Gradle 실행용 Java 17 이상과 백엔드용 JDK 25를 확인한다. Gradle이 이미 내려받은 JDK 25도 사용할 수 있다.
-- 포트 점검은 Compose에 적용된 PostgreSQL 공개 포트(기본 5432), `SERVER_PORT`(기본 8080), Vite의 5173을 확인한다. PostgreSQL이 같은 Compose 프로젝트에서 해당 포트로 실행 중이면 통과한다.
+- 포트 점검은 Compose에 적용된 DB 공개 포트(PostgreSQL 5432, MySQL 3306), `SERVER_PORT`(기본 8080), Vite의 5173을 확인한다. 선택한 DB가 같은 Compose 프로젝트에서 해당 포트로 실행 중이면 통과한다.
 - 점검에 실패하면 해결 방법과 함께 0이 아닌 종료 코드를 반환한다.
 - 운영용 `JWT_SECRET` / `AES_KEY` 는 `make secrets` 로 만든다
 - `make help` 로 전체 명령 목록을 본다
@@ -145,6 +146,7 @@ make check-api              # 백엔드 계약과 저장된 타입 비교
 
 CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 검증 범위:
 - `backend`: `./gradlew build` (단위 테스트 + Testcontainers PostgreSQL 통합 테스트)
+- `mysql`: MySQL 8.4 통합 테스트와 내장 DB·첨부파일 백업 복원을 검증한다.
 - `frontend`: `typecheck` · `lint` · `vitest` · `build` + nginx 요청 제한/실제 IP 테스트(`frontend/nginx/test-nginx.sh`)
 - `init-script`: `scripts/test-init-project.sh` (초기화 안전장치·결과)
 <!-- >>> sample -->
