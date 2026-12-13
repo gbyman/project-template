@@ -17,7 +17,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * <h3>보안 원칙</h3>
  * <ul>
  *   <li>기본 {@link #resolve(HttpServletRequest)} 는 {@code request.getRemoteAddr()} 만 사용한다.
- *       이 템플릿은 {@code server.forward-headers-strategy=framework} 와 앞단 nginx 의 {@code X-Forwarded-For} 덮어쓰기로
+ *       이 템플릿은 {@code server.request.header.forwarded.strategy=framework} 와 앞단 nginx 의 {@code X-Forwarded-For} 덮어쓰기로
  *       실제 접속 IP 가 이미 {@code getRemoteAddr()} 에 반영되므로, 클라이언트가 위조한 헤더를 직접 읽지 않아야 안전하다.</li>
  *   <li>{@code ForwardedHeaderFilter} 를 쓰지 않는 별도 환경에서 신뢰 프록시 헤더를 직접 읽어야 할 때만
  *       {@link #resolveFromProxyHeaders(HttpServletRequest)} 를 사용한다 (신뢰 프록시 뒤에서만 호출).</li>

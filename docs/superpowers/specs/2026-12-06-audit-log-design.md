@@ -35,7 +35,7 @@
 - 샘플 제거(`make remove-samples`)·기존 테스트·로컬 흐름이 바뀌는 것
 
 ## 현재 상태 (확인한 사실)
-- 요청마다 MDC `traceId`(TraceIdFilter), `userId`=loginId(UserMdcFilter). `server.forward-headers-strategy: framework` → `request.getRemoteAddr()` 가 실제 접속 IP
+- 요청마다 MDC `traceId`(TraceIdFilter), `userId`=loginId(UserMdcFilter). `server.request.header.forwarded.strategy: framework` → `request.getRemoteAddr()` 가 실제 접속 IP
 - AOP 의존성 없음 (spring-boot-starter-aspectj 미포함). 서비스는 `@Transactional`, 컨트롤러는 트랜잭션 밖
 - 개인정보: `users.phone`(암호화)·`email`·`name`. 관리자 사용자 목록(`GET /api/admin/users`)이 이름·이메일을 보여준다 — 템플릿 안의 실제 개인정보 조회 지점
 - 엑셀: `ExcelExporter` + 샘플 공지 엑셀(개인정보 없음). 프론트 `downloadFile(url, params, name)` (axios blob)

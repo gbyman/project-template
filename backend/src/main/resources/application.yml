@@ -5,6 +5,11 @@
 #    (local 의 고정 키로 운영이 뜨지 않게). make be(bootRun)는 SPRING_PROFILES_ACTIVE 가 없으면 local
 # =========================================================
 spring:
+  # 기본 /error 응답(필터 단계 오류 등)에 예외 메시지·스택을 넣지 않는다 (API 오류는 GlobalExceptionHandler 가 만든다)
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
   application:
     name: project-template
 
@@ -67,10 +72,10 @@ server:
   shutdown: graceful
   # nginx/ingress 뒤에서 X-Forwarded-* 반영. 보낸 쪽을 가리지 않고 믿으므로 backend 를 외부에 열지 말고,
   # 앞단이 X-Forwarded-For 를 덮어써야 한다 (감사 기록 접속 IP 위조 방지 - docs/DEPLOY.md)
-  forward-headers-strategy: framework
-  error:
-    include-stacktrace: never
-    include-message: never
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 management:
   endpoints:

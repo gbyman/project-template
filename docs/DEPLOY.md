@@ -7,7 +7,7 @@ K8s 로 배포한다면 같은 환경변수·헬스체크를 옮기면 된다 ([
 - Docker Engine + **Docker Compose v2.20 이상** (`depends_on.required`, `up --wait-timeout` 사용)
 - 사용자는 HTTPS 로 접속하는 것이 기본. TLS 는 앞단 LB/리버스 프록시(또는 고객 인프라)가 종단한다
 - TLS 를 종단하는 앞단은 브라우저의 `Host`(비표준 포트 포함)를 유지하고 `X-Forwarded-Proto` 를 실제 외부 스킴으로 덮어쓴다. nginx 에 연결하는 앞단의 IP/CIDR 은 `TRUSTED_PROXIES` 에 지정한다
-- backend(:8080)는 외부에 열지 않는다. backend 는 `X-Forwarded-For` 를 그대로 믿고(`server.forward-headers-strategy: framework`) 그 값을 감사 기록의 접속 IP 로 남긴다 - 동봉한 nginx 는 이 헤더를 실제 사용자 IP 로 덮어쓴다. nginx 를 거치지 않는 경로(다른 ingress 등)를 만들면 그 앞단도 `X-Forwarded-For` 를 덧붙이지 말고 덮어써야 한다
+- backend(:8080)는 외부에 열지 않는다. backend 는 `X-Forwarded-For` 를 그대로 믿고(`server.request.header.forwarded.strategy: framework`) 그 값을 감사 기록의 접속 IP 로 남긴다 - 동봉한 nginx 는 이 헤더를 실제 사용자 IP 로 덮어쓴다. nginx 를 거치지 않는 경로(다른 ingress 등)를 만들면 그 앞단도 `X-Forwarded-For` 를 덧붙이지 말고 덮어써야 한다
 - 폐쇄망이면 [AIRGAP.md](AIRGAP.md) 대로 이미지·의존성 준비
 
 ## 구성
