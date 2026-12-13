@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { today } from '@/shared/lib/date'
+import { daysAgo, today } from '@/shared/lib/date'
 import { DateRangeFields } from './DateRangeFields'
 
 function Harness({ initial = { from: '', to: '' }, showPresets = true }) {
@@ -22,7 +22,7 @@ describe('DateRangeFields', () => {
 
     await user.click(screen.getByRole('button', { name: '7일' }))
     expect(screen.getByLabelText('종료일')).toHaveValue(todayStr)
-    expect((screen.getByLabelText('시작일') as HTMLInputElement).value < todayStr).toBe(true)
+    expect(screen.getByLabelText('시작일')).toHaveValue(daysAgo(6))
   })
 
   it('shows validation error when from is after to', () => {

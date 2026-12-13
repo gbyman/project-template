@@ -30,7 +30,7 @@ request() {
   local method="$1" path="$2"
   shift 2
   : > "$BODY_FILE"   # 응답이 없을 때 이전 요청의 본문이 남지 않도록
-  CODE="$(curl -s --max-time 10 -o "$BODY_FILE" -w '%{http_code}' -X "$method" "$@" "$BASE_URL$path")" || CODE="${CODE:-000}"
+  CODE="$(curl -s --max-time 10 -o "$BODY_FILE" -w '%{http_code}' -X "$method" "$@" "$BASE_URL$path")" || CODE="000"
   BODY="$(cat "$BODY_FILE" 2>/dev/null || true)"
 }
 
@@ -53,7 +53,7 @@ request GET /
 if [[ "$CODE" == 200 && "$BODY" == *'<div id="root"'* ]]; then pass "화면 (GET /)"; else fail "화면 (GET /)"; fi
 
 request GET /healthz
-if [[ "$CODE" == 200 ]]; then pass "nginx 헬스체크 (GET /healthz)"; else fail "nginx 헬스체크 (GET /healthz)"; fi
+if [[ "$CODE" == 200 && "$BODY" == "ok" ]]; then pass "nginx 헬스체크 (GET /healthz)"; else fail "nginx 헬스체크 (GET /healthz)"; fi
 
 # 브라우저와 같은 Origin 을 보내 nginx 뒤에서 동일 출처로 인식하는지도 확인한다.
 AUTHORITY="${BASE_URL#*://}"

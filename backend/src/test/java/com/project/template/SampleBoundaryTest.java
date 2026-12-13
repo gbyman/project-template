@@ -59,7 +59,9 @@ class SampleBoundaryTest {
 
     @Test
     void commonMappersDoNotReferenceSamples() {
-        assertThat(referencing(files("src/main/resources/mapper", ".xml"))).isEmpty();
+        List<Path> mappers = files("src/main/resources/mapper", ".xml");
+        assertThat(mappers).isNotEmpty();
+        assertThat(referencing(mappers)).isEmpty();
     }
 
     @Test
@@ -78,6 +80,7 @@ class SampleBoundaryTest {
                     outside.add(yml + ":" + lineNo + " " + line.strip());
                 }
             }
+            assertThat(inside).as(yml + " 에 닫히지 않은 >>> sample 마커가 있음").isFalse();
         }
         assertThat(outside).as("샘플 설정은 # >>> sample … # <<< sample 안에").isEmpty();
     }

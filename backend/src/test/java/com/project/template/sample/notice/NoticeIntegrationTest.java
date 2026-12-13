@@ -2,8 +2,11 @@ package com.project.template.sample.notice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
@@ -15,6 +18,7 @@ import com.project.template.sample.notice.domain.NoticeCategory;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeCreateRequest;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeSearchCondition;
 import com.project.template.sample.notice.service.NoticeService;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
@@ -78,14 +82,24 @@ class NoticeIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void excelExport_streamsXlsx() {
+    void excelExport_streamsXlsx() throws Exception {
         noticeService.create(new NoticeCreateRequest("엑셀", "본문", NoticeCategory.SYSTEM, false));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
 
         noticeService.exportExcel(ALL, out);
 
-        // xlsx = zip → "PK" 시그니처
-        assertThat(out.toByteArray()).startsWith((byte) 'P', (byte) 'K');
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            List<String> headers = new ArrayList<>();
+            sheet.getRow(0).forEach(c -> headers.add(c.getStringCellValue()));
+            assertThat(headers).contains("번호", "분류", "제목");
+            assertThat(sheet.getLastRowNum()).isGreaterThanOrEqualTo(1);
+            List<String> titles = new ArrayList<>();
+            for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                titles.add(sheet.getRow(r).getCell(headers.indexOf("제목")).getStringCellValue());
+            }
+            assertThat(titles).contains("엑셀");
+        }
     }
 
     @Test

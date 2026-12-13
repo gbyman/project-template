@@ -88,7 +88,7 @@ class BatchHistoryIntegrationTest extends ApiIntegrationTestBase {
         long first = runEcho("1");
         long second = runEcho("1");
         List<Integer> ids = ids(search("jobName=testEchoJob&size=100"));
-        assertThat(ids.indexOf((int) second)).isLessThan(ids.indexOf((int) first));
+        assertThat(ids).containsSubsequence((int) second, (int) first);
     }
 
     @Test

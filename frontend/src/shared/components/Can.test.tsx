@@ -74,8 +74,10 @@ describe('UI primitives smoke checks (EmptyState, Tabs, Tooltip)', () => {
     )
 
     expect(screen.getByText('기본 내용')).toBeInTheDocument()
+    expect(screen.queryByText('상세 내용')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: '상세' }))
     expect(screen.getByText('상세 내용')).toBeInTheDocument()
+    expect(screen.queryByText('기본 내용')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '도움말' })).toBeInTheDocument()
   })
 })

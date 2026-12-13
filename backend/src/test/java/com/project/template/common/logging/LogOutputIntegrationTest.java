@@ -3,6 +3,7 @@ package com.project.template.common.logging;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Arrays;
 
@@ -42,8 +43,12 @@ class LogOutputIntegrationTest extends ApiIntegrationTestBase {
         // 경로의 개행은 Spring Security 방화벽이 막는다 - 쿼리 파라미터의 타입 불일치 값은 로그까지 온다
         User admin = createUser(UserRole.ADMIN);
         mvc.perform(get("/api/admin/audit-logs/verify").param("from", "x\nFORGED-LINE INFO")
-                .header(AUTHORIZATION, bearer(admin)));
+                        .header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isBadRequest());
 
-        assertThat(Arrays.stream(output.getAll().split("\\R")).filter(l -> l.startsWith("FORGED-LINE"))).isEmpty();
+        String[] lines = output.getAll().split("\\R");
+        assertThat(Arrays.stream(lines).filter(l -> l.contains("[TypeMismatch]") && l.contains("FORGED-LINE INFO")))
+                .isNotEmpty();
+        assertThat(Arrays.stream(lines).filter(l -> l.startsWith("FORGED-LINE"))).isEmpty();
     }
 }

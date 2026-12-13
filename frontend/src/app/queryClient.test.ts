@@ -73,19 +73,22 @@ describe('queryClient global error toast', () => {
   })
 
   it('reuses one toast per query so polling failures do not pile up', async () => {
-    const fetchFail = () =>
+    const fetchFail = (key: string) =>
       queryClient
-        .fetchQuery({ queryKey: ['poll'], queryFn: () => Promise.reject(apiError(503)), retry: false, staleTime: 0 })
+        .fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(apiError(503)), retry: false, staleTime: 0 })
         .catch(() => undefined)
     queryClient.setQueryData(['poll'], 'cached')
+    queryClient.setQueryData(['other'], 'cached')
 
-    await fetchFail()
-    await fetchFail()
+    await fetchFail('poll')
+    await fetchFail('poll')
+    await fetchFail('other')
 
     const ids = vi.mocked(toast.error).mock.calls.map(([, options]) => (options as { id?: unknown } | undefined)?.id)
-    expect(ids).toHaveLength(2)
-    expect(ids[0]).toBeDefined()
+    expect(ids).toHaveLength(3)
+    expect(ids[0]).toEqual(expect.stringMatching(/\S+/))
     expect(ids[1]).toBe(ids[0]) // sonner 는 같은 id 의 토스트를 새로 쌓지 않고 바꾼다
+    expect(ids[2]).not.toBe(ids[0]) // 다른 쿼리 키는 별도 id 를 쓴다
   })
 })
 

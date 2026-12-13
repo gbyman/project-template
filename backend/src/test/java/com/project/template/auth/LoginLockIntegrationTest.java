@@ -47,9 +47,13 @@ class LoginLockIntegrationTest extends ApiIntegrationTestBase {
         User user = createUser(UserRole.USER);
         failTimes(user, MAX_FAILURES);
 
-        String locked = login(user, "wrong-password").andReturn().getResponse().getContentAsString();
-        String unknown = login(uniqueId("nobody-"), "wrong-password").andReturn().getResponse().getContentAsString();
-        assertThat(errorOf(locked)).isEqualTo(errorOf(unknown));
+        String locked = login(user, DEFAULT_PASSWORD)
+                .andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        String unknown = login(uniqueId("nobody-"), "wrong-password")
+                .andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(errorOf(locked)).isNotBlank().isEqualTo(errorOf(unknown));
     }
 
     private static String errorOf(String body) {

@@ -109,8 +109,26 @@ class AuditLogApiIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void defaultPeriodIsLast7Days() throws Exception {
         String actor = "aud-" + UUID.randomUUID().toString().substring(0, 8);
-        write(actor, "TEST_D", AuditResult.SUCCESS, null, null);
-        assertThat(ids(search("actor=" + actor))).hasSize(1);
+        String inDetail = "d7-in-" + actor;
+        String outDetail = "d7-out-" + actor;
+        write(actor, "TEST_D", AuditResult.SUCCESS, null, inDetail);
+        write(actor, "TEST_D", AuditResult.SUCCESS, null, outDetail);
+        long inId = idOfDetail(inDetail);
+        long outId = idOfDetail(outDetail);
+        Object inOriginalAt = jdbc.queryForObject("SELECT occurred_at FROM audit_log WHERE id = ?", Object.class, inId);
+        Object outOriginalAt = jdbc.queryForObject("SELECT occurred_at FROM audit_log WHERE id = ?", Object.class, outId);
+
+        jdbc.execute("ALTER TABLE audit_log DISABLE TRIGGER USER");
+        try {
+            jdbc.update("UPDATE audit_log SET occurred_at = ? WHERE id = ?", today.minusDays(6).atStartOfDay(), inId);
+            jdbc.update("UPDATE audit_log SET occurred_at = ? WHERE id = ?", today.minusDays(7).atTime(23, 59, 59), outId);
+
+            assertThat(ids(search("actor=" + actor))).containsExactly((int) inId);
+        } finally {
+            jdbc.update("UPDATE audit_log SET occurred_at = ? WHERE id = ?", inOriginalAt, inId);
+            jdbc.update("UPDATE audit_log SET occurred_at = ? WHERE id = ?", outOriginalAt, outId);
+            jdbc.execute("ALTER TABLE audit_log ENABLE TRIGGER USER");
+        }
     }
 
     @Test

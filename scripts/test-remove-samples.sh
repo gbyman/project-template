@@ -99,10 +99,17 @@ sample_dirs_left() {
   (cd "$SANDBOX" && find backend/src frontend/src -type d -name sample | sort)
 }
 
-# 표시 대상 파일에 남은 표시 (없으면 빈 문자열)
+# 표시 대상 파일에 남은 표시 (없으면 빈 문자열, git grep 오류 시 에러 문자열 반환)
 markers_left() {
-  (cd "$SANDBOX" && git grep -nE '>>> sample|<<< sample|// @sample[[:space:]]*$' -- \
-    backend/src frontend/src CLAUDE.md README.md docs ':!docs/superpowers' ':!*.java' 2>/dev/null)
+  local out rc
+  out="$(cd "$SANDBOX" && git grep -nE '>>> sample|<<< sample|// @sample[[:space:]]*$' -- \
+    backend/src frontend/src CLAUDE.md README.md docs ':!docs/superpowers' ':!*.java' 2>&1)"
+  rc=$?
+  if [[ $rc -gt 1 ]]; then
+    printf 'git-grep-error(%d): %s\n' "$rc" "$out"
+  elif [[ $rc -eq 0 ]]; then
+    printf '%s\n' "$out"
+  fi
 }
 
 # 지금 있는 마이그레이션의 최대 V 번호 + 1 (새 V 파일이 추가돼도 테스트를 고치지 않게)
@@ -182,13 +189,15 @@ elif [[ -n "$left_dirs" || -n "$left_markers" ]]; then
   fail "removes sample folders, markers and adds drop migration" "left: $left_dirs $left_markers"
 elif [[ "$drop" != "$next_drop" || "$(tr -d '\n' < "$SANDBOX/$MIGRATION/$drop")" != *"DROP TABLE IF EXISTS notice;"* ]]; then
   fail "removes sample folders, markers and adds drop migration" "drop migration: '$drop'"
+elif [[ ! -f "$SANDBOX/backend/src/main/resources/db/seed/R__seed_local_data.sql" || ! -f "$SANDBOX/$ROUTER" || ! -f "$SANDBOX/$LAYOUT" ]]; then
+  fail "removes sample folders, markers and adds drop migration" "seed/router/layout file was unexpectedly deleted"
 elif grep -q "notice" "$SANDBOX/backend/src/main/resources/db/seed/R__seed_local_data.sql" \
   || grep -q "sample" "$SANDBOX/$ROUTER" "$SANDBOX/$LAYOUT"; then
   fail "removes sample folders, markers and adds drop migration" "seed/router/layout still mention samples"
-elif ! grep -q "@AuditLog" "$SANDBOX/CLAUDE.md" "$SANDBOX/docs/CONVENTIONS.md" \
-  || [[ "$(grep -c "@AuditLog" "$SANDBOX/CLAUDE.md")" -eq 0 ]] \
+elif ! grep -q "@AuditLog" "$SANDBOX/CLAUDE.md" \
+  || ! grep -q "@AuditLog" "$SANDBOX/docs/CONVENTIONS.md" \
   || ! grep -q "감사 로그" "$SANDBOX/README.md"; then
-  fail "removes sample folders, markers and adds drop migration" "common rules removed (CLAUDE.md/README @AuditLog · 감사 로그)"
+  fail "removes sample folders, markers and adds drop migration" "common rules removed (CLAUDE.md/CONVENTIONS.md/README @AuditLog · 감사 로그)"
 else
   pass "removes sample folders, markers and adds drop migration"
 fi

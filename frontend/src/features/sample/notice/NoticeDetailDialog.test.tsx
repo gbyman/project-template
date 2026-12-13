@@ -63,9 +63,10 @@ describe('NoticeDetailDialog load failure', () => {
     const unhandled = trackUnhandledRejections()
     try {
       useAuthStore.getState().setSession('tok', testAdmin)
+      const onDelete = vi.fn(() => fail(500, 'C999', '서버 오류가 발생했습니다.'))
       server.use(
         http.get('/api/notices/7', () => ok(notice('someone'))),
-        http.delete('/api/notices/7', () => fail(500, 'C999', '서버 오류가 발생했습니다.')),
+        http.delete('/api/notices/7', onDelete),
       )
       const onClose = vi.fn()
       const { user } = renderWithProviders(<NoticeDetailDialog noticeId={7} onClose={onClose} onEdit={vi.fn()} />)
@@ -73,10 +74,12 @@ describe('NoticeDetailDialog load failure', () => {
 
       await user.click(screen.getByRole('button', { name: '삭제' }))
       await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }))
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await waitFor(() => expect(onDelete).toHaveBeenCalledOnce())
+      await new Promise((resolve) => setTimeout(resolve, 20))
 
       expect(unhandled.reasons).toEqual([])
       expect(onClose).not.toHaveBeenCalled()
+      expect(screen.getByRole('heading', { name: '점검 안내' })).toBeInTheDocument()
     } finally {
       unhandled.stop()
     }

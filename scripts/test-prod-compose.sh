@@ -94,10 +94,11 @@ if [[ $? -eq 0 && "$pw" == "Secret12345" ]]; then
 else
   fail "read-password takes the first stdin line" "got: '$pw'"
 fi
-if printf '' | ./scripts/read-password.sh >/dev/null 2>&1; then
-  fail "read-password refuses empty stdin" "exit 0"
-else
+empty_out="$(printf '' | ./scripts/read-password.sh 2>&1)"
+if [[ $? -ne 0 && "$empty_out" == *"비밀번호가 비어 있습니다"* ]]; then
   pass "read-password refuses empty stdin"
+else
+  fail "read-password refuses empty stdin" "got: '$empty_out'"
 fi
 
 # make 가 LOGIN_ID/NAME 을 셸 코드로 풀지 않는다 (따옴표·백틱이 든 이름도 그대로, 비밀번호는 인자에 없음)
@@ -151,11 +152,11 @@ else
 fi
 
 code="$(curl -s --max-time 10 -o "$TMP/page" -w '%{http_code}' "$BASE/")"
-health="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$BASE/healthz")"
-if [[ "$code" == 200 && "$(cat "$TMP/page")" == *'<div id="root"'* && "$health" == 200 ]]; then
+health="$(curl -s --max-time 10 -o "$TMP/healthz" -w '%{http_code}' "$BASE/healthz")"
+if [[ "$code" == 200 && "$(cat "$TMP/page")" == *'<div id="root"'* && "$health" == 200 && "$(cat "$TMP/healthz")" == "ok" ]]; then
   pass "page and healthz through nginx"
 else
-  fail "page and healthz through nginx" "GET / → $code, GET /healthz → $health"
+  fail "page and healthz through nginx" "GET / → $code, GET /healthz → $health ($(cat "$TMP/healthz" 2>/dev/null | head -c 80))"
 fi
 
 code="$(curl -s --max-time 10 -o "$TMP/login" -w '%{http_code}' -X POST "$BASE/api/auth/login" \

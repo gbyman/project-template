@@ -66,10 +66,17 @@ describe('DataTable', () => {
     expect(screen.getByText('공지사항이 없습니다.')).toBeInTheDocument()
   })
 
-  it('shows skeleton rows on first load, keeps data on refetch', () => {
+  it('shows skeleton rows on first load', () => {
     renderTable({ data: [], loading: true })
     expect(bodyRows()).toHaveLength(8)
     expect(screen.queryByText('조회된 데이터가 없습니다.')).not.toBeInTheDocument()
+  })
+
+  it('keeps existing rows visible while refetching', () => {
+    renderTable({ data: rows, loading: true })
+    expect(bodyRows()).toHaveLength(2)
+    expect(screen.getByText('첫 번째')).toBeInTheDocument()
+    expect(screen.getByText('두 번째')).toBeInTheDocument()
   })
 
   it('emits server sort state only for sortable columns', async () => {
