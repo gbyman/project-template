@@ -83,11 +83,16 @@ public class AuthService {
             log.warn("[Login] password mismatch loginId={}", loginId);
             throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
         }
+        if (userRepository.clearLoginFailuresUnlessLocked(user.getId(), now) == 0) {
+            // 같은 계정으로 동시에 보낸 다른 로그인의 실패로 방금 잠겼다 - 잠김과 같은 응답
+            securityMetrics.recordLoginFailure("locked");
+            log.warn("[Login] locked during concurrent attempts loginId={}", loginId);
+            throw new BusinessException(CommonErrorCode.INVALID_CREDENTIALS);
+        }
         if (!user.isEnabled()) {
             securityMetrics.recordLoginFailure("disabled");
             throw new BusinessException(CommonErrorCode.DISABLED_USER);
         }
-        user.clearLoginFailures();
         log.info("[Login] success loginId={}", loginId);
         return issueTokens(user);
     }
