@@ -76,8 +76,10 @@ public class NoticeService {
 
     @Transactional
     public NoticeDetail getAndIncreaseView(Long id) {
-        findOrThrow(id);
-        noticeRepository.increaseViewCount(id);   // 엔티티를 고치지 않는다 - 수정자·수정 시각 유지, 동시 조회도 모두 센다
+        // 엔티티를 고치지 않는다 - 수정자·수정 시각 유지, 동시 조회도 모두 센다. 바뀐 행이 없으면 없는 공지
+        if (noticeRepository.increaseViewCount(id) == 0) {
+            throw new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND);
+        }
         return NoticeDetail.from(findOrThrow(id));
     }
 
