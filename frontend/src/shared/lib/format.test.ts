@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatFileSize, formatPhone } from './format'
+import { formatCurrency, formatFileSize } from './format'
 
 describe('formatFileSize', () => {
   it('formats bytes through gigabytes', () => {
@@ -31,23 +31,5 @@ describe('formatCurrency', () => {
     expect(formatCurrency(null)).toBe('-')
     expect(formatCurrency(undefined)).toBe('-')
     expect(formatCurrency(Number.POSITIVE_INFINITY)).toBe('-')
-  })
-})
-
-describe('formatPhone', () => {
-  it('formats mobile, Seoul landline, regional landline, and representative numbers', () => {
-    expect(formatPhone('01012345678')).toBe('010-1234-5678')
-    expect(formatPhone('010-123-4567')).toBe('010-123-4567')
-    expect(formatPhone('021234567')).toBe('02-123-4567')
-    expect(formatPhone('0212345678')).toBe('02-1234-5678')
-    expect(formatPhone('0311234567')).toBe('031-123-4567')
-    expect(formatPhone('03112345678')).toBe('031-1234-5678')
-    expect(formatPhone('15881234')).toBe('1588-1234')
-  })
-
-  it('preserves unrecognized formats and returns dash for empty input', () => {
-    expect(formatPhone('')).toBe('-')
-    expect(formatPhone(null)).toBe('-')
-    expect(formatPhone('1234')).toBe('1234')
   })
 })

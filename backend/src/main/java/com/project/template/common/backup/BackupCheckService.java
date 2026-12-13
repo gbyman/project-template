@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 import com.project.template.common.audit.AuditLogQueryService;
-import com.project.template.common.crypto.AesGcmCipher;
 import com.project.template.common.file.FileStorage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,7 +18,6 @@ public class BackupCheckService {
 
     private final JdbcTemplate jdbc;
     private final FileStorage fileStorage;
-    private final AesGcmCipher cipher;
     private final AuditLogQueryService auditLogs;
 
     public Result verify() {
@@ -35,18 +33,11 @@ public class BackupCheckService {
             }
             throw new VerificationException("첨부파일 크기가 메타데이터와 다릅니다 (id=" + id + ")");
         });
-        long encryptedValues = scan("SELECT id, phone FROM users WHERE phone IS NOT NULL", row -> {
-            try {
-                cipher.decrypt(row.getString("phone"));
-            } catch (RuntimeException e) {
-                throw new VerificationException("사용자 암호화 컬럼 복호화 실패 (id=" + row.getLong("id") + ")");
-            }
-        });
         var audit = auditLogs.verifyAll();
         if (!audit.valid()) {
             throw new VerificationException("감사 로그 HMAC 검증 실패 (id=" + audit.firstBrokenId() + ")");
         }
-        return new Result(attachments, encryptedValues, audit.checked());
+        return new Result(attachments, audit.checked());
     }
 
     private long scan(String sql, RowCallbackHandler check) {
@@ -64,7 +55,7 @@ public class BackupCheckService {
         });
     }
 
-    record Result(long attachments, long encryptedValues, long auditRows) {
+    record Result(long attachments, long auditRows) {
     }
 
     static final class VerificationException extends RuntimeException {

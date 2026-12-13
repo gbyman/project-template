@@ -52,7 +52,7 @@ public abstract class ApiIntegrationTestBase extends IntegrationTestBase {
     }
 
     protected User createUser(String loginId, UserRole role, String rawPassword) {
-        return userRepository.save(new User(loginId, encode(rawPassword), "테스트", null, null, role));
+        return userRepository.save(new User(loginId, encode(rawPassword), "테스트", null, role));
     }
 
     private String encode(String rawPassword) {

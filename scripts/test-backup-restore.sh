@@ -59,11 +59,6 @@ attachment_id="$(curl -fsS --max-time 15 -H "Authorization: Bearer $token" \
 curl -fsS --max-time 15 -H "Authorization: Bearer $token" "$base/api/files/$attachment_id" > "$tmp/download.txt"
 cmp "$tmp/payload.txt" "$tmp/download.txt"
 
-# 위 AES_KEY로 암호화한 시험용 평문 010-0000-4242. 개인정보 필드를 추가로 노출할 필요 없이 점검한다.
-compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U app -d app <<'SQL'
-UPDATE users SET phone = 'AAECAwQFBgcICQoLPQ+jgOxhtmfdzPPtkUH2a/TfDEGmeS/PGrHxVbc=' WHERE login_id = 'backup-admin';
-SQL
-
 if clean_env make -s prod-backup PROD_ENV="$env_file" BACKUP_DIR="$bundle" > "$tmp/running.log" 2>&1; then
   echo '실행 중인 스택의 백업을 거부해야 합니다.' >&2
   exit 1
@@ -76,15 +71,15 @@ compose stop frontend backend
 clean_env make -s prod-backup PROD_ENV="$env_file" BACKUP_DIR="$bundle"
 clean_env make -s prod-restore-check PROD_ENV="$env_file" BACKUP_DIR="$bundle" | tee "$tmp/restore.log"
 grep -q '첨부파일 SHA-256 일치: 1개' "$tmp/restore.log"
-grep -Eq '첨부파일 1, 암호화 컬럼 1, 감사 로그 [1-9][0-9]*' "$tmp/restore.log"
-echo 'PASS  복원한 파일·암호화 컬럼·감사 로그 확인'
+grep -Eq '첨부파일 1, 감사 로그 [1-9][0-9]*' "$tmp/restore.log"
+echo 'PASS  복원한 파일·감사 로그 확인'
 
 { grep -v '^AES_KEY=' "$env_file"; printf 'AES_KEY=%s\n' "$(openssl rand -base64 32)"; } > "$tmp/wrong-key.env"
 if clean_env make -s prod-restore-check PROD_ENV="$tmp/wrong-key.env" BACKUP_DIR="$bundle" > "$tmp/key.log" 2>&1; then
   echo '잘못된 AES_KEY로 복원 점검이 성공하면 안 됩니다.' >&2
   exit 1
 fi
-grep -q '암호화 컬럼 복호화 실패' "$tmp/key.log" || { tail -35 "$tmp/key.log"; exit 1; }
+grep -q '감사 로그 HMAC 검증 실패' "$tmp/key.log" || { tail -35 "$tmp/key.log"; exit 1; }
 echo 'PASS  잘못된 AES_KEY 감지'
 
 printf 'corruption' >> "$bundle/attachments.tar.gz"

@@ -20,7 +20,7 @@ Playwright는 이 작업에서 Chromium을 별도로 설치한다. 로컬에서�
 
 ### 2. PostgreSQL과 첨부파일을 함께 복원하는 점검 절차
 
-앱을 중지한 상태에서 `make prod-backup`으로 내장 PostgreSQL과 로컬 첨부파일을 같은 백업에 저장한다. `make prod-restore-check`는 별도 Compose 프로젝트에서 파일 SHA-256과 DB 참조를 대조하고, 사용자 암호화 컬럼 복호화와 감사 로그 HMAC 체인을 검증한다. CI는 실제 시험용 첨부파일을 올려 복원하고, 잘못된 키와 손상된 아카이브를 거부하는지도 확인한다. [배포 가이드](DEPLOY.md#내장-postgresql과-첨부파일-볼륨-복원-점검) · [검증 스크립트](../scripts/test-backup-restore.sh)
+앱을 중지한 상태에서 `make prod-backup`으로 내장 PostgreSQL과 로컬 첨부파일을 같은 백업에 저장한다. `make prod-restore-check`는 별도 Compose 프로젝트에서 파일 SHA-256과 DB 참조를 대조하고, 감사 로그 HMAC 체인(동일 `AES_KEY` 포함)을 검증한다. CI는 실제 시험용 첨부파일을 올려 복원하고, 잘못된 키와 손상된 아카이브를 거부하는지도 확인한다. [배포 가이드](DEPLOY.md#내장-postgresql과-첨부파일-볼륨-복원-점검) · [검증 스크립트](../scripts/test-backup-restore.sh)
 
 ### 3. 감사 로그 외부 보관 내보내기
 

@@ -57,7 +57,7 @@ public class UserAdminController {
     }
 
     @Operation(summary = "사용자 목록 엑셀 (개인정보 다운로드)",
-            description = "목록과 같은 검색 조건 기준 전체. X-Access-Reason 헤더(사유, UTF-8 percent-encoding) 필수 - 없으면 400. 전화번호 제외")
+            description = "목록과 같은 검색 조건 기준 전체. X-Access-Reason 헤더(사유, UTF-8 percent-encoding) 필수 - 없으면 400")
     @AuditLog(action = AuditActions.PERSONAL_DATA_DOWNLOAD, targetType = TARGET_USER, requireReason = true)
     @GetMapping("/excel")
     public void excel(@Valid @ModelAttribute UserSearchCondition cond, HttpServletResponse response) throws IOException {

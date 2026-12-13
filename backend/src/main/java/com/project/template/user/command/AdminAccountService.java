@@ -34,7 +34,7 @@ public class AdminAccountService {
         if (userRepository.existsByLoginId(loginId)) {
             throw new AdminCommandException("이미 사용 중인 아이디입니다: " + loginId);
         }
-        userRepository.save(new User(loginId, passwordEncoder.encode(rawPassword), name, null, null, UserRole.ADMIN));
+        userRepository.save(new User(loginId, passwordEncoder.encode(rawPassword), name, null, UserRole.ADMIN));
         log.info("[User] admin created loginId={} by=command", loginId);
     }
 

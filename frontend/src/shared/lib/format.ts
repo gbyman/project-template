@@ -24,26 +24,3 @@ export function formatCurrency(amount?: number | null, unit = '원'): string {
   if (amount == null || !Number.isFinite(amount)) return '-'
   return `${new Intl.NumberFormat('ko-KR').format(amount)}${unit}`
 }
-
-/**
- * 국내 전화번호에 하이픈을 넣어 표시한다 (휴대폰 010 · 서울 02 · 지역/인터넷전화 031/070 · 대표번호 1588).
- * 숫자가 부족하거나 인식할 수 없는 형식은 원문을 그대로 돌려준다.
- */
-export function formatPhone(value?: string | null): string {
-  if (!value) return '-'
-  const digits = value.replace(/\D/g, '')
-  if (digits.length === 8 && /^1[568]\d{6}$/.test(digits)) {
-    return `${digits.slice(0, 4)}-${digits.slice(4)}`
-  }
-  if (digits.startsWith('02')) {
-    if (digits.length === 9) return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`
-    if (digits.length === 10) return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`
-  }
-  if (digits.length === 10) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`
-  }
-  if (digits.length === 11) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`
-  }
-  return value.trim() || '-'
-}

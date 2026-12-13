@@ -42,7 +42,7 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
 
     private User userWithLoginId(String loginId, UserRole role) {
         return userRepository.save(new User(loginId, passwordEncoder.encode(DEFAULT_PASSWORD), "이름",
-                null, "010-1234-5678", role));
+                null, role));
     }
 
     private void failTimes(User user, int times) throws Exception {
@@ -173,8 +173,7 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(jsonPath("$.data.content[0].enabled").value(true))
                 .andExpect(jsonPath("$.data.content[0].locked").value(false))
                 .andExpect(jsonPath("$.data.content[0].passwordChangeRequired").value(false))
-                .andExpect(jsonPath("$.data.content[0].createdAt").exists())
-                .andExpect(jsonPath("$.data.content[0].phone").doesNotExist());
+                .andExpect(jsonPath("$.data.content[0].createdAt").exists());
     }
 
     @Test

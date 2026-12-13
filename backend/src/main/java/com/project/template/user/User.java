@@ -2,10 +2,8 @@ package com.project.template.user;
 
 import java.time.LocalDateTime;
 
-import com.project.template.common.crypto.EncryptedStringConverter;
 import com.project.template.common.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -48,11 +46,6 @@ public class User extends BaseTimeEntity {
     @Column(length = 100)
     private String email;
 
-    /** 개인정보 컬럼 암호화 예시 (AES-256-GCM) */
-    @Convert(converter = EncryptedStringConverter.class)
-    @Column(length = 255)
-    private String phone;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
@@ -78,12 +71,11 @@ public class User extends BaseTimeEntity {
     @Column(name = "password_change_required", nullable = false)
     private boolean passwordChangeRequired;
 
-    public User(String loginId, String encodedPassword, String name, String email, String phone, UserRole role) {
+    public User(String loginId, String encodedPassword, String name, String email, UserRole role) {
         this.loginId = loginId;
         this.password = encodedPassword;
         this.name = name;
         this.email = email;
-        this.phone = phone;
         this.role = role;
         this.enabled = true;
     }
