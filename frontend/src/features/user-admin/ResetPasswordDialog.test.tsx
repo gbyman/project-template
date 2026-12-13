@@ -2,8 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { ok, server } from '@/test/server'
-import { PASSWORD_SAME_AS_LOGIN_ID_MESSAGE } from '@/shared/lib/password'
+import { fail, ok, server } from '@/test/server'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -15,12 +14,21 @@ function renderDialog() {
 }
 
 describe('ResetPasswordDialog', () => {
-  it('rejects a password equal to the target login id', async () => {
+  it('shows the server error when the password equals the target login id', async () => {
+    const reason = '비밀번호는 아이디와 같을 수 없습니다.'
+    let body: unknown
+    server.use(
+      http.post('/api/admin/users/kim12345678/reset-password', async ({ request }) => {
+        body = await request.json()
+        return fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'password', reason }])
+      }),
+    )
     const { user, onOpenChange } = renderDialog()
     await user.type(screen.getByLabelText(/^새 비밀번호/), 'kim12345678')
     await user.click(screen.getByRole('button', { name: '초기화' }))
 
-    expect(await screen.findByText(PASSWORD_SAME_AS_LOGIN_ID_MESSAGE)).toBeInTheDocument()
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(body).toEqual({ password: 'kim12345678' })
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 

@@ -224,6 +224,23 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void createAndResetRejectUnicodeWhitespaceAsTheOnlyOtherKind() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        User target = createUser(UserRole.USER);
+        String weak = "abcdefghij\u00a0";
+
+        create(admin, uniqueId("weak"), weak)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("password"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].reason").value(PasswordPolicy.RULE_MESSAGE));
+        resetPassword(admin, target.getLoginId(), weak)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("password"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].reason").value(PasswordPolicy.RULE_MESSAGE));
+        login(target, DEFAULT_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
     void passwordEqualToLoginIdIs400() throws Exception {
         create(createUser(UserRole.ADMIN), "newuser12345", "newuser12345")
                 .andExpect(status().isBadRequest())

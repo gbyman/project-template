@@ -10,6 +10,7 @@ import { Spinner } from '@/shared/ui/skeleton'
 import { FormField } from '@/shared/components/FormField'
 import { env } from '@/shared/config/env'
 import { isApiError } from '@/shared/api/types'
+import { applyFieldErrors } from '@/shared/lib/form'
 import { login } from './api'
 import { safeRedirectPath } from './redirect'
 import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN } from '@/shared/auth/loginId'
@@ -17,7 +18,7 @@ import { useAuthStore } from '@/shared/auth/authStore'
 
 const schema = z.object({
   loginId: z.string().trim().min(1, '아이디를 입력하세요.').regex(LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE),
-  password: z.string().min(1, '비밀번호를 입력하세요.'),
+  password: z.string(),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -30,6 +31,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { loginId: '', password: '' } })
 
@@ -52,6 +54,10 @@ export default function LoginPage() {
       await login(values.loginId, values.password)
       navigate(from, { replace: true })
     } catch (e) {
+      if (isApiError(e) && e.fieldErrors.length > 0) {
+        applyFieldErrors(e, setError)
+        return
+      }
       setServerError(isApiError(e) ? e.message : '로그인에 실패했습니다.')
     }
   }

@@ -4,11 +4,6 @@ import { Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders, testUser } from '@/test/render'
 import { fail, ok, server } from '@/test/server'
-import {
-  PASSWORD_RULE_MESSAGE,
-  PASSWORD_SAME_AS_CURRENT_MESSAGE,
-  PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
-} from '@/shared/lib/password'
 import { type AuthUser, useAuthStore } from '@/shared/auth/authStore'
 import PasswordChangePage from './PasswordChangePage'
 import { ProtectedRoute } from './ProtectedRoute'
@@ -44,29 +39,30 @@ describe('PasswordChangePage', () => {
     expect(screen.getByText(/새 비밀번호로 바꿔 주세요/)).toBeInTheDocument()
   })
 
-  it('validates the new password with the shared rule', async () => {
-    const { user } = renderPage()
-    await fill(user, 'Current1234!', 'short')
-    expect(await screen.findByText(PASSWORD_RULE_MESSAGE)).toBeInTheDocument()
-  })
-
   it('rejects a confirmation that does not match', async () => {
     const { user } = renderPage()
     await fill(user, 'Current1234!', 'NewPass1234!', 'Different1234!')
     expect(await screen.findByText('비밀번호가 일치하지 않습니다.')).toBeInTheDocument()
   })
 
-  it('rejects a new password equal to the login id or current password', async () => {
+  it.each([
+    { next: 'short', message: '서버 비밀번호 규칙에 맞지 않습니다.' },
+    { next: forcedUser.loginId, message: '비밀번호는 아이디와 같을 수 없습니다.' },
+    { next: 'Current1234!', message: '새 비밀번호가 현재 비밀번호와 같습니다.' },
+  ])('shows the server password policy error: $message', async ({ next, message }) => {
+    const currentPassword = 'Current1234!'
+    let body: unknown
+    server.use(
+      http.post('/api/auth/password', async ({ request }) => {
+        body = await request.json()
+        return fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'newPassword', reason: message }])
+      }),
+    )
     const { user } = renderPage()
-    await fill(user, 'Current1234!', 'kim12345678')
-    expect(await screen.findByText(PASSWORD_SAME_AS_LOGIN_ID_MESSAGE)).toBeInTheDocument()
+    await fill(user, currentPassword, next)
 
-    await user.clear(screen.getByLabelText('새 비밀번호'))
-    await user.clear(screen.getByLabelText('새 비밀번호 확인'))
-    await user.type(screen.getByLabelText('새 비밀번호'), 'Current1234!')
-    await user.type(screen.getByLabelText('새 비밀번호 확인'), 'Current1234!')
-    await user.click(screen.getByRole('button', { name: '변경' }))
-    expect(await screen.findByText(PASSWORD_SAME_AS_CURRENT_MESSAGE)).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(body).toEqual({ currentPassword, newPassword: next })
   })
 
   it('shows a wrong current password next to the field', async () => {

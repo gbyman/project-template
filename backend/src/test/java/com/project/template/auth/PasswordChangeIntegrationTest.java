@@ -226,6 +226,19 @@ class PasswordChangeIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void existingPasswordStillAuthenticatesButNewPasswordUsesTheUpdatedPolicy() throws Exception {
+        String legacyPassword = "abcdefghij\u00a0";
+        User user = createUser(uniqueId("legacy-"), UserRole.USER, legacyPassword);
+        login(user, legacyPassword).andExpect(status().isOk());
+
+        changePassword(bearer(user), legacyPassword, "klmnopqrst\u00a0")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("newPassword"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].reason").value(PasswordPolicy.RULE_MESSAGE));
+        changePassword(bearer(user), legacyPassword, NEW_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
     void newPasswordEqualToLoginIdIs400() throws Exception {
         String loginId = "login1" + UUID.randomUUID().toString().substring(0, 8);
         User user = createUser(loginId, UserRole.USER, "Current1234!");

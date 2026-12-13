@@ -10,36 +10,17 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { FormField } from '@/shared/components/FormField'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { applyFieldErrors } from '@/shared/lib/form'
-import {
-  passwordSchema,
-  PASSWORD_RULE,
-  PASSWORD_SAME_AS_CURRENT_MESSAGE,
-  PASSWORD_SAME_AS_LOGIN_ID_MESSAGE,
-} from '@/shared/lib/password'
 import { changePassword } from './api'
 import { safeRedirectPath } from './redirect'
 import { useAuthStore } from '@/shared/auth/authStore'
 
-/** 아이디와 같은지·현재와 같은지는 백엔드 AuthService.changePassword 도 검사한다 */
-function buildSchema(loginId: string) {
-  return z
-    .object({
-      currentPassword: z.string().min(1, '현재 비밀번호를 입력하세요.'),
-      newPassword: passwordSchema,
-      confirm: z.string(),
-    })
-    .superRefine((v, ctx) => {
-      if (v.newPassword === loginId) {
-        ctx.addIssue({ code: 'custom', path: ['newPassword'], message: PASSWORD_SAME_AS_LOGIN_ID_MESSAGE })
-      } else if (v.newPassword === v.currentPassword) {
-        ctx.addIssue({ code: 'custom', path: ['newPassword'], message: PASSWORD_SAME_AS_CURRENT_MESSAGE })
-      }
-      if (v.confirm !== v.newPassword) {
-        ctx.addIssue({ code: 'custom', path: ['confirm'], message: '비밀번호가 일치하지 않습니다.' })
-      }
-    })
-}
-type FormValues = z.infer<ReturnType<typeof buildSchema>>
+const schema = z
+  .object({ currentPassword: z.string(), newPassword: z.string(), confirm: z.string() })
+  .refine(({ newPassword, confirm }) => newPassword === confirm, {
+    path: ['confirm'],
+    message: '비밀번호가 일치하지 않습니다.',
+  })
+type FormValues = z.infer<typeof schema>
 
 /** 본인 비밀번호 변경 - 강제 변경(첫 로그인·관리자 초기화)과 자발적 변경 공용 */
 export default function PasswordChangePage() {
@@ -58,7 +39,7 @@ export default function PasswordChangePage() {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
-    resolver: zodResolver(buildSchema(user?.loginId ?? '')),
+    resolver: zodResolver(schema),
     defaultValues: { currentPassword: '', newPassword: '', confirm: '' },
   })
 
@@ -79,7 +60,7 @@ export default function PasswordChangePage() {
 
   return (
     <div className="max-w-md">
-      <PageHeader title="비밀번호 변경" description={PASSWORD_RULE} />
+      <PageHeader title="비밀번호 변경" description="현재 비밀번호와 새 비밀번호를 입력하세요." />
       {user?.passwordChangeRequired && (
         <p className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
           처음 로그인했거나 관리자가 초기화한 비밀번호입니다. 새 비밀번호로 바꿔 주세요.
