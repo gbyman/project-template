@@ -6,6 +6,7 @@
 ## 스택
 - Backend: Java 25, Spring Boot 4.2, Gradle(Kotlin DSL), JPA(Hibernate 7) + MyBatis, PostgreSQL, Flyway, Spring Batch 6
 - Frontend: React 19 + TypeScript, Vite, Tailwind v4, shadcn 방식 컴포넌트(Radix), TanStack Query/Table, react-hook-form + zod
+- 공식 문서 참고: 최신 라이브러리 API(Spring Boot 4.2, Spring Security 7, React 19, React Router v7, Tailwind v4 등) 구현·업그레이드 시 `context7` MCP 가 연결돼 있으면 최신 공식 문서를 먼저 조회한다 (`.mcp.json` · `.codex/config.toml`).
 
 ## 새 도메인 추가 절차 (기존 도메인 구조를 따른다)
 1. 백엔드는 기존 도메인 패키지 구조를 복사: `domain/`(Entity, Repository, ErrorCode) · `mapper/` · `dto/` · `service/` · `web/`
