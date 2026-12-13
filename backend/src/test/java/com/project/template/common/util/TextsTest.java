@@ -18,6 +18,7 @@ class TextsTest {
     void lengthAndTruncateCountCodePointsSoEmojiAreNeverSplit() {
         String emoji = "\uD83D\uDE00";   // 😀 - UTF-16 두 단위, 한 글자
         assertThat(Texts.length("a" + emoji + "b")).isEqualTo(3);
+        assertThat(Texts.length(null)).isZero();
 
         assertThat(Texts.truncate("a" + emoji + "b", 2)).isEqualTo("a" + emoji);
         assertThat(Texts.truncate(emoji + emoji, 1)).isEqualTo(emoji);

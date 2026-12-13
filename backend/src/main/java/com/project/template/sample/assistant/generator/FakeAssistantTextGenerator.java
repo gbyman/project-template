@@ -39,8 +39,9 @@ public class FakeAssistantTextGenerator implements AssistantTextGenerator {
 
     static String answerFor(String prompt) {
         String quote = prompt.strip();
-        if (Texts.length(quote) > QUOTE_MAX) {
-            quote = Texts.truncate(quote, QUOTE_MAX) + "…";
+        String cut = Texts.truncate(quote, QUOTE_MAX);
+        if (cut.length() < quote.length()) {
+            quote = cut + "…";
         }
         return "\"" + quote + "\" 에 대한 샘플 답변입니다.\n"
                 + "이 문장은 가짜 생성기(FakeAssistantTextGenerator)가 단어 단위로 보내고 있습니다. "

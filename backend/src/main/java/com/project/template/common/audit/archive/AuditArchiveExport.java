@@ -21,6 +21,8 @@ class AuditArchiveExport {
     /**
      * 배치 실행 하나를 시작한다. 외부 보관의 마지막 파일과 DB 의 해당 행은 여기서 한 번만 검증하고,
      * 이후 파일은 이 실행이 직접 검증·게시한 범위를 체크포인트로 이어 쓴다.
+     * 실행 도중 누가 보관 파일이나 체크포인트 행을 바꾸면 그 실행에서는 알아채지 못하고, 다음 실행의 시작 검증이 잡는다.
+     * (새로 내보내는 행은 파일마다 HMAC 체인을 검증하므로, 실행 중 DB 변경은 체인 불일치로 실패한다.)
      */
     Run start(long throughId) throws IOException {
         Range checkpoint = store.latest().orElse(null);
