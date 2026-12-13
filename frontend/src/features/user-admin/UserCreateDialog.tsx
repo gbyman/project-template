@@ -9,20 +9,16 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { FormField } from '@/shared/components/FormField'
 import { applyFieldErrors } from '@/shared/lib/form'
-import { passwordSchema, PASSWORD_SAME_AS_LOGIN_ID_MESSAGE } from '@/shared/lib/password'
 import { useCreateUser } from './api'
 import { LOGIN_ID_MESSAGE, LOGIN_ID_PATTERN, ROLE_LABEL, USER_ROLES } from './types'
 
-/** 검증 규칙은 백엔드 UserCreateRequest 와 맞춘다 */
-const schema = z
-  .object({
-    loginId: z.string().regex(LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE),
-    name: z.string().trim().min(1, '이름을 입력하세요.').max(50, '50자 이내로 입력하세요.'),
-    email: z.union([z.literal(''), z.email('이메일 형식이 올바르지 않습니다.').max(100)]),
-    role: z.enum(USER_ROLES),
-    password: passwordSchema,
-  })
-  .refine((v) => v.password !== v.loginId, { path: ['password'], message: PASSWORD_SAME_AS_LOGIN_ID_MESSAGE })
+const schema = z.object({
+  loginId: z.string().regex(LOGIN_ID_PATTERN, LOGIN_ID_MESSAGE),
+  name: z.string().trim().min(1, '이름을 입력하세요.').max(50, '50자 이내로 입력하세요.'),
+  email: z.union([z.literal(''), z.email('이메일 형식이 올바르지 않습니다.').max(100)]),
+  role: z.enum(USER_ROLES),
+  password: z.string(),
+})
 type FormValues = z.infer<typeof schema>
 
 const EMPTY: FormValues = { loginId: '', name: '', email: '', role: 'USER', password: '' }

@@ -24,6 +24,19 @@ class PasswordPolicyTest {
         assertThat(PasswordPolicy.violation(password)).contains(PasswordPolicy.RULE_MESSAGE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\u00a0", "\u2003", "\u3000", "\ufeff"})
+    void unicodeWhitespaceDoesNotAddACharacterKind(String space) {
+        assertThat(PasswordPolicy.violation("abcdefghij" + space)).contains(PasswordPolicy.RULE_MESSAGE);
+        assertThat(PasswordPolicy.violation("abcdefghi1" + space)).isEmpty();
+    }
+
+    @Test
+    void measuresMinimumLengthInUnicodeCodePoints() {
+        assertThat(PasswordPolicy.violation("abcd1" + "🙂".repeat(4))).contains(PasswordPolicy.RULE_MESSAGE);
+        assertThat(PasswordPolicy.violation("abcd1" + "🙂".repeat(5))).isEmpty();
+    }
+
     /** bcrypt 는 72바이트까지만 받는다 (넘으면 해시 단계에서 예외 → 500) */
     @Test
     void limitsToBcrypt72Bytes() {

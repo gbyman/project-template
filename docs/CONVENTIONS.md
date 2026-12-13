@@ -120,8 +120,8 @@ public SseEmitter answer(@Valid @RequestBody AnswerRequest request) {
   - 공개 API(로그인·refresh·로그아웃, actuator health·info, Swagger, `/error`)는 Bearer 헤더를 읽지 않는다 (`SecurityConfig.PUBLIC_ENDPOINTS` 한 곳). 만료된 토큰이 붙어 와도 401 이 아니다
   - 로그인은 없는 아이디도 가짜 해시로 bcrypt 비교를 한 번 수행해, 응답 시간으로 아이디 존재 여부를 추측하기 어렵게 한다 (실패 횟수 기록 등 나머지 처리 시간까지 같지는 않다)
 - 비밀번호: `PasswordEncoder` (`{bcrypt}`). 레거시 해시 마이그레이션은 DelegatingPasswordEncoder 로 병행
-  - 규칙: 10자 이상 72바이트 이하(bcrypt 한도, 한글은 1자=3바이트), 영문·숫자·특수문자 중 2종류 이상, 아이디와 같으면 안 됨. 백엔드 `PasswordPolicy`(`@Password`)와
-    프론트 `shared/lib/password.ts` 가 같은 값·문구 → **바꿀 때 두 곳을 같이**. 위반은 400 `C001` + `fieldErrors`
+  - 등록·초기화·변경의 정책은 백엔드 `PasswordPolicy`에서 관리한다. 유니코드 코드 포인트 기준 10자 이상, UTF-8 기준 72바이트 이하, 영문·숫자·특수문자 중 2종류 이상이어야 하며 아이디와 같을 수 없다. 공백은 문자 종류에 포함하지 않는다.
+  - 서버가 정책 위반에 400 `C001`과 `fieldErrors`를 반환하면 화면에서 해당 입력칸에 표시한다. 비밀번호 변경 화면의 확인란은 오타 방지용이다.
   - 관리자가 등록·초기화한 계정은 `password_change_required` → access token claim `pwc`. 이 토큰은 공개 API ·
     `GET /api/auth/me` · `POST /api/auth/password` 외에는 403 `A103` (`PasswordChangeRequiredFilter`). 프론트는 `/password` 로 이동
   - 세션 버전: access token 의 `sv` claim 이 `users.session_version` 과 다르거나 사용 중지된 계정이면 401 (`SessionVersionValidator`, 매 요청 PK 조회 1회).

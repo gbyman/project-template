@@ -22,13 +22,30 @@ function renderLogin(state?: { from: string }) {
 describe('LoginPage', () => {
   beforeEach(() => useAuthStore.getState().clear())
 
-  it('validates required fields before calling the server', async () => {
+  it('requires a login id before calling the server', async () => {
     const { user } = renderLogin()
     await user.click(screen.getByRole('button', { name: '로그인' }))
 
     expect(await screen.findByText('아이디를 입력하세요.')).toBeInTheDocument()
-    expect(screen.getByText('비밀번호를 입력하세요.')).toBeInTheDocument()
     expect(screen.getByLabelText('아이디')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('displays the server field error for an empty password', async () => {
+    const reason = '비밀번호를 입력하세요.'
+    let body: unknown
+    server.use(
+      http.post('/api/auth/login', async ({ request }) => {
+        body = await request.json()
+        return fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'password', reason }])
+      }),
+    )
+    const { user } = renderLogin()
+    await user.type(screen.getByLabelText('아이디'), 'user')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('aria-invalid', 'true')
+    expect(body).toEqual({ loginId: 'user', password: '' })
   })
 
   it('rejects an id outside the account id format before calling the server (same rule as the backend)', async () => {

@@ -1,14 +1,11 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { toast } from 'sonner'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
 import { applyFieldErrors } from '@/shared/lib/form'
-import { passwordSchema, PASSWORD_SAME_AS_LOGIN_ID_MESSAGE } from '@/shared/lib/password'
 import { useResetUserPassword } from './api'
 
 interface Props {
@@ -20,10 +17,7 @@ interface Props {
 /** 비밀번호 초기화 - 대상은 다음 로그인 때 비밀번호를 바꿔야 하고, 로그인 중인 세션은 끊긴다 */
 export function ResetPasswordDialog({ loginId, onOpenChange }: Props) {
   const resetMutation = useResetUserPassword()
-  const schema = z
-    .object({ password: passwordSchema })
-    .refine((v) => v.password !== loginId, { path: ['password'], message: PASSWORD_SAME_AS_LOGIN_ID_MESSAGE })
-  type FormValues = z.infer<typeof schema>
+  type FormValues = { password: string }
 
   const {
     register,
@@ -31,7 +25,7 @@ export function ResetPasswordDialog({ loginId, onOpenChange }: Props) {
     reset,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { password: '' } })
+  } = useForm<FormValues>({ defaultValues: { password: '' } })
 
   useEffect(() => {
     if (loginId) reset({ password: '' })
