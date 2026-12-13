@@ -39,9 +39,9 @@ export default function LoginPage() {
 
   if (status === 'initializing') {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <main className="flex h-screen items-center justify-center">
         <Spinner className="size-8" />
-      </div>
+      </main>
     )
   }
   if (status === 'authenticated') {
@@ -63,7 +63,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">{env.appTitle}</CardTitle>
@@ -93,6 +93,6 @@ export default function LoginPage() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }
