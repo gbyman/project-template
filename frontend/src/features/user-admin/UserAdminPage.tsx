@@ -215,8 +215,8 @@ export default function UserAdminPage() {
 
       <Card className="mb-4">
         <CardContent className="pt-5">
-          <form onSubmit={onSearch} className="grid gap-3 md:grid-cols-[1fr_140px_140px_auto] md:items-end">
-            <FormField label="검색어" htmlFor="keyword">
+          <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
+            <FormField label="검색어" htmlFor="keyword" className="min-w-48 flex-1">
               <Input
                 id="keyword"
                 placeholder="아이디 또는 이름"
@@ -230,6 +230,7 @@ export default function UserAdminPage() {
               options={USER_ROLES}
               optionLabel={(r) => ROLE_LABEL[r]}
               onChange={(v) => setForm((f) => ({ ...f, role: v }))}
+              className="w-36"
             />
             <FilterSelect
               label="상태"
@@ -237,6 +238,7 @@ export default function UserAdminPage() {
               options={['true', 'false']}
               optionLabel={(v) => (v === 'true' ? '사용' : '사용 중지')}
               onChange={(v) => setForm((f) => ({ ...f, enabled: v == null ? undefined : v === 'true' }))}
+              className="w-36"
             />
             <SearchActions onReset={onReset} />
           </form>
