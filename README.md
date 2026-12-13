@@ -108,8 +108,12 @@ make check-api              # 백엔드 계약과 저장된 타입 비교
 - JPA Auditing(`BaseEntity`: created/updated at/by), MyBatis 동적 SQL · 정렬 whitelist · Cursor 스트리밍
 - 목록 `PageResponse.of(rows, page, count)` (마지막 페이지면 COUNT 쿼리 생략), 기간 검색 `DateRangeCondition` (`[from, toExclusive)`)
 - 인증: Refresh Token 회전 + 동시 요청용 재사용 유예(`JWT_REFRESH_REUSE_GRACE`, 기본 10초), 로그인 실패 잠금, 없는 계정도 bcrypt 비교를 한 번 수행(응답 시간으로 계정 존재를 추측하기 어렵게), 공개 API 는 Bearer 헤더를 읽지 않음
-- 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건)
-- 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, path traversal 차단)
+- 세션 무효화: 비밀번호 초기화·사용 중지·역할 변경·본인 비밀번호 변경 시 이미 발급된 access token 을 만료 전에 바로 거부(세션 버전 `sv` claim). 회전된 refresh token 이 유예 뒤에 다시 쓰이면(탈취 의심) 그 사용자의 세션을 모두 폐기
+- 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건), 엑셀 일괄 업로드 `ExcelImporter` (헤더 검증, 행별 오류 모음, Zip Bomb 방어·최대 행 수 제한)
+- 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, 실제 파일 시그니처 검증, path traversal 차단)
+  - 업로드 첨부는 임시(TEMP)로 저장하고 업무 저장 때 확정한다. 확정되지 않고 보관 기간이 지난 첨부는 정기 작업이 정리 (`AttachmentCleanupService`)
+- 외부 API 연동 `RestClientFactory` (timeout 강제, traceId 전파, 호출 로깅, 일시 오류만 재시도), 클라이언트 IP `ClientIpUtils`
+- 기간 검색 검증 `@ValidDateRange` (시작 < 끝, 최대 일수), JPA `@Version` 동시 수정 충돌은 409
 - 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`
 - 배치: `BatchJobRunner`, 스케줄러 + ShedLock, 관리자 수동 실행 API (입력값 선언 `ManualBatchJob.parameterSpecs()`, 중복 실행 409, 실행 이력·멈춘 실행 정리 API)
 - 사용자 관리 API (목록·등록·권한 변경·비밀번호 초기화·사용 중지/재사용·잠금 해제), 첫 로그인 비밀번호 변경 강제(`pwc` claim), 공통 비밀번호 규칙
@@ -120,12 +124,15 @@ make check-api              # 백엔드 계약과 저장된 타입 비교
 
 **Frontend**
 - axios client: traceId 헤더, Bearer 토큰, 401 시 refresh 1회(single-flight) 후 재시도, `ApiError` 정규화; SSE 스트림 클라이언트(`streamSse` / `useSseStream`)
+- 세션: 무활동 자동 로그아웃(`useIdleTimeout` + `IdleTimeoutDialog`, 만료 전 경고·연장), 여러 탭의 로그인·로그아웃 동기화(`authSync`)
 - 감사 로그 화면(`/admin/audit-logs`: 검색·무결성 확인), 개인정보 다운로드 사유 입력(`AccessReasonDialog`)
 - 사용자 관리 화면(`/admin/users`, ADMIN 메뉴, 사유 입력 후 엑셀), 배치 관리 화면(`/admin/batch`: 실행 폼·이력·상세·다시 실행·멈춘 실행 정리), 비밀번호 변경 화면(`/password`, 변경 필요 시 자동 이동)
 - 런타임 env 주입(`env.js`) → 이미지 1개로 모든 환경 배포
 - `DataTable` (서버 페이징/정렬, 번호형 페이지네이션), `VirtualTable` (5만 행 가상 스크롤)
-- 목록 화면 부품: `useListSearch` (검색폼·페이지 상태), 검색폼 `FormField` · `FilterSelect`("전체" 포함) · `SearchActions`, 쿼리 파라미터 `cleanParams` · `rangeParams`(to → toExclusive), 변경 후 갱신 `useInvalidatingMutation`
-- shadcn 방식 UI: Button, Input, Label, Select, Dialog, AlertDialog(확인창), Checkbox, Badge, Card, Table, Skeleton
+- 목록 화면 부품: `useListSearch` (검색폼·페이지 상태, URL 복원 `enumParam` · `booleanParam` · `dateParam`), 검색폼 `FormField` · `FilterSelect`("전체" 포함) · `DateRangeFields`(기간 프리셋·시작>끝 검증) · `SearchActions`, 쿼리 파라미터 `cleanParams` · `rangeParams`(to → toExclusive), 변경 후 갱신 `useInvalidatingMutation`, 조회 실패 표시 `QueryError` · 빈 상태 `EmptyState`
+- 업로드: `FileUploadField` (드래그&드롭, 확장자·용량 사전 검증, 진행률), 엑셀 일괄 업로드 `ExcelImportDialog` (양식 다운로드, 행별 오류 표)
+- 기타: 역할별 표시 `Can`(실제 권한은 백엔드), 작성 중 이탈 확인 `useUnsavedChanges` + `UnsavedChangesDialog`, 복사 `useCopyToClipboard`, 표시 포맷(`formatFileSize` 등)
+- shadcn 방식 UI: Button, Input, Label, Select, Dialog, AlertDialog(확인창), Checkbox, Badge, Card, Table, Tabs, Tooltip, Skeleton (색상은 token class 만 - 컨벤션 테스트로 강제)
 - 폼: react-hook-form + zod, 서버 fieldErrors → 폼 필드 매핑(`applyFieldErrors`)
 - 전역 에러 토스트(문의코드=traceId), ErrorBoundary, 인증 라우트 가드, lazy route, 로그인 사용자가 바뀌면 쿼리 캐시 비움
 - 엑셀 다운로드(blob + `Content-Disposition` 한글 파일명)
