@@ -1,7 +1,6 @@
 package com.project.template.sample.notice.batch;
 
 import java.time.LocalDateTime;
-
 import javax.sql.DataSource;
 
 import com.project.template.common.logging.MdcTaskDecorator;

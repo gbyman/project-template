@@ -1,15 +1,14 @@
 package com.project.template.batch;
 
-import com.project.template.common.db.DatabaseVendor;
-import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicReference;
-
 import javax.sql.DataSource;
 
+import com.project.template.common.db.DatabaseVendor;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.util.DateTimeUtils;
+import com.zaxxer.hikari.HikariDataSource;
 import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.BatchStatus;
