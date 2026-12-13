@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/ui/input'
 import { FormField } from '@/shared/components/FormField'
 import { isApiError } from '@/shared/api/types'
-import { errorMessage } from '@/shared/lib/form'
+import { applyFieldErrors, errorMessage } from '@/shared/lib/form'
 
 interface Props {
   open: boolean
@@ -42,9 +42,9 @@ export function AccessReasonDialog({ open, onOpenChange, title = '개인정보 �
       await onConfirm(values.reason)
       onOpenChange(false)
     } catch (e) {
-      const reasonError = isApiError(e) ? e.fieldErrors.find((fe) => fe.field === 'reason') : undefined
-      if (reasonError) {
-        setError('reason', { message: reasonError.reason })
+      // 다운로드는 mutation 이 아니어서 전역 토스트가 없다 - 필드 오류가 아니면 여기서 알린다
+      if (isApiError(e) && e.fieldErrors.length > 0) {
+        applyFieldErrors(e, setError, ['reason'])
       } else {
         toast.error(errorMessage(e, '다운로드에 실패했습니다.'))
       }
