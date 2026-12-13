@@ -47,7 +47,6 @@ function formatTarget(row: AuditLogRow): string {
 /** 감사 로그 (ADMIN) - 개인정보 접속기록 조회·무결성 확인. 이 화면의 조회·확인도 기록된다 */
 export default function AuditLogPage() {
   const list = useListSearch(initialSearch, {
-    normalize: (f) => ({ ...f, actor: f.actor?.trim(), target: f.target?.trim() }),
     parse: parseAuditSearch,
     listKey: auditLogKeys.lists(),
   })

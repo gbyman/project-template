@@ -49,7 +49,6 @@ export default function NoticeListPage() {
     () => INITIAL_SEARCH,
     {
       page: NOTICE_PAGE,
-      normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
       parse: parseNoticeSearch,
       listKey: noticeKeys.lists(),
     },

@@ -367,4 +367,15 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].loginId").value(org.hamcrest.Matchers.contains(tag + "a_b")));
     }
+
+    @Test
+    void keywordSearchIgnoresSurroundingWhitespace() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        String tag = uniqueId("ws");
+        createUser(tag + "user", UserRole.USER, DEFAULT_PASSWORD);
+
+        mvc.perform(get("/api/admin/users").param("keyword", "  " + tag + "user  ").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].loginId").value(org.hamcrest.Matchers.contains(tag + "user")));
+    }
 }

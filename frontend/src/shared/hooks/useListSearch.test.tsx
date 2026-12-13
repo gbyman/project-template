@@ -17,7 +17,6 @@ const PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as const 
 function ListProbe() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL, {
     page: PAGE,
-    normalize: (f) => ({ ...f, keyword: f.keyword.trim() }),
     parse: (params, defaults) => ({
       keyword: params.get('keyword') ?? defaults.keyword,
       role: parseEnumParam(params.get('role'), ['ADMIN', 'USER'] as const) ?? defaults.role,
