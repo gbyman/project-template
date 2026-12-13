@@ -15,7 +15,12 @@ export function formatFileSize(bytes?: number | null): string {
     value /= 1024
     unit++
   }
-  const formatted = value >= 100 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, '')
+  let formatted = value >= 100 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, '')
+  if (Number(formatted) >= 1024 && unit < SIZE_UNITS.length - 1) {
+    // 1023.99 KB 처럼 반올림하면 1024 가 되는 값은 다음 단위로
+    formatted = '1'
+    unit++
+  }
   return `${formatted} ${SIZE_UNITS[unit]}`
 }
 

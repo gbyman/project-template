@@ -1,3 +1,4 @@
+import { CanceledError } from 'axios'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { http as mock, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +47,11 @@ describe('toApiError', () => {
   it('maps timeout and network errors', () => {
     expect(toApiError(new AxiosError('timeout', 'ECONNABORTED')).code).toBe('TIMEOUT')
     expect(toApiError(new AxiosError('down', 'ERR_NETWORK')).code).toBe('NETWORK')
+  })
+
+  /** 사용자가 취소한 요청(AbortController)은 "서버에 연결할 수 없습니다"가 아니다 */
+  it('maps a cancelled request to CANCELED, not NETWORK', () => {
+    expect(toApiError(new CanceledError())).toMatchObject({ status: 0, code: 'CANCELED' })
   })
 
   it('returns ApiError as-is and wraps unknown errors', () => {

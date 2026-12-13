@@ -263,3 +263,48 @@ describe('dateParam', () => {
     expect(dateParam(new URLSearchParams(query), 'to', 'DEFAULT')).toBe(expected)
   })
 })
+
+/** parse 를 주지 않은 화면 - 기본값이 없는 조건은 타입을 모른다 */
+function DefaultParseProbe() {
+  const { form, setForm, search, onSearch } = useListSearch<{ enabled?: boolean; from?: string; to?: string }>(() => ({
+    enabled: undefined,
+    from: '',
+    to: '',
+  }))
+  return (
+    <form onSubmit={onSearch}>
+      <button type="button" onClick={() => setForm((f) => ({ ...f, from: '2026-12-10', to: '2026-12-01' }))}>
+        거꾸로 된 기간
+      </button>
+      <button type="submit">조회</button>
+      <p data-testid="form">{JSON.stringify(form)}</p>
+      <p data-testid="search">{JSON.stringify({ enabled: search.enabled, type: typeof search.enabled, from: search.from })}</p>
+    </form>
+  )
+}
+
+describe('useListSearch default parse', () => {
+  /** 'false' 문자열은 참으로 취급된다 - URL 의 true/false 는 boolean 으로 복원 */
+  it('restores true/false from the URL as booleans when the default is undefined', () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<DefaultParseProbe />} />
+      </Routes>,
+      { route: '/list?enabled=false' },
+    )
+    expect(screen.getByTestId('search')).toHaveTextContent('"enabled":false,"type":"boolean"')
+  })
+
+  /** 시작일이 종료일보다 늦으면 화면이 오류를 보이고, 조회는 하지 않는다 */
+  it('does not search when the start date is after the end date', async () => {
+    const { user } = renderWithProviders(
+      <Routes>
+        <Route path="/list" element={<DefaultParseProbe />} />
+      </Routes>,
+      { route: '/list' },
+    )
+    await user.click(screen.getByRole('button', { name: '거꾸로 된 기간' }))
+    await user.click(screen.getByRole('button', { name: '조회' }))
+    expect(screen.getByTestId('search')).toHaveTextContent('"from":""')
+  })
+})

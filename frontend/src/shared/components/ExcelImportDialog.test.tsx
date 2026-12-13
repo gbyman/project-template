@@ -64,4 +64,26 @@ describe('ExcelImportDialog', () => {
     expect(screen.getByRole('button', { name: '업로드' })).toBeDisabled()
     expect(onImport).not.toHaveBeenCalled()
   })
+
+  /** 가져오는 중에는 닫을 수 없다 - 닫았다 다시 열면 늦게 온 결과가 새 화면에 섞인다 */
+  it('cannot be closed while an import is running', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    let finish: (v: { importedCount: number; errors: [] }) => void = () => {}
+    const onImport = vi.fn(() => new Promise<{ importedCount: number; errors: [] }>((resolve) => (finish = resolve)))
+    render(<ExcelImportDialog open onOpenChange={onOpenChange} onImport={onImport} />)
+
+    await user.upload(
+      screen.getByLabelText('엑셀 파일 선택'),
+      new File(['x'], 'a.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    )
+    await user.click(screen.getByRole('button', { name: '업로드' }))
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+
+    finish({ importedCount: 1, errors: [] })
+    expect(await screen.findByText('1건의 데이터를 정상적으로 업로드했습니다.')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })

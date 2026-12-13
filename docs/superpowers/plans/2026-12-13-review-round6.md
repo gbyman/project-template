@@ -37,13 +37,13 @@
 - [x] C1 IdleTimeoutDialog Esc 로 닫으면 로그아웃 (extendedRef 제거)
 - [x] C2 로그아웃한 탭이 다른 탭 로그인을 따라가지 않음
 - [x] C3 authSync: BroadcastChannel 제거, localStorage storage 이벤트만, 형식 하나로
-- [ ] C4 stream.ts 401 시 이미 갱신된 토큰 재사용
-- [ ] C5 client.ts 취소된 요청이 NETWORK 오류로
-- [ ] C6 ExcelImportDialog 가져오기 중 닫기
-- [ ] C7 AccessReasonDialog / ResetPasswordDialog zod 검증
-- [ ] C8 useListSearch 기본값 없는 boolean 'false' 문자열
-- [ ] C9 useListSearch from > to 조회
-- [ ] C10 formatFileSize 1024 KB
+- [x] C4 stream.ts 401 시 이미 갱신된 토큰 재사용
+- [x] C5 client.ts 취소된 요청이 NETWORK 오류로
+- [x] C6 ExcelImportDialog 가져오기 중 닫기
+- [x] C7 AccessReasonDialog / ResetPasswordDialog zod 검증 → 보류: 사유·비밀번호 검증은 서버 한 곳(PR #7)으로 모은 설계, 기존 테스트가 이를 고정
+- [x] C8 useListSearch 기본값 없는 boolean 'false' 문자열
+- [x] C9 useListSearch from > to 조회
+- [x] C10 formatFileSize 1024 KB
 
 ## D. /simplify (MySQL 구조)
 - [ ] D1 마이그레이션 두 벌 → CI/테스트에서 스키마 일치 검사
