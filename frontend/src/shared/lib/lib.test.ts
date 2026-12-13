@@ -33,7 +33,6 @@ describe('utils', () => {
     for (const id of ids) expect(id).toMatch(/^[a-zA-Z0-9]{16}$/)
   })
 
-
   it('cn resolves conflicting tailwind classes (last wins)', () => {
     expect(cn('px-2 text-sm', { hidden: false }, 'px-4')).toBe('text-sm px-4')
   })
