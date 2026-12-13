@@ -1,6 +1,7 @@
 package com.project.template.sample.notice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -13,8 +14,10 @@ import java.util.stream.IntStream;
 import com.project.template.IntegrationTestBase;
 import com.project.template.batch.BatchJobRunner;
 import com.project.template.common.api.PageQuery;
+import com.project.template.common.exception.BusinessException;
 import com.project.template.common.util.ParallelUtils;
 import com.project.template.sample.notice.domain.NoticeCategory;
+import com.project.template.sample.notice.domain.NoticeErrorCode;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeCreateRequest;
 import com.project.template.sample.notice.dto.NoticeDtos.NoticeSearchCondition;
 import com.project.template.sample.notice.service.NoticeService;
@@ -118,6 +121,13 @@ class NoticeIntegrationTest extends IntegrationTestBase {
                 "SELECT archived FROM notice WHERE title = 'old'", Boolean.class)).isTrue();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT archived FROM notice WHERE title = 'old-pinned'", Boolean.class)).isFalse();
+    }
+
+    @Test
+    void viewingAMissingNoticeIsNotFound() {
+        assertThatThrownBy(() -> noticeService.getAndIncreaseView(Long.MAX_VALUE))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(NoticeErrorCode.NOTICE_NOT_FOUND));
     }
 
     @Test

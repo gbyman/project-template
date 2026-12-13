@@ -10,7 +10,7 @@ import { toSorting, withSorting } from '@/shared/components/data-table/sorting'
 interface Options<T> {
   /** 첫 페이지 상태. sort 가 있으면 정렬 가능한 표가 된다 (정렬을 풀면 이 컬럼 내림차순) */
   page?: PageParams
-  /** 검색 버튼을 누를 때 폼 값 정리 (예: 공백 trim) */
+  /** 검색 버튼을 누를 때 폼 값 정리. 문자열 조건의 앞뒤 공백은 이 훅이 먼저 뗀다 - 그 밖의 정리가 필요할 때만 지정 */
   normalize?: (form: T) => T
   /** URL 쿼리 → 검색 조건 복원 (boolean·enum 등 커스텀 파싱이 필요할 때 지정) */
   parse?: (params: URLSearchParams, defaults: T) => T
@@ -22,12 +22,12 @@ const FIRST_PAGE: PageParams = { page: 0, size: 20 }
 const RESERVED_PAGE_KEYS = new Set(['page', 'size', 'sort', 'direction'])
 
 /** URL 쿼리에서 허용된 enum 값만 복원한다 */
-export function parseEnumParam<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
+function parseEnumParam<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
   return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : undefined
 }
 
 /** URL 쿼리에서 boolean 값을 복원한다 ('true' | 'false') */
-export function parseBooleanParam(value: string | null): boolean | undefined {
+function parseBooleanParam(value: string | null): boolean | undefined {
   if (value === 'true') return true
   if (value === 'false') return false
   return undefined
@@ -35,7 +35,7 @@ export function parseBooleanParam(value: string | null): boolean | undefined {
 
 /**
  * parse 옵션용: URL 에 key 가 없으면 기본값, 있으면 그 값 (빈 값·허용되지 않은 값은 "전체" = undefined).
- * `parseEnumParam(...) ?? defaults.x` 로 쓰면 "전체"로 비운 조건이 기본값으로 되돌아간다.
+ * (`?? defaults.x` 로 기본값을 채우면 "전체"로 비운 조건이 기본값으로 되돌아간다.)
  */
 export function enumParam<T extends string>(
   params: URLSearchParams,
@@ -101,6 +101,11 @@ function parsePageParams(params: URLSearchParams, defaults: PageParams): PagePar
   const direction: 'ASC' | 'DESC' =
     rawDir === 'ASC' || rawDir === 'DESC' ? rawDir : (defaults.direction ?? 'DESC')
   return { page, size, sort, direction }
+}
+
+/** 문자열 조건의 앞뒤 공백을 뗀다 (공백만 친 검색어 = 조건 없음) */
+function trimStrings<T extends object>(form: T): T {
+  return Object.fromEntries(Object.entries(form).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as T
 }
 
 function buildSearchParams<T extends object>(
@@ -190,7 +195,8 @@ export function useListSearch<T extends object>(
 
   const onSearch = (e?: SubmitEvent) => {
     e?.preventDefault()
-    const next = normalize ? normalize(form) : form
+    const trimmed = trimStrings(form)
+    const next = normalize ? normalize(trimmed) : trimmed
     // 시작일 > 종료일이면 조회하지 않는다 (DateRangeFields 가 칸 아래에 오류를 보인다)
     const range = next as { from?: unknown; to?: unknown }
     if (typeof range.from === 'string' && typeof range.to === 'string' && dateRangeError(range.from, range.to)) return

@@ -73,7 +73,6 @@ export default function UserAdminPage() {
     () => INITIAL_SEARCH,
     {
       page: USER_PAGE,
-      normalize: (f) => ({ ...f, keyword: f.keyword?.trim() }),
       parse: parseUserSearch,
       listKey: userAdminKeys.lists(),
     },

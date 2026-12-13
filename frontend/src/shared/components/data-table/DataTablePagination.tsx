@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
-import { formatNumber } from '@/shared/lib/utils'
+import { formatNumber } from '@/shared/lib/format'
 import { PAGE_SIZE_OPTIONS } from './pageSize'
 
 interface Props {

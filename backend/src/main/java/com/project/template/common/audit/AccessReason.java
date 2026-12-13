@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import com.project.template.common.exception.BusinessException;
 import com.project.template.common.exception.CommonErrorCode;
 import com.project.template.common.util.ControlChars;
+import com.project.template.common.util.Texts;
 
 /**
  * 개인정보 다운로드 사유 - {@code X-Access-Reason} 헤더 (프론트가 encodeURIComponent 로 보낸다. 헤더는 ASCII 만 안전).
@@ -29,7 +30,7 @@ public final class AccessReason {
         if (reason == null || reason.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, FIELD, MISSING_MESSAGE);
         }
-        if (reason.codePointCount(0, reason.length()) > MAX_LENGTH) {
+        if (Texts.length(reason) > MAX_LENGTH) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT, FIELD, TOO_LONG_MESSAGE);
         }
         return reason;

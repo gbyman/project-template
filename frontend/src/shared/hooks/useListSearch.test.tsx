@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Route, Routes, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { booleanParam, dateParam, enumParam, parseBooleanParam, parseEnumParam, useListSearch } from './useListSearch'
+import { booleanParam, dateParam, enumParam, useListSearch } from './useListSearch'
 
 interface DemoSearch {
   keyword: string
@@ -17,11 +17,10 @@ const PAGE = { page: 0, size: 20, sort: 'createdAt', direction: 'DESC' as const 
 function ListProbe() {
   const { form, setForm, search, pageParams, onSearch, onReset, tableProps } = useListSearch(() => INITIAL, {
     page: PAGE,
-    normalize: (f) => ({ ...f, keyword: f.keyword.trim() }),
     parse: (params, defaults) => ({
       keyword: params.get('keyword') ?? defaults.keyword,
-      role: parseEnumParam(params.get('role'), ['ADMIN', 'USER'] as const) ?? defaults.role,
-      enabled: parseBooleanParam(params.get('enabled')) ?? defaults.enabled,
+      role: enumParam(params, 'role', ['ADMIN', 'USER'] as const, defaults.role),
+      enabled: booleanParam(params, 'enabled', defaults.enabled),
     }),
   })
 

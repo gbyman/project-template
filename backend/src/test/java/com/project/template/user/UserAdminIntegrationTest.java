@@ -367,4 +367,28 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].loginId").value(org.hamcrest.Matchers.contains(tag + "a_b")));
     }
+
+    @Test
+    void keywordSearchIgnoresSurroundingWhitespace() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        String tag = uniqueId("ws");
+        createUser(tag + "user", UserRole.USER, DEFAULT_PASSWORD);
+
+        mvc.perform(get("/api/admin/users").param("keyword", "  " + tag + "user  ").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].loginId").value(org.hamcrest.Matchers.contains(tag + "user")));
+    }
+
+    @Test
+    void blankOrPaddedLoginIdInThePathIsNotTrimmedAway() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        User target = createUser(UserRole.USER);
+
+        // 검색 조건만 공백을 정리한다 - 경로의 아이디는 그대로 찾아 없는 사용자로 답한다 (500 이 아니라)
+        mvc.perform(post("/api/admin/users/{loginId}/disable", " ").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/users/{loginId}/disable", " " + target.getLoginId() + " ")
+                        .header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound());
+    }
 }
