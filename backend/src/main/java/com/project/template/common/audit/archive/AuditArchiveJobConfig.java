@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 class AuditArchiveJobConfig {
 
     static final String JOB_NAME = "auditArchiveJob";
-    private static final String THROUGH_ID = "throughId";
+    private static final String RUN = "auditArchiveRun";
 
     @Bean
     @ConditionalOnProperty(name = "app.audit-archive.store", havingValue = "directory", matchIfMissing = true)
@@ -52,12 +52,12 @@ class AuditArchiveJobConfig {
         var step = new StepBuilder("auditArchiveStep", repository)
                 .tasklet((contribution, context) -> {
                     var chunk = context.getStepContext();
-                    Long throughId = (Long) chunk.getAttribute(THROUGH_ID);
-                    if (throughId == null) {
-                        throughId = mapper.latestId();
-                        chunk.setAttribute(THROUGH_ID, throughId);
+                    var run = (AuditArchiveExport.Run) chunk.getAttribute(RUN);
+                    if (run == null) {
+                        run = export.start(mapper.latestId());
+                        chunk.setAttribute(RUN, run);
                     }
-                    return export.exportNext(throughId, properties.auditArchive().rowsPerFile())
+                    return run.exportNext(properties.auditArchive().rowsPerFile())
                             ? RepeatStatus.CONTINUABLE : RepeatStatus.FINISHED;
                 }, transactionManager)
                 .transactionAttribute(transaction)
