@@ -1,7 +1,7 @@
 import type { paths } from '@/shared/api/schema'
+import { API } from '@/shared/api/endpoints'
 
-export const USER_ADMIN_PATH = '/api/admin/users'
-type UserListEnvelope = paths[typeof USER_ADMIN_PATH]['get']['responses'][200]['content']['application/json']
+type UserListEnvelope = paths[typeof API.admin.users.list]['get']['responses'][200]['content']['application/json']
 export type UserList = NonNullable<UserListEnvelope['data']>
 export type UserRow = UserList['content'][number]
 export type UserRole = UserRow['role']

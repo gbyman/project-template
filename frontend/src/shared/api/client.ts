@@ -2,6 +2,7 @@ import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestCo
 import { env } from '@/shared/config/env'
 import { newTraceId } from '@/shared/lib/utils'
 import { useAuthStore, type TokenResponse } from '@/shared/auth/authStore'
+import { API } from './endpoints'
 import {
   ApiError,
   apiErrorFromBody,
@@ -79,7 +80,7 @@ export function refreshAccessToken(): Promise<string> {
   if (loggedOut) return Promise.reject(sessionEnded())
   if (pendingRefresh?.epoch === sessionEpoch) return pendingRefresh.promise
 
-  const promise = postWithoutToken<TokenResponse>('/api/auth/refresh')
+  const promise = postWithoutToken<TokenResponse>(API.auth.refresh)
     .then((data) => {
       assertCurrentSession(sessionEpoch)
       useAuthStore.getState().setSession(data.accessToken, data.user, { refresh: true })

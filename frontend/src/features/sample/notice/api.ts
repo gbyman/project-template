@@ -1,5 +1,6 @@
 import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/api/client'
+import { API } from '@/shared/api/endpoints'
 import type { PageParams, PageResponse } from '@/shared/api/types'
 import { useInvalidatingMutation } from '@/shared/api/query'
 import { rangeParams } from '@/shared/lib/date'
@@ -23,7 +24,7 @@ export const noticeKeys = {
 export function useNoticeList(search: NoticeSearch, page: PageParams) {
   return useQuery({
     queryKey: noticeKeys.list(search, page),
-    queryFn: () => api.get<PageResponse<NoticeRow>>('/api/notices', { params: rangeParams({ ...search, ...page }) }),
+    queryFn: () => api.get<PageResponse<NoticeRow>>(API.sample.notices.list, { params: rangeParams({ ...search, ...page }) }),
     placeholderData: keepPreviousData,
   })
 }
@@ -31,7 +32,7 @@ export function useNoticeList(search: NoticeSearch, page: PageParams) {
 export function useNoticeDetail(id: number | null) {
   return useQuery({
     queryKey: noticeKeys.detail(id ?? 0),
-    queryFn: () => api.get<NoticeDetail>(`/api/notices/${id}`),
+    queryFn: () => api.get<NoticeDetail>(API.sample.notices.detail(id!)),
     enabled: id != null,
   })
 }
@@ -39,17 +40,17 @@ export function useNoticeDetail(id: number | null) {
 export function useNoticeStats() {
   return useQuery({
     queryKey: noticeKeys.stats(),
-    queryFn: () => api.get<NoticeCategoryStat[]>('/api/notices/stats'),
+    queryFn: () => api.get<NoticeCategoryStat[]>(API.sample.notices.stats),
   })
 }
 
 export function useCreateNotice() {
-  return useInvalidatingMutation(noticeKeys.all, (form: NoticeForm) => api.post<number>('/api/notices', form))
+  return useInvalidatingMutation(noticeKeys.all, (form: NoticeForm) => api.post<number>(API.sample.notices.create, form))
 }
 
 export function useUpdateNotice() {
   return useInvalidatingMutation(noticeKeys.all, ({ id, form }: { id: number; form: NoticeForm }) =>
-    api.put<void>(`/api/notices/${id}`, form),
+    api.put<void>(API.sample.notices.update(id), form),
   )
 }
 
@@ -57,7 +58,7 @@ export function useUpdateNotice() {
 export function useDeleteNotice() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => api.delete<void>(`/api/notices/${id}`),
+    mutationFn: (id: number) => api.delete<void>(API.sample.notices.delete(id)),
     onSuccess: (_data, id) => {
       const deleted = hashKey(noticeKeys.detail(id))
       return qc.invalidateQueries({ queryKey: noticeKeys.all, predicate: (q) => q.queryHash !== deleted })
@@ -66,5 +67,5 @@ export function useDeleteNotice() {
 }
 
 export function downloadNoticeExcel(search: NoticeSearch) {
-  return downloadFile('/api/notices/excel', rangeParams(search), 'notices.xlsx')
+  return downloadFile(API.sample.notices.excel, rangeParams(search), 'notices.xlsx')
 }

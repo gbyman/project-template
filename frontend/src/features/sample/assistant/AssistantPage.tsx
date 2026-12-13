@@ -8,9 +8,8 @@ import { FormField } from '@/shared/components/FormField'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Textarea } from '@/shared/ui/input'
+import { API } from '@/shared/api/endpoints'
 import { useSseStream } from '@/shared/hooks/useSseStream'
-
-const CHAT_PATH = '/api/assistant/chat'
 
 /** BE ChatRequest(@NotBlank @Size(max = 4000)) 와 같은 규칙 */
 const schema = z.object({
@@ -36,7 +35,7 @@ export default function AssistantPage() {
   }, [promptError, setError])
 
   const onSubmit = (values: FormValues) => {
-    void start(CHAT_PATH, { prompt: values.prompt })
+    void start(API.sample.assistant.chat, { prompt: values.prompt })
   }
 
   return (

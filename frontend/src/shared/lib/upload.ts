@@ -1,4 +1,5 @@
 import { http } from '@/shared/api/client'
+import { API } from '@/shared/api/endpoints'
 import type { ApiResponse } from '@/shared/api/types'
 import { formatFileSize } from './format'
 
@@ -64,7 +65,7 @@ export function validateUploadFile(
 /** 공통 파일 업로드 헬퍼 (백엔드 POST /api/files, 진행률·취소·401 refresh 지원) */
 export async function uploadFile<T = UploadedFile>(
   file: File,
-  { url = '/api/files', fieldName = 'file', onProgress, signal }: UploadOptions = {},
+  { url = API.files.upload, fieldName = 'file', onProgress, signal }: UploadOptions = {},
 ): Promise<T> {
   const formData = new FormData()
   formData.append(fieldName, file)
