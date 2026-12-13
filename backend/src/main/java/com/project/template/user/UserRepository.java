@@ -15,7 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByLoginId(String loginId);
 
-    boolean existsByLoginId(String loginId);
+    /** 아이디 중복 확인 - 대소문자만 다른 아이디도 중복 (uk_users_login_id_lower) */
+    boolean existsByLoginIdIgnoreCase(String loginId);
 
     boolean existsByRoleAndEnabledTrue(UserRole role);
 

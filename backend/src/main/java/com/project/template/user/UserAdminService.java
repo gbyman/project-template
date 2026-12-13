@@ -76,7 +76,7 @@ public class UserAdminService {
     @Transactional
     public Long create(UserCreateRequest request) {
         User actor = activeAdminGuard.require();
-        if (userRepository.existsByLoginId(request.loginId())) {
+        if (userRepository.existsByLoginIdIgnoreCase(request.loginId())) {
             throw duplicateLoginId();
         }
         PasswordPolicy.require(request.password(), request.loginId(), "password");
@@ -86,7 +86,7 @@ public class UserAdminService {
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            throw duplicateLoginId();   // 동시에 같은 아이디로 등록 → uk_users_login_id (다른 unique 제약은 없다)
+            throw duplicateLoginId();   // 동시에 같은 아이디로 등록 → uk_users_login_id(_lower) (다른 unique 제약은 없다)
         }
         log.info("[User] created loginId={} role={} by={}", user.getLoginId(), user.getRole(), actor.getLoginId());
         return user.getId();

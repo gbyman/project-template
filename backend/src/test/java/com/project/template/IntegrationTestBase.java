@@ -30,7 +30,7 @@ public abstract class IntegrationTestBase {
 
     @ServiceConnection
     static final JdbcDatabaseContainer<?> DATABASE = Boolean.getBoolean("test.mysql")
-            ? new MySQLContainer("mysql:8.4").withCommand("--log-bin-trust-function-creators=ON", "--collation-server=utf8mb4_0900_as_cs")
+            ? new MySQLContainer("mysql:8.4").withCommand("--log-bin-trust-function-creators=ON")
             : new PostgreSQLContainer("postgres:17-alpine");
 
     static {

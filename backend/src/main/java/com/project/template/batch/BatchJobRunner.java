@@ -1,8 +1,8 @@
 package com.project.template.batch;
 
+import com.project.template.common.db.DatabaseVendor;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -82,12 +82,10 @@ public class BatchJobRunner {
 
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
-            boolean mysql = "MySQL".equals(connection.getMetaData().getDatabaseProductName());
+            BatchLaunchLock lock = BatchLaunchLock.of(DatabaseVendor.of(connection.getMetaData().getDatabaseProductName()));
             boolean locked = false;
             try {
-                locked = launchLock(connection, job.getName(), mysql
-                        ? "SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256), 0)"
-                        : "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))");
+                locked = lock.tryAcquire(connection, job.getName());
                 if (!locked || !jobRepository.findRunningJobExecutions(job.getName()).isEmpty()) {
                     throw new BusinessException(BatchErrorCode.ALREADY_RUNNING);
                 }
@@ -97,8 +95,8 @@ public class BatchJobRunner {
                 try {
                     connection.rollback();
                 } finally {
-                    if (mysql && locked) {
-                        launchLock(connection, job.getName(), "SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256))");
+                    if (locked && !lock.release(connection, job.getName())) {
+                        evict(connection);
                     }
                 }
             }
@@ -109,13 +107,14 @@ public class BatchJobRunner {
         }
     }
 
-    private static boolean launchLock(Connection connection, String jobName, String sql) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, "batch-job:" + jobName);
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-                return result.getBoolean(1);
+    /** 잠금을 못 푼 연결은 풀에 돌려보내지 않는다 (세션 잠금이 남아 같은 Job 등록이 계속 막힘) */
+    private void evict(Connection connection) {
+        try {
+            if (dataSource.isWrapperFor(HikariDataSource.class)) {
+                dataSource.unwrap(HikariDataSource.class).evictConnection(connection);
             }
+        } catch (SQLException e) {
+            log.warn("[Batch] evict connection failed: {}", e.toString());
         }
     }
 

@@ -31,7 +31,7 @@ public class AdminAccountService {
             throw new AdminCommandException(
                     "이미 사용 가능한 관리자가 있습니다. 비밀번호를 잊었다면 reset-admin-password 를 사용하세요.");
         }
-        if (userRepository.existsByLoginId(loginId)) {
+        if (userRepository.existsByLoginIdIgnoreCase(loginId)) {
             throw new AdminCommandException("이미 사용 중인 아이디입니다: " + loginId);
         }
         userRepository.save(new User(loginId, passwordEncoder.encode(rawPassword), name, null, UserRole.ADMIN));

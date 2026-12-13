@@ -107,10 +107,16 @@ public class NoticeArchiveJobConfig {
                 .dataSource(dataSource)
                 .sql("""
                         UPDATE notice
-                           SET archived = true, archived_at = now(), updated_at = now(), updated_by = 'batch'
+                           SET archived = true, archived_at = ?, updated_at = ?, updated_by = 'batch'
                          WHERE id = ?
                         """)
-                .itemPreparedStatementSetter((item, ps) -> ps.setLong(1, item.id()))
+                // 시각은 앱 시계(KST)로 - DB now() 는 서버 시간대(MySQL 은 보통 UTC)를 따른다
+                .itemPreparedStatementSetter((item, ps) -> {
+                    LocalDateTime now = DateTimeUtils.now();
+                    ps.setObject(1, now);
+                    ps.setObject(2, now);
+                    ps.setLong(3, item.id());
+                })
                 .build();
     }
 
