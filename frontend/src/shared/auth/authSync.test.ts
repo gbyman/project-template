@@ -1,90 +1,63 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { broadcastAuthEvent, subscribeAuthSync } from './authSync'
 
-class FakeBroadcastChannel {
-  static channels = new Map<string, Set<FakeBroadcastChannel>>()
-  readonly name: string
-  private listeners = new Set<(event: MessageEvent) => void>()
+const KEY = 'app.auth.sync.event'
 
-  constructor(name: string) {
-    this.name = name
-    const set = FakeBroadcastChannel.channels.get(name) ?? new Set()
-    set.add(this)
-    FakeBroadcastChannel.channels.set(name, set)
-  }
-
-  addEventListener(_type: string, listener: (event: MessageEvent) => void) {
-    this.listeners.add(listener)
-  }
-
-  removeEventListener(_type: string, listener: (event: MessageEvent) => void) {
-    this.listeners.delete(listener)
-  }
-
-  postMessage(data: unknown) {
-    for (const ch of FakeBroadcastChannel.channels.get(this.name) ?? []) {
-      if (ch === this) continue
-      for (const listener of ch.listeners) {
-        listener({ data } as MessageEvent)
-      }
-    }
-  }
-
-  close() {
-    FakeBroadcastChannel.channels.get(this.name)?.delete(this)
-  }
+/** 다른 탭에서 localStorage 를 바꾼 것처럼 storage 이벤트를 보낸다 (같은 탭에는 브라우저가 보내지 않음) */
+function fromOtherTab(newValue: string | null, key = KEY) {
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
 }
 
 describe('authSync', () => {
   afterEach(() => {
-    FakeBroadcastChannel.channels.clear()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
-  it('propagates LOGOUT and USER_CHANGED across tabs via BroadcastChannel', () => {
-    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel)
+  /** 모든 브라우저가 지원하는 storage 이벤트만 쓴다 (BroadcastChannel 은 쓰지 않음) */
+  it('broadcasts through localStorage only', () => {
+    const channel = vi.fn()
+    vi.stubGlobal('BroadcastChannel', channel)
+    const writes: string[] = []
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation((key, value) => {
+      if (key === KEY) writes.push(value)
+    })
+
+    const unsubscribe = subscribeAuthSync({ onLogout: vi.fn() })
+    broadcastAuthEvent({ type: 'USER_CHANGED', userId: 7 })
+    unsubscribe()
+
+    expect(channel).not.toHaveBeenCalled()
+    expect(writes.map((w) => JSON.parse(w))).toEqual([expect.objectContaining({ type: 'USER_CHANGED', userId: 7 })])
+  })
+
+  it('delivers LOGOUT and USER_CHANGED from other tabs until unsubscribed', () => {
     const onLogout = vi.fn()
     const onUserChanged = vi.fn()
-
     const unsubscribe = subscribeAuthSync({ onLogout, onUserChanged })
-    broadcastAuthEvent({ type: 'LOGOUT' })
-    broadcastAuthEvent({ type: 'USER_CHANGED', userId: 7 })
 
+    fromOtherTab(JSON.stringify({ type: 'LOGOUT', id: 'a' }))
+    fromOtherTab(JSON.stringify({ type: 'USER_CHANGED', userId: 99, id: 'b' }))
     expect(onLogout).toHaveBeenCalledOnce()
-    expect(onUserChanged).toHaveBeenCalledWith(7)
+    expect(onUserChanged).toHaveBeenCalledWith(99)
 
     unsubscribe()
-    broadcastAuthEvent({ type: 'LOGOUT' })
+    fromOtherTab(JSON.stringify({ type: 'LOGOUT', id: 'c' }))
     expect(onLogout).toHaveBeenCalledOnce()
   })
 
-  it('receives events via storage fallback and ignores malformed payloads', () => {
-    vi.stubGlobal('BroadcastChannel', undefined)
+  it('ignores removals, malformed payloads and other keys', () => {
     const onLogout = vi.fn()
     const onUserChanged = vi.fn()
     const unsubscribe = subscribeAuthSync({ onLogout, onUserChanged })
 
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'app.auth.sync.event',
-        newValue: JSON.stringify({ type: 'USER_CHANGED', userId: 99, at: Date.now() }),
-      }),
-    )
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'app.auth.sync.event',
-        newValue: '{invalid-json',
-      }),
-    )
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'other.key',
-        newValue: JSON.stringify({ type: 'LOGOUT', at: Date.now() }),
-      }),
-    )
+    fromOtherTab(null)
+    fromOtherTab('{invalid-json')
+    fromOtherTab(JSON.stringify({ type: 'USER_CHANGED', userId: 'x' }))
+    fromOtherTab(JSON.stringify({ type: 'LOGOUT' }), 'other.key')
 
-    expect(onUserChanged).toHaveBeenCalledWith(99)
     expect(onLogout).not.toHaveBeenCalled()
+    expect(onUserChanged).not.toHaveBeenCalled()
     unsubscribe()
   })
 })

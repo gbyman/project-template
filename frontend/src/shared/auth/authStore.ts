@@ -26,7 +26,7 @@ interface AuthState {
   status: AuthStatus
   /** 명시적 로그아웃 직후 여부 — 로그아웃 후 뒤로가기 시 이전 사용자 경로가 state.from 에 남지 않게 한다 */
   loggedOut: boolean
-  /** 로그인·로그아웃 등으로 세션이 바뀌면 증가한다. 같은 세션의 토큰 갱신은 유지한다. */
+  /** 로그인·로그아웃 등으로 세션이 바뀌면 증가한다. 같은 사용자의 토큰 갱신(refresh)만 유지한다. */
   sessionEpoch: number
   setSession: (accessToken: string, user: AuthUser, options?: { refresh?: boolean }) => void
   clear: (options?: { loggedOut?: boolean }) => void
@@ -46,7 +46,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       user,
       status: 'authenticated',
       loggedOut: false,
-      sessionEpoch: options?.refresh ? s.sessionEpoch : s.sessionEpoch + 1,
+      // refresh 로 다른 사용자가 오면(다른 탭의 다른 계정 로그인) 이전 사용자로 시작한 요청을 무효로 한다
+      sessionEpoch: options?.refresh && s.user?.id === user.id ? s.sessionEpoch : s.sessionEpoch + 1,
     })),
   clear: (options) =>
     set((s) => ({

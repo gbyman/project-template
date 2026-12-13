@@ -11,8 +11,8 @@
 - [x] A4 NoticeArchiveJobConfig DB `now()` → 앱 시각(KST) 파라미터
 - [x] A5 AttachmentCleanupService confirm 소유자·TEMP 확인 없음 (+ 일괄 UPDATE, 단건 confirm 정리)
 - [x] A6 AuthService 병렬 로그인으로 잠금 우회
-- [ ] A7 한 탭 유휴 만료가 모든 탭 로그아웃 → 마지막 활동 시각 공유 (useIdleTimeout deadline + ticker 하나로 단순화)
-- [ ] A8 refresh 로 사용자가 바뀌면 sessionEpoch 증가
+- [x] A7 한 탭 유휴 만료가 모든 탭 로그아웃 → 마지막 활동 시각 공유 (useIdleTimeout deadline + ticker 하나로 단순화)
+- [x] A8 refresh 로 사용자가 바뀌면 sessionEpoch 증가
 - [ ] A9 FileUploadField 일부 실패·업로드 중 삭제·드롭·초과 파일 무시 · 같은 파일 재선택
 
 ## B. backend nit
@@ -34,9 +34,9 @@
 - [ ] B16 Texts.isBlank 추가 → AuthService·MaskingUtils·BatchParams
 
 ## C. frontend nit
-- [ ] C1 IdleTimeoutDialog Esc 로 닫으면 로그아웃 (extendedRef 제거)
-- [ ] C2 로그아웃한 탭이 다른 탭 로그인을 따라가지 않음
-- [ ] C3 authSync: BroadcastChannel 제거, localStorage storage 이벤트만, 형식 하나로
+- [x] C1 IdleTimeoutDialog Esc 로 닫으면 로그아웃 (extendedRef 제거)
+- [x] C2 로그아웃한 탭이 다른 탭 로그인을 따라가지 않음
+- [x] C3 authSync: BroadcastChannel 제거, localStorage storage 이벤트만, 형식 하나로
 - [ ] C4 stream.ts 401 시 이미 갱신된 토큰 재사용
 - [ ] C5 client.ts 취소된 요청이 NETWORK 오류로
 - [ ] C6 ExcelImportDialog 가져오기 중 닫기

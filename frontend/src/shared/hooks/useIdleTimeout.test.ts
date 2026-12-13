@@ -1,10 +1,62 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useIdleTimeout } from './useIdleTimeout'
+import { IDLE_ACTIVITY_STORAGE_KEY, useIdleTimeout } from './useIdleTimeout'
 
 describe('useIdleTimeout', () => {
   afterEach(() => {
     vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  /** 한 탭만 쓰고 다른 탭을 놔둬도, 놔둔 탭이 만료되어 모든 탭을 로그아웃시키면 안 된다 */
+  it('activity in another tab keeps this tab alive', () => {
+    vi.useFakeTimers()
+    const onTimeout = vi.fn()
+    const { result } = renderHook(() =>
+      useIdleTimeout({ enabled: true, timeoutMs: 10_000, warningMs: 3_000, onTimeout }),
+    )
+
+    for (let i = 0; i < 5; i++) {
+      act(() => {
+        vi.advanceTimersByTime(5_000)
+        localStorage.setItem(IDLE_ACTIVITY_STORAGE_KEY, String(Date.now())) // 다른 탭의 활동
+      })
+    }
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(result.current.warningOpen).toBe(false)
+    expect(onTimeout).not.toHaveBeenCalled()
+  })
+
+  it('closes this tab\'s warning when another tab extends the session', () => {
+    vi.useFakeTimers()
+    const onTimeout = vi.fn()
+    const { result } = renderHook(() =>
+      useIdleTimeout({ enabled: true, timeoutMs: 10_000, warningMs: 3_000, onTimeout }),
+    )
+    act(() => {
+      vi.advanceTimersByTime(8_000)
+    })
+    expect(result.current.warningOpen).toBe(true)
+
+    act(() => {
+      localStorage.setItem(IDLE_ACTIVITY_STORAGE_KEY, String(Date.now()))
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(result.current.warningOpen).toBe(false)
+  })
+
+  it('extend() records activity for the other tabs', () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() =>
+      useIdleTimeout({ enabled: true, timeoutMs: 10_000, warningMs: 3_000, onTimeout: vi.fn() }),
+    )
+    act(() => {
+      vi.advanceTimersByTime(8_000)
+      result.current.extend()
+    })
+    expect(Number(localStorage.getItem(IDLE_ACTIVITY_STORAGE_KEY))).toBe(Date.now())
   })
 
   it('opens warning before timeout, counts down, and triggers onTimeout', () => {
