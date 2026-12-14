@@ -74,7 +74,10 @@ def ensure_stopped(project):
 def create_backup(stack, config, destination):
     project = config["name"]
     services = config["services"]
-    mysql = services["backend"]["environment"].get("SPRING_PROFILES_INCLUDE") == "mysql"
+    vendor = services["backend"]["environment"].get("SPRING_PROFILES_INCLUDE")
+    if vendor == "oracle":
+        raise ValueError("외부 Oracle DB는 운영 환경의 백업 도구를 사용하세요.")
+    mysql = vendor == "mysql"
     service = "mysql" if mysql else "postgres"
     database = services.get(service)
     if not database:

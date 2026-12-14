@@ -9,6 +9,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.oracle.OracleContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -29,9 +30,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public abstract class IntegrationTestBase {
 
     @ServiceConnection
-    static final JdbcDatabaseContainer<?> DATABASE = Boolean.getBoolean("test.mysql")
+    static final JdbcDatabaseContainer<?> DATABASE = Boolean.getBoolean("test.oracle")
+            ? new OracleContainer("gvenzl/oracle-free:23-slim-faststart")
+            : createDefaultDatabase();
+
+    private static JdbcDatabaseContainer<?> createDefaultDatabase() {
+        return Boolean.getBoolean("test.mysql")
             ? new MySQLContainer("mysql:8.4").withCommand("--log-bin-trust-function-creators=ON")
             : new PostgreSQLContainer("postgres:17-alpine");
+    }
 
     static {
         DATABASE.start();

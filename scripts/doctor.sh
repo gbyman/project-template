@@ -108,7 +108,7 @@ check_ports() {
       db_config=''
       fail 'DB 포트 설정 확인 실패' 'docker compose config --quiet로 Compose 설정과 .env를 확인하세요.'
     elif (( daemon_ready )); then
-      read -r db_service db_port <<< "$(node -pe "JSON.parse(require('fs').readFileSync(0)).services.mysql ? 'mysql 3306' : 'postgres 5432'" <<< "$db_config")"
+      read -r db_service db_port <<< "$(node -pe "const db = JSON.parse(require('fs').readFileSync(0)).services; db.oracle ? 'oracle 1521' : db.mysql ? 'mysql 3306' : 'postgres 5432'" <<< "$db_config")"
       running_port="$(docker compose port "$db_service" "$db_port" 2>/dev/null)" || running_port=''
     fi
   fi

@@ -41,10 +41,8 @@ async function checkPort(service, port, host, hint) {
 
 async function checkDatabase(config) {
   const services = JSON.parse(config).services
-  const mysql = Boolean(services?.mysql)
-  const service = mysql ? 'mysql' : 'postgres'
-  const label = mysql ? 'MySQL' : 'PostgreSQL'
-  const target = mysql ? 3306 : 5432
+  const [service, label, target] = services?.oracle ? ['oracle', 'Oracle', 1521]
+    : services?.mysql ? ['mysql', 'MySQL', 3306] : ['postgres', 'PostgreSQL', 5432]
   const published = services?.[service]?.ports?.find(
     (port) => port.target === target && (port.protocol ?? 'tcp') === 'tcp',
   )

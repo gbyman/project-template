@@ -15,6 +15,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.Length;
 
 /**
  * [샘플 도메인] 공지사항.
@@ -34,7 +35,7 @@ public class Notice extends BaseEntity {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Column(nullable = false, columnDefinition = "text")
+    @Column(nullable = false, length = Length.LONG32)
     private String content;
 
     @Enumerated(EnumType.STRING)

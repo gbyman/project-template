@@ -13,7 +13,8 @@ package com.project.template.common.db;
  */
 public enum DatabaseVendor {
     POSTGRESQL("PostgreSQL"),
-    MYSQL("MySQL");
+    MYSQL("MySQL"),
+    ORACLE("Oracle");
 
     private final String productName;
 
@@ -32,6 +33,6 @@ public enum DatabaseVendor {
                 return vendor;
             }
         }
-        throw new IllegalStateException("지원하지 않는 DB 입니다: " + productName + " (PostgreSQL 또는 MySQL)");
+        throw new IllegalStateException("지원하지 않는 DB 입니다: " + productName + " (PostgreSQL, MySQL, Oracle)");
     }
 }

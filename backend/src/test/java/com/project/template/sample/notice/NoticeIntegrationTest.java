@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -68,14 +69,18 @@ class NoticeIntegrationTest extends IntegrationTestBase {
         assertThat(page.content()).allMatch(r -> r.category().equals("EVENT"));
     }
 
-    @Test
-    void periodSearch_isHalfOpen_fromInclusive_toExclusive() {
+    private void insertFixture(String title, boolean pinned, LocalDateTime time, String author) {
         jdbcTemplate.update("""
                 INSERT INTO notice (title, content, category, pinned, created_at, created_by, updated_at, updated_by)
-                VALUES ('period-in', 'x', 'GENERAL', false, '2001-03-01 00:00:00', 't', now(), 't'),
-                       ('period-last', 'x', 'GENERAL', false, '2001-03-31 23:59:59', 't', now(), 't'),
-                       ('period-out', 'x', 'GENERAL', false, '2001-04-01 00:00:00', 't', now(), 't')
-                """);
+                VALUES (?, 'x', 'GENERAL', ?, ?, ?, ?, ?)
+                """, title, pinned, time, author, time, author);
+    }
+
+    @Test
+    void periodSearch_isHalfOpen_fromInclusive_toExclusive() {
+        insertFixture("period-in", false, LocalDateTime.of(2001, 3, 1, 0, 0), "t");
+        insertFixture("period-last", false, LocalDateTime.of(2001, 3, 31, 23, 59, 59), "t");
+        insertFixture("period-out", false, LocalDateTime.of(2001, 4, 1, 0, 0), "t");
 
         var page = noticeService.search(
                 new NoticeSearchCondition("period-", null, LocalDate.of(2001, 3, 1), LocalDate.of(2001, 4, 1)),
@@ -107,11 +112,9 @@ class NoticeIntegrationTest extends IntegrationTestBase {
 
     @Test
     void archiveBatch_archivesOldUnpinnedNotices() {
-        jdbcTemplate.update("""
-                INSERT INTO notice (title, content, category, pinned, created_at, created_by, updated_at, updated_by)
-                VALUES ('old', 'old', 'GENERAL', false, now() - interval '400 days', 't', now(), 't'),
-                       ('old-pinned', 'old', 'GENERAL', true, now() - interval '400 days', 't', now(), 't')
-                """);
+        var old = LocalDateTime.now().minusDays(400);
+        insertFixture("old", false, old, "t");
+        insertFixture("old-pinned", true, old, "t");
 
         var result = batchJobRunner.run(noticeArchiveJob,
                 new JobParametersBuilder().addLong("retentionDays", 365L));
@@ -132,11 +135,8 @@ class NoticeIntegrationTest extends IntegrationTestBase {
 
     @Test
     void viewingKeepsTheLastEditor_andConcurrentViewsAreAllCounted() {
-        Long id = jdbcTemplate.queryForObject("""
-                INSERT INTO notice (title, content, category, pinned, created_at, created_by, updated_at, updated_by)
-                VALUES ('view-count', 'x', 'GENERAL', false, '2001-01-01 00:00:00', 'author', '2001-01-01 00:00:00', 'author')
-                RETURNING id
-                """, Long.class);
+        insertFixture("view-count", false, LocalDateTime.of(2001, 1, 1, 0, 0), "author");
+        Long id = jdbcTemplate.queryForObject("SELECT id FROM notice WHERE title = ?", Long.class, "view-count");
 
         ParallelUtils.runConcurrently(IntStream.range(0, 10).boxed().toList(), i -> noticeService.getAndIncreaseView(id), 10);
 

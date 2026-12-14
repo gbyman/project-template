@@ -50,6 +50,8 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     implementation("org.flywaydb:flyway-mysql")
     runtimeOnly("com.mysql:mysql-connector-j")
+    implementation("org.flywaydb:flyway-database-oracle")
+    runtimeOnly("com.oracle.database.jdbc:ojdbc11")
 
     // --- Batch / Scheduling ---
     implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
@@ -73,6 +75,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-mysql")
     testCompileOnly("com.mysql:mysql-connector-j")
+    testImplementation("org.testcontainers:testcontainers-oracle-free")
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor("org.projectlombok:lombok")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -116,6 +119,25 @@ tasks.register<Test>("mysqlTest") {
 tasks.bootRun {
     if (System.getenv("SPRING_PROFILES_ACTIVE").isNullOrBlank()) {
         systemProperty("spring.profiles.active", "local")
+    }
+}
+
+tasks.register<Test>("oracleTest") {
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    systemProperty("test.oracle", "true")
+    systemProperty("spring.profiles.include", "oracle")
+    filter {
+        includeTestsMatching("*UserAdminIntegrationTest")
+        includeTestsMatching("*DatabaseBehaviorIntegrationTest")
+        includeTestsMatching("*PasswordChangeIntegrationTest")
+        includeTestsMatching("*BatchRunIntegrationTest")
+        includeTestsMatching("*BatchHistoryIntegrationTest")
+        includeTestsMatching("*NoticeArchiveBatchIntegrationTest")
+        includeTestsMatching("*NoticeIntegrationTest")
+        includeTestsMatching("*AuditLogWriterIntegrationTest")
+        includeTestsMatching("*AuditLogApiIntegrationTest.verifyValidChain")
+        includeTestsMatching("*AuditLogApiIntegrationTest.targetLikeEscapesWildcards")
     }
 }
 

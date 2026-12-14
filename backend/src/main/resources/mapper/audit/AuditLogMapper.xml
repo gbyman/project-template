@@ -45,6 +45,10 @@
     </resultMap>
 
     <!-- 7240011: 감사 로그 체인 전용 advisory lock 키 (다른 기능과 겹치지 않게 고정값) -->
+    <select id="lockChain" resultType="int" databaseId="Oracle">
+        SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE
+    </select>
+
     <select id="lockChain" resultType="int" databaseId="MySQL">
         SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE
     </select>
@@ -54,7 +58,11 @@
     </select>
 
     <select id="lastHash" resultType="string">
-        SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1
+        SELECT hash FROM audit_log ORDER BY id DESC
+        <choose>
+            <when test='_databaseId == "Oracle"'>FETCH FIRST 1 ROWS ONLY</when>
+            <otherwise>LIMIT 1</otherwise>
+        </choose>
     </select>
 
     <insert id="insert">
@@ -79,7 +87,7 @@
                 AND a.result = #{q.result}
             </if>
             <if test="q.targetPattern() != null">
-                AND a.target_ids LIKE CONCAT('%', #{q.targetPattern}, '%') ESCAPE '!'
+                AND a.target_ids LIKE CONCAT(CONCAT('%', #{q.targetPattern}), '%') ESCAPE '!'
             </if>
         </where>
     </sql>
@@ -91,7 +99,10 @@
         <include refid="searchWhere"/>
          <!-- id 순서 = 시간 순서(AuditLogWriter 가 잠금 안에서 시각을 찍는다). occurred_at 을 앞에 두어 (…, occurred_at) 인덱스가 정렬·LIMIT 를 처리 -->
          ORDER BY a.occurred_at DESC, a.id DESC
-         LIMIT #{limit} OFFSET #{offset}
+         <choose>
+            <when test='_databaseId == "Oracle"'>OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY</when>
+            <otherwise>LIMIT #{limit} OFFSET #{offset}</otherwise>
+        </choose>
     </select>
 
     <select id="count" resultType="long">
@@ -130,11 +141,19 @@
     </select>
 
     <select id="archiveRows" resultMap="entryMap">
-        SELECT <include refid="entryColumns"/> FROM audit_log WHERE id &gt; #{afterId} AND id &lt;= #{throughId} ORDER BY id LIMIT #{limit}
+        SELECT <include refid="entryColumns"/> FROM audit_log WHERE id &gt; #{afterId} AND id &lt;= #{throughId} ORDER BY id
+        <choose>
+            <when test='_databaseId == "Oracle"'>FETCH FIRST #{limit} ROWS ONLY</when>
+            <otherwise>LIMIT #{limit}</otherwise>
+        </choose>
     </select>
 
     <select id="hashBefore" resultType="string">
-        SELECT hash FROM audit_log WHERE id &lt; #{id} ORDER BY id DESC LIMIT 1
+        SELECT hash FROM audit_log WHERE id &lt; #{id} ORDER BY id DESC
+        <choose>
+            <when test='_databaseId == "Oracle"'>FETCH FIRST 1 ROWS ONLY</when>
+            <otherwise>LIMIT 1</otherwise>
+        </choose>
     </select>
 
     <select id="streamRange" resultMap="entryMap" fetchSize="1000" resultOrdered="true">

@@ -14,7 +14,8 @@ enum BatchLaunchLock {
     POSTGRESQL("SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))", null),
     /** 세션 잠금 - 직접 풀어야 하고, 못 풀면 연결째 버려야 다음 등록이 막히지 않는다 */
     MYSQL("SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256), 0)",
-            "SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256))");
+            "SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256))"),
+    ORACLE(null, null);
 
     private final String acquireSql;
     private final String releaseSql;
@@ -28,10 +29,14 @@ enum BatchLaunchLock {
         return switch (vendor) {
             case POSTGRESQL -> POSTGRESQL;
             case MYSQL -> MYSQL;
+            case ORACLE -> ORACLE;
         };
     }
 
     boolean tryAcquire(Connection connection, String jobName) throws SQLException {
+        if (this == ORACLE) {
+            return tryOracleLaunchLock(connection, jobName);
+        }
         return query(connection, acquireSql, jobName);
     }
 
@@ -46,6 +51,39 @@ enum BatchLaunchLock {
         } catch (SQLException e) {
             log.warn("[Batch] launch lock release failed job={}: {}", jobName, e.toString());
             return false;
+        }
+    }
+
+    private static boolean tryOracleLaunchLock(Connection connection, String jobName) throws SQLException {
+        try (PreparedStatement lock = connection.prepareStatement(
+                "SELECT job_name FROM batch_launch_guard WHERE job_name = ? FOR UPDATE NOWAIT")) {
+            lock.setString(1, jobName);
+            try (ResultSet row = lock.executeQuery()) {
+                if (row.next()) {
+                    return true;
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO batch_launch_guard(job_name) VALUES (?)")) {
+                insert.setString(1, jobName);
+                insert.executeUpdate();
+            } catch (SQLException duplicate) {
+                if (duplicate.getErrorCode() != 1) {
+                    throw duplicate;
+                }
+            }
+            connection.commit();
+            try (ResultSet row = lock.executeQuery()) {
+                if (!row.next()) {
+                    throw new SQLException("Missing batch launch guard for " + jobName);
+                }
+                return true;
+            }
+        } catch (SQLException failure) {
+            if (failure.getErrorCode() == 54) {
+                return false;
+            }
+            throw failure;
         }
     }
 

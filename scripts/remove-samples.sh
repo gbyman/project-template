@@ -152,7 +152,7 @@ NOTICE_USERS=""
 while IFS= read -r -d '' file; do
   in_sample_dir "$file" && continue
   case "$file" in
-    "$MIGRATION_DIR"/V1__*|*/db/mysql/migration/V1__*) continue ;;
+    "$MIGRATION_DIR"/V1__*|*/db/mysql/migration/V1__*|*/db/oracle/migration/V1__*) continue ;;
     # 대소문자 무시 단어 'notice' (엔티티 매핑, 네이티브 SQL 문자열, 주석까지). 잘못 걸리면 DROP 을 건너뛸 뿐이다
     *.java | *.sql | *.xml) ;;
     *) continue ;;
@@ -165,7 +165,7 @@ while IFS= read -r -d '' file; do
 done < <(git ls-files -z -- backend/src/main)
 
 MAX_V=0
-for f in "$MIGRATION_DIR"/V*__*.sql backend/src/main/resources/db/mysql/migration/V*__*.sql; do
+for f in "$MIGRATION_DIR"/V*__*.sql backend/src/main/resources/db/mysql/migration/V*__*.sql backend/src/main/resources/db/oracle/migration/V*__*.sql; do
   [[ -e "$f" ]] || continue
   # 주 버전: V4__, V010__, V2026_12_03__, V2026.1__ → 4, 10, 2026, 2026 (10진수로 비교)
   n="$(basename "$f" | sed -n 's/^V\([0-9][0-9]*\)\([._][0-9][0-9]*\)*__.*/\1/p')"
@@ -220,6 +220,7 @@ done <<< "$MARKER_FILES"
 if [[ -z "$NOTICE_USERS" ]]; then
   printf '%s\n' "-- 샘플(공지) 테이블 삭제 - make remove-samples 가 만든 파일" "DROP TABLE IF EXISTS notice;" > "$DROP_FILE"
   cp "$DROP_FILE" "backend/src/main/resources/db/mysql/migration/$(basename "$DROP_FILE")"
+  cp "$DROP_FILE" "backend/src/main/resources/db/oracle/migration/$(basename "$DROP_FILE")"
 fi
 set +e
 

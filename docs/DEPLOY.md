@@ -61,6 +61,7 @@ make prod-up                        # 빌드 + 기동, 모두 healthy 가 될 �
 | `API_BASE_URL` | (없음) | 브라우저가 별도 출처의 API 를 호출할 때 사용하는 주소. 예 `https://api.example.com` (`/api` 는 호출 경로에 포함됨) |
 | `CORS_ALLOWED_ORIGINS` | (없음) | 별도 출처에서 API 를 호출할 때 허용할 프런트 주소. 예 `https://portal.example.com` |
 | `COMPOSE_PROFILES` | (없음) | `db`는 PostgreSQL, `mysql`은 MySQL 내장 서비스를 기동한다. [DB별 설정](DATABASES.md) |
+| `DB_VENDOR` | `postgresql` | MySQL은 `mysql`, 외부 Oracle은 `oracle`을 지정한다. [DB별 설정](DATABASES.md) |
 | `DB_NAME` | `app` | 내장 DB 이름 (바꾸면 `DB_URL` 도 같이) |
 | `APP_TITLE` | 프로젝트 이름 | 화면 타이틀 |
 | `BACKEND_IMAGE` / `FRONTEND_IMAGE` | `project-template-prod-*:latest` (VM 에서 빌드) | 사내 registry 이미지. 로컬 개발 스택의 이미지 이름과 겹치지 않게 기본값을 분리했다 |

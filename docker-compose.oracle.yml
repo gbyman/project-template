@@ -1,0 +1,31 @@
+services:
+  postgres:
+    profiles: ["postgres-only"]
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    environment:
+      ORACLE_RANDOM_PASSWORD: "yes"
+      APP_USER: ${DB_USERNAME:-fde}
+      APP_USER_PASSWORD: ${DB_PASSWORD:-fde}
+      TZ: Asia/Seoul
+    volumes:
+      - oracledata:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-1521}:1521"
+  backend:
+    environment:
+      SPRING_PROFILES_INCLUDE: oracle
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      oracle:
+        condition: service_healthy
+volumes:
+  oracledata:

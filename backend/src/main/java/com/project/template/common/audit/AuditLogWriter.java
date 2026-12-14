@@ -10,6 +10,7 @@ import com.project.template.common.util.ControlChars;
 import com.project.template.common.util.DateTimeUtils;
 import com.project.template.common.util.Texts;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -29,9 +30,12 @@ public class AuditLogWriter {
     private final AuditLogMapper mapper;
     private final AuditChain chain;
     private final TransactionTemplate tx;
+    private final boolean emptyStringsAsNull;
     private final ReentrantLock localLock = new ReentrantLock(true);
 
-    public AuditLogWriter(AuditLogMapper mapper, AuditChain chain, PlatformTransactionManager transactionManager) {
+    public AuditLogWriter(AuditLogMapper mapper, AuditChain chain, PlatformTransactionManager transactionManager,
+                          @Value("${app.audit-empty-strings-as-null:false}") boolean emptyStringsAsNull) {
+        this.emptyStringsAsNull = emptyStringsAsNull;
         this.mapper = mapper;
         this.chain = chain;
         this.tx = new TransactionTemplate(transactionManager);
@@ -68,20 +72,24 @@ public class AuditLogWriter {
         }
     }
 
-    private static AuditEvent sanitize(AuditEvent e) {
+    private AuditEvent sanitize(AuditEvent e) {
         return new AuditEvent(e.actorId(), cut(clean(e.actorLoginId()), 100), cut(clean(e.actorRole()), 20),
                 cut(clean(e.clientIp()), 45), cut(clean(e.traceId()), 64), e.action(), cut(clean(e.targetType()), 50),
                 clean(e.targetIds()), e.targetCount(),
-                sanitizeReason(e.reason()), e.result(),
-                cut(clean(e.errorCode()), 20), cut(MaskingUtils.maskAll(clean(e.detail())), MAX_DETAIL));
+                nullIfEmpty(sanitizeReason(e.reason())), e.result(),
+                cut(clean(e.errorCode()), 20), cut(nullIfEmpty(MaskingUtils.maskAll(clean(e.detail()))), MAX_DETAIL));
     }
 
-    private static String sanitizeReason(String value) {
+    private String sanitizeReason(String value) {
         return Texts.truncate(MaskingUtils.maskAll(clean(value)), AccessReason.MAX_LENGTH);
     }
 
-    private static String clean(String value) {
-        return ControlChars.strip(value);   // NUL 은 PostgreSQL 이 거부해 insert 가 실패하고 기록이 사라진다
+    private String clean(String value) {
+        return nullIfEmpty(ControlChars.strip(value));
+    }
+
+    private String nullIfEmpty(String value) {
+        return emptyStringsAsNull && "".equals(value) ? null : value;
     }
 
     /** 컬럼 길이(글자 수)에 맞춰 자른다 */
