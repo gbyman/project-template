@@ -103,6 +103,7 @@ tasks.register<Test>("mysqlTest") {
     // 운영과 같은 mysql 프로필 설정(application-mysql.yml)으로 실행한다
     systemProperty("spring.profiles.include", "mysql")
     filter {
+        includeTestsMatching("*AttachmentCleanupServiceIntegrationTest")
         includeTestsMatching("*UserAdminIntegrationTest")
         includeTestsMatching("*DatabaseBehaviorIntegrationTest")
         includeTestsMatching("*MigrationParityIntegrationTest")
@@ -128,6 +129,7 @@ tasks.register<Test>("oracleTest") {
     systemProperty("test.oracle", "true")
     systemProperty("spring.profiles.include", "oracle")
     filter {
+        includeTestsMatching("*AttachmentCleanupServiceIntegrationTest")
         includeTestsMatching("*UserAdminIntegrationTest")
         includeTestsMatching("*DatabaseBehaviorIntegrationTest")
         includeTestsMatching("*PasswordChangeIntegrationTest")

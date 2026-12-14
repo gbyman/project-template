@@ -23,10 +23,17 @@ class AttachmentCleanupServiceTest {
     void deletesFilesOnlyAfterEachBatchCommits() {
         List<String> events = new ArrayList<>();
         AttachmentRepository repository = mock(AttachmentRepository.class);
-        Attachment orphan = new Attachment("a.txt", "k1", "text/plain", 1);
+        Attachment orphan = mock(Attachment.class);
+        when(orphan.getId()).thenReturn(1L);
+        when(orphan.getStorageKey()).thenReturn("k1");
+        Attachment confirmed = mock(Attachment.class);
+        when(confirmed.getId()).thenReturn(2L);
         when(repository.findByStatusAndCreatedAtBeforeOrderByIdAsc(eq(AttachmentStatus.TEMP), any(), any(Pageable.class)))
-                .thenReturn(List.of(orphan), List.of());
-        doAnswer(inv -> events.add("rows-deleted")).when(repository).deleteAllInBatch(any());
+                .thenReturn(List.of(orphan, confirmed));
+        when(repository.deleteIfExpired(eq(1L), eq(AttachmentStatus.TEMP), any())).thenAnswer(inv -> {
+            events.add("rows-deleted");
+            return 1;
+        });
         FileStorage storage = mock(FileStorage.class);
         doAnswer(inv -> events.add("file-deleted:" + inv.getArgument(0))).when(storage).delete(anyString());
 

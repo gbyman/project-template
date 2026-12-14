@@ -59,7 +59,10 @@ public class AttachmentCleanupService {
         }
         Set<Long> unique = new HashSet<>(ids);
         unique.remove(null);
-        List<Attachment> attachments = attachmentRepository.findAllById(unique);
+        if (unique.isEmpty()) {
+            return;
+        }
+        List<Attachment> attachments = attachmentRepository.findByIdInOrderByIdAsc(unique);
         if (attachments.size() != unique.size()
                 || !attachments.stream().allMatch(a -> SecurityUtils.isOwnerOrAdmin(a.getCreatedBy()))) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND);
@@ -76,17 +79,24 @@ public class AttachmentCleanupService {
         LocalDateTime cutoff = DateTimeUtils.now().minus(retention);
         int totalDeleted = 0;
         while (true) {
-            List<String> keys = batchTransaction.execute(status -> {
+            CleanupBatch batch = batchTransaction.execute(status -> {
                 List<Attachment> orphans = attachmentRepository.findByStatusAndCreatedAtBeforeOrderByIdAsc(
                         AttachmentStatus.TEMP, cutoff, PageRequest.of(0, BATCH_SIZE));
-                attachmentRepository.deleteAllInBatch(orphans);
-                return orphans.stream().map(Attachment::getStorageKey).toList();
+                List<String> deletedKeys = orphans.stream()
+                        .filter(attachment -> attachmentRepository.deleteIfExpired(
+                                attachment.getId(), AttachmentStatus.TEMP, cutoff) == 1)
+                        .map(Attachment::getStorageKey)
+                        .toList();
+                return new CleanupBatch(orphans.size(), deletedKeys);
             });
-            keys.forEach(fileStorage::delete);
-            totalDeleted += keys.size();
-            if (keys.size() < BATCH_SIZE) {
+            batch.deletedKeys().forEach(fileStorage::delete);
+            totalDeleted += batch.deletedKeys().size();
+            if (batch.candidateCount() < BATCH_SIZE) {
                 return totalDeleted;
             }
         }
+    }
+
+    private record CleanupBatch(int candidateCount, List<String> deletedKeys) {
     }
 }
