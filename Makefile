@@ -42,8 +42,9 @@ PROD_COMPOSE = docker compose -f docker-compose.prod.yml --env-file "$(PROD_ENV)
 prod-env-check:
 	@test -f "$(PROD_ENV)" || { echo "✖ $(PROD_ENV) 가 없습니다: cp .env.prod.example $(PROD_ENV) 후 값을 채우세요 (docs/DEPLOY.md)" >&2; exit 1; }
 
-prod-config: prod-env-check ## 배포 설정 검사 (빠진 필수값이 있으면 실패, 비밀값은 출력하지 않음)
-	@$(PROD_COMPOSE) config --quiet && echo "✔ 배포 설정 OK ($(PROD_ENV))"
+prod-config: prod-env-check ## 배포 필수값과 DB 설정 일치 여부 검사
+	@set -o pipefail; $(PROD_COMPOSE) config --format json | python3 scripts/check-prod-db.py && \
+		echo "✔ 배포 설정 OK ($(PROD_ENV))"
 
 prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까지 대기 (최대 5분). registry 이미지면 PROD_BUILD=
 	@$(PROD_COMPOSE) up -d $(PROD_BUILD) --wait --wait-timeout 300 || { \

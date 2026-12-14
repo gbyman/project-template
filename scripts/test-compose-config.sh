@@ -202,13 +202,49 @@ else
 fi
 
 # make prod-config 는 설정을 검사만 하고 비밀값을 화면(또는 CI 로그)에 찍지 않는다
-OUT="$(env -i PATH="$PATH" HOME="$HOME" make -s prod-config PROD_ENV="$TMP/prod.env" 2>&1)"
+OUT="$(env -i PATH="$PATH" HOME="$HOME" make -s prod-config PROD_ENV="$TMP/prod-db.env" 2>&1)"
 STATUS=$?
 if [[ $STATUS -eq 0 && "$OUT" != *"test-jwt-secret"* && "$OUT" != *"test-aes-key"* && "$OUT" != *"test-password"* ]]; then
   pass "make prod-config does not print secrets"
 else
   fail "make prod-config does not print secrets" "exit $STATUS. $(printf '%s' "$OUT" | grep -E 'JWT_SECRET|AES_KEY|PASSWORD' | head -3)"
 fi
+
+check_db_config() {
+  local label="$1" expected="$2" vendor="$3" profiles="$4" url="$5"
+  shift 5
+  {
+    valid_prod_env | grep -v '^DB_URL='
+    printf '%s\n' "DB_VENDOR=$vendor" "COMPOSE_PROFILES=$profiles" "DB_URL=$url"
+  } > "$TMP/db-config.env"
+  OUT="$(env -i PATH="$PATH" HOME="$HOME" "$@" make -s prod-config PROD_ENV="$TMP/db-config.env" 2>&1)"
+  STATUS=$?
+  if [[ "$OUT" == *test-password* || "$OUT" == *test-jwt-secret* || "$OUT" == *test-aes-key* || "$OUT" == *url-secret* ||
+        ( -n "$url" && "$OUT" == *"$url"* ) ]]; then
+    fail "$label" "prod-config printed sensitive settings"
+  elif [[ "$expected" == ok && $STATUS -eq 0 && "$OUT" == *"배포 설정 OK"* ]]; then
+    pass "$label"
+  elif [[ "$expected" != ok && $STATUS -ne 0 && "$OUT" == *"$expected"* && "$OUT" != *"배포 설정 OK"* ]]; then
+    pass "$label"
+  else
+    fail "$label" "exit $STATUS, unexpected validation result"
+  fi
+}
+
+check_db_config "default vendor accepts external PostgreSQL" ok "" "" 'jdbc:postgresql://database.example.test/app'
+check_db_config "accepts external MySQL with a JDBC option" ok mysql "" 'jdbc:mysql://database.example.test/app?sslMode=VERIFY_IDENTITY'
+check_db_config "accepts external Oracle service URLs" ok oracle "" 'jdbc:oracle:thin:@//database.example.test:1521/FREEPDB1'
+check_db_config "accepts bundled MySQL with a custom DB_NAME and URL options" ok mysql mysql 'jdbc:mysql://mysql/customer?useCursorFetch=true' DB_NAME=customer
+check_db_config "rejects an unsupported DB_VENDOR" "DB_VENDOR는" mariadb "" 'jdbc:mariadb://database.example.test/app'
+check_db_config "rejects the wrong JDBC vendor without printing URL credentials" "JDBC 종류" oracle db 'jdbc:postgresql://postgres/app?password=url-secret'
+check_db_config "rejects an Oracle URL combined with the bundled PostgreSQL profile" "DB_VENDOR=postgresql" oracle db 'jdbc:oracle:thin:@//database.example.test:1521/FREEPDB1'
+check_db_config "rejects both bundled databases enabled" "하나만" mysql db,mysql 'jdbc:mysql://mysql:3306/app'
+check_db_config "rejects the bundled URL without its profile" "COMPOSE_PROFILES=db이 필요" postgresql "" 'jdbc:postgresql://postgres:5432/app'
+check_db_config "rejects an external host when the bundled PostgreSQL profile is active" "서비스·포트·DB 이름" postgresql db 'jdbc:postgresql://database.example.test/app'
+check_db_config "rejects the wrong bundled PostgreSQL port" "서비스·포트·DB 이름" postgresql db 'jdbc:postgresql://postgres:5544/app'
+check_db_config "rejects a DB_NAME mismatch with a shell override" "서비스·포트·DB 이름" mysql mysql 'jdbc:mysql://mysql:3306/app' DB_NAME=customer
+check_db_config "validates the effective DB_VENDOR from the shell" "JDBC 종류" postgresql "" 'jdbc:postgresql://database.example.test/app' DB_VENDOR=oracle
+check_db_config "propagates a Compose interpolation failure" "DB_URL" postgresql "" ""
 
 echo
 echo "passed: $PASSED, failed: $FAILED"
