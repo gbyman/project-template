@@ -167,9 +167,11 @@ class BatchHistoryIntegrationTest extends ApiIntegrationTestBase {
     /** 이력의 requestedBy 서브쿼리·파라미터 조회가 실행 수에 비례해 느려지지 않도록 (Spring Batch 스키마에는 인덱스가 없다) */
     @Test
     void paramsTableIsIndexedByExecutionId() {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM pg_indexes WHERE tablename = 'batch_job_execution_params' AND indexdef ILIKE '%(job_execution_id%'",
-                Integer.class);
+        String sql = Boolean.getBoolean("test.oracle")
+                ? "SELECT COUNT(*) FROM user_ind_columns WHERE table_name = 'BATCH_JOB_EXECUTION_PARAMS' "
+                    + "AND column_name = 'JOB_EXECUTION_ID' AND column_position = 1"
+                : "SELECT COUNT(*) FROM pg_indexes WHERE tablename = 'batch_job_execution_params' AND indexdef ILIKE '%(job_execution_id%'";
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class);
         assertThat(count).isGreaterThanOrEqualTo(1);
     }
 

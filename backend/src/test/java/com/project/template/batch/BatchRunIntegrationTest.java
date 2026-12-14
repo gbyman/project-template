@@ -124,14 +124,20 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
     @Test
     void overlappingRegistrationIs409EvenBeforeExecutionExists() throws Exception {
         User admin = createUser(UserRole.ADMIN);
+        boolean oracle = Boolean.getBoolean("test.oracle");
+        if (oracle) {
+            jdbcTemplate.update("MERGE INTO batch_launch_guard g USING (SELECT ? AS name FROM dual) s "
+                    + "ON (g.job_name = s.name) WHEN NOT MATCHED THEN INSERT (job_name) VALUES (s.name)", "testEchoJob");
+        }
         // 다른 서버가 같은 Job 의 등록 락을 확보했지만 아직 STARTING 행을 쓰지 않은 상태를 재현한다.
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement lock = connection.prepareStatement(
-                    Boolean.getBoolean("test.mysql")
+                    oracle ? "SELECT 1 FROM batch_launch_guard WHERE job_name = ? FOR UPDATE NOWAIT"
+                    : Boolean.getBoolean("test.mysql")
                             ? "SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':', ?), 256), 0)"
                             : "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))")) {
-                lock.setString(1, "batch-job:testEchoJob");
+                lock.setString(1, oracle ? "testEchoJob" : "batch-job:testEchoJob");
                 try (ResultSet result = lock.executeQuery()) {
                     assertThat(result.next()).isTrue();
                     assertThat(result.getBoolean(1)).isTrue();

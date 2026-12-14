@@ -69,7 +69,10 @@
           JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
         <include refid="searchWhere"/>
          ORDER BY e.JOB_EXECUTION_ID DESC
-         LIMIT #{limit} OFFSET #{offset}
+         <choose>
+            <when test='_databaseId == "Oracle"'>OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY</when>
+            <otherwise>LIMIT #{limit} OFFSET #{offset}</otherwise>
+        </choose>
     </select>
 
     <select id="count" resultType="long">

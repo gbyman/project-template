@@ -5,7 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.Statement;
-import java.sql.Timestamp;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.stream.IntStream;
 import javax.sql.DataSource;
 
 import com.project.template.IntegrationTestBase;
+import com.project.template.common.audit.mapper.AuditLogMapper;
 import com.project.template.common.util.ParallelUtils;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
@@ -23,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** audit_log 추가 전용 테이블 + HMAC 체인 쓰기 */
@@ -36,6 +39,9 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
     AuditChain chain;
 
     @Autowired
+    AuditLogMapper mapper;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -47,25 +53,22 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
     }
 
     private List<Map<String, Object>> rowsForTrace(String traceId) {
-        return jdbc.queryForList("SELECT * FROM audit_log WHERE trace_id = ? ORDER BY id", traceId);
+        return jdbc.query("SELECT * FROM audit_log WHERE trace_id = ? ORDER BY id", new ColumnMapRowMapper() {
+            @Override
+            protected Object getColumnValue(ResultSet row, int index) throws SQLException {
+                return "target_ids".equalsIgnoreCase(row.getMetaData().getColumnLabel(index))
+                        ? row.getString(index) : super.getColumnValue(row, index);
+            }
+        }, traceId);
     }
 
     private String hashBefore(long id) {
-        List<String> hashes = jdbc.queryForList(
-                "SELECT hash FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 1", String.class, id);
-        return hashes.isEmpty() ? AuditChain.GENESIS : hashes.getFirst();
+        String hash = mapper.hashBefore(id);
+        return hash == null ? AuditChain.GENESIS : hash;
     }
 
-    private static AuditLogEntry toEntry(Map<String, Object> r) {
-        Object stored = r.get("occurred_at");
-        var occurredAt = stored instanceof Timestamp timestamp ? timestamp.toLocalDateTime() : (java.time.LocalDateTime) stored;
-        return new AuditLogEntry(((Number) r.get("id")).longValue(), occurredAt,
-                r.get("actor_id") == null ? null : ((Number) r.get("actor_id")).longValue(),
-                (String) r.get("actor_login_id"), (String) r.get("actor_role"), (String) r.get("client_ip"),
-                (String) r.get("trace_id"), (String) r.get("action"), (String) r.get("target_type"),
-                (String) r.get("target_ids"), (Integer) r.get("target_count"), (String) r.get("reason"),
-                (String) r.get("result"), (String) r.get("error_code"), (String) r.get("detail"),
-                (String) r.get("prev_hash"), (String) r.get("hash"));
+    private AuditLogEntry toEntry(Map<String, Object> row) {
+        return mapper.findById(((Number) row.get("id")).longValue());
     }
 
     private long appendRow(String detail) {
@@ -95,11 +98,17 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void emptyDetailSurvivesRoundTripInTheChain() {
+        var entry = mapper.findById(appendRow(""));
+        assertThat(chain.hash(entry)).isEqualTo(entry.hash());
+    }
+
+    @Test
     void updateIsRejected() {
         long id = appendRow("update guard");
         assertThatThrownBy(() -> jdbc.update("UPDATE audit_log SET detail = 'x' WHERE id = ?", id))
                 .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
+                .rootCause().hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
     }
 
     @Test
@@ -107,14 +116,14 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
         long id = appendRow("delete guard");
         assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_log WHERE id = ?", id))
                 .isInstanceOf(DataAccessException.class)
-                .hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
+                .rootCause().hasMessageContaining("audit_log 는 추가만 할 수 있습니다");
     }
 
     @Test
     void truncateIsRejected() {
         // UUID 일부가 카드번호 패턴과 일치해 detail이 마스킹되어도 행을 찾을 수 있어야 한다.
         long id = appendRow("any-abcd1234-5678-4123-8123-abcdefabcdef");
-        assertThatThrownBy(() -> jdbc.execute("TRUNCATE audit_log"))
+        assertThatThrownBy(() -> jdbc.execute("TRUNCATE TABLE audit_log"))
                 .isInstanceOf(DataAccessException.class)
                 .rootCause()
                 .hasMessageContaining(Boolean.getBoolean("test.mysql") ? "foreign key" : "audit_log 는 추가만 할 수 있습니다 (TRUNCATE)");
@@ -172,7 +181,8 @@ class AuditLogWriterIntegrationTest extends IntegrationTestBase {
         try (Connection holder = dataSource.getConnection()) {
             holder.setAutoCommit(false);
             try (Statement st = holder.createStatement()) {
-                st.execute(Boolean.getBoolean("test.mysql") ? "SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE"
+                st.execute((Boolean.getBoolean("test.mysql") || Boolean.getBoolean("test.oracle"))
+                        ? "SELECT id FROM audit_chain_guard WHERE id = 1 FOR UPDATE"
                         : "SELECT pg_advisory_xact_lock(7240011)");
             }
             threads = IntStream.range(0, 5)

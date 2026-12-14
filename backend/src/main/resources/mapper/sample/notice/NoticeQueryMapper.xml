@@ -37,8 +37,8 @@
             <if test="cond.keyword() != null and cond.keyword() != ''">
                 <!-- 검색어의 % _ 는 글자 그대로 (SqlLike) -->
                 <bind name="keywordPattern" value="@com.project.template.common.util.SqlLike@escape(cond.keyword())"/>
-                AND (LOWER(n.title) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!'
-                     OR LOWER(n.content) LIKE CONCAT('%', LOWER(#{keywordPattern}), '%') ESCAPE '!')
+                AND (LOWER(n.title) LIKE CONCAT(CONCAT('%', LOWER(#{keywordPattern})), '%') ESCAPE '!'
+                     OR LOWER(n.content) LIKE CONCAT(CONCAT('%', LOWER(#{keywordPattern})), '%') ESCAPE '!')
             </if>
             <if test="cond.category() != null">
                 AND n.category = #{cond.category}
@@ -64,7 +64,10 @@
          ORDER BY n.pinned DESC,
                   ${sortColumn} <choose><when test="asc">ASC</when><otherwise>DESC</otherwise></choose>,
                   n.id DESC
-         LIMIT #{limit} OFFSET #{offset}
+         <choose>
+            <when test='_databaseId == "Oracle"'>OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY</when>
+            <otherwise>LIMIT #{limit} OFFSET #{offset}</otherwise>
+        </choose>
     </select>
 
     <select id="count" resultType="long">
