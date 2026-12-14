@@ -2,11 +2,18 @@ package com.project.template.common.file;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.user.User;
@@ -22,6 +29,7 @@ import com.project.template.common.util.DateTimeUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** 고아(미확정 TEMP) 첨부파일 정리 통합 테스트: 오래된 TEMP 만 삭제하고 최근 TEMP · CONFIRMED 는 유지한다 */
 class AttachmentCleanupServiceIntegrationTest extends ApiIntegrationTestBase {
@@ -34,6 +42,9 @@ class AttachmentCleanupServiceIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
     AttachmentCleanupService cleanupService;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -103,6 +114,48 @@ class AttachmentCleanupServiceIntegrationTest extends ApiIntegrationTestBase {
         cleanupService.confirm(others.getId());
 
         assertThat(statusOf(others.getId())).isEqualTo(AttachmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void keepsAttachmentConfirmedAfterCleanupSelectedIt() throws Exception {
+        signInAs(createUser(UserRole.USER));
+        Attachment confirming = upload("confirming.txt");
+        Attachment orphan = upload("orphan.txt");
+        jdbc.update("UPDATE attachment SET created_at = ? WHERE id IN (?, ?)",
+                DateTimeUtils.now().minusDays(2), confirming.getId(), orphan.getId());
+
+        CountDownLatch candidatesSelected = new CountDownLatch(1);
+        CountDownLatch resumeCleanup = new CountDownLatch(1);
+        AttachmentRepository pausedRepository = mock(AttachmentRepository.class, delegatesTo(attachmentRepository));
+        doAnswer(invocation -> {
+            var candidates = attachmentRepository.findByStatusAndCreatedAtBeforeOrderByIdAsc(
+                    invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2));
+            assertThat(candidates).extracting(Attachment::getId).contains(confirming.getId(), orphan.getId());
+            candidatesSelected.countDown();
+            assertThat(resumeCleanup.await(10, TimeUnit.SECONDS)).isTrue();
+            return candidates;
+        }).when(pausedRepository).findByStatusAndCreatedAtBeforeOrderByIdAsc(any(), any(), any());
+        var pausedCleanup = new AttachmentCleanupService(pausedRepository, fileStorage, transactionManager);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var cleanup = executor.submit(() -> pausedCleanup.cleanupOrphans(Duration.ofDays(1)));
+            try {
+                assertThat(candidatesSelected.await(10, TimeUnit.SECONDS)).isTrue();
+                cleanupService.confirm(confirming.getId());
+            } finally {
+                resumeCleanup.countDown();
+            }
+            assertThat(cleanup.get(10, TimeUnit.SECONDS)).isEqualTo(1);
+        }
+
+        assertThat(statusOf(confirming.getId())).isEqualTo(AttachmentStatus.CONFIRMED);
+        assertThat(fileStorage.load(confirming.getStorageKey()).exists()).isTrue();
+        assertThat(attachmentRepository.findById(orphan.getId())).isEmpty();
+        assertThatThrownBy(() -> fileStorage.load(orphan.getStorageKey()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.NOT_FOUND));
+        attachmentRepository.deleteById(confirming.getId());
+        fileStorage.delete(confirming.getStorageKey());
     }
 
     @Test
