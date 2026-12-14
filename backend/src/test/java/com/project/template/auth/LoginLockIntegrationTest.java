@@ -31,24 +31,15 @@ class LoginLockIntegrationTest extends ApiIntegrationTestBase {
     }
 
     @Test
-    void accountIsLockedAfterConsecutiveFailures_evenForCorrectPassword() throws Exception {
+    void lockedAccountAnswersExactlyLikeAnUnknownId_evenForCorrectPassword() throws Exception {
         User user = createUser(UserRole.USER);
         failTimes(user, MAX_FAILURES);
 
         // 잠긴 계정도 없는 아이디·틀린 비밀번호와 같은 응답 - 다르면 잠김(A102)으로 계정 존재 여부가 드러난다
-        login(user, DEFAULT_PASSWORD)
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error.code").value("A003"))
-                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
-    }
-
-    @Test
-    void lockedAccountAnswersExactlyLikeAnUnknownId() throws Exception {
-        User user = createUser(UserRole.USER);
-        failTimes(user, MAX_FAILURES);
-
         String locked = login(user, DEFAULT_PASSWORD)
                 .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("A003"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                 .andReturn().getResponse().getContentAsString();
         String unknown = login(uniqueId("nobody-"), "wrong-password")
                 .andExpect(status().isUnauthorized())

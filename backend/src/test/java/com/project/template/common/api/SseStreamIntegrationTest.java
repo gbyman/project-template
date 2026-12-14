@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.common.exception.BusinessException;
@@ -111,6 +112,38 @@ class SseStreamIntegrationTest extends ApiIntegrationTestBase {
         assertThat(result.getResponse().getContentType()).startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
         assertThat(result.getResponse().getHeader("X-Accel-Buffering")).isEqualTo("no");
         assertThat(result.getResponse().getHeader("Cache-Control")).contains("no-cache");
+    }
+
+    /** 스트림은 공용 @Async executor 가 아닌 전용 virtual thread(vt-sse-)에서 비동기로 실행된다 */
+    @Test
+    void runsOnDedicatedSseVirtualThreadExecutorWithoutBlockingRequest() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean finished = new AtomicBoolean();
+        AtomicReference<String> threadName = new AtomicReference<>();
+        AtomicBoolean isVirtual = new AtomicBoolean();
+        script.behavior = (prompt, out) -> {
+            threadName.set(Thread.currentThread().getName());
+            isVirtual.set(Thread.currentThread().isVirtual());
+            try {
+                release.await(3, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            out.accept("끝");
+            finished.set(true);
+        };
+
+        MvcResult started = mvc.perform(chat("{\"prompt\":\"q\"}", "trace-sse-exec1"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        assertThat(finished).as("요청 스레드는 스트림 작업이 끝나기를 기다리지 않고 바로 반환해야 한다").isFalse();
+        release.countDown();
+        MvcResult done = mvc.perform(asyncDispatch(started)).andExpect(status().isOk()).andReturn();
+        assertThat(done.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("event:delta").contains("event:done");
+        assertThat(isVirtual).isTrue();
+        assertThat(threadName.get()).startsWith("vt-sse-");
     }
 
     @Test

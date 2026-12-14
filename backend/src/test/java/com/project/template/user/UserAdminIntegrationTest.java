@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,12 +19,15 @@ import java.util.concurrent.TimeoutException;
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.common.util.DateTimeUtils;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -39,6 +43,9 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
 
     @Autowired
     TransactionTemplate transactionTemplate;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private User userWithLoginId(String loginId, UserRole role) {
         return userRepository.save(new User(loginId, passwordEncoder.encode(DEFAULT_PASSWORD), "이름",
@@ -390,5 +397,149 @@ class UserAdminIntegrationTest extends ApiIntegrationTestBase {
         mvc.perform(post("/api/admin/users/{loginId}/disable", " " + target.getLoginId() + " ")
                         .header(AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isNotFound());
+    }
+
+    /** 같은 사용자를 두 트랜잭션이 고칠 때(예: 본인 비밀번호 변경 vs 관리자 중지/역할 변경) 서로의 변경을 덮어쓰지 않는다 */
+    @Test
+    void ownPasswordChangeDoesNotRevertConcurrentAdminDisableAndRoleChange() {
+        User created = createUser(UserRole.USER);
+        TransactionTemplate outer = new TransactionTemplate(transactionManager);
+        TransactionTemplate adminTx = new TransactionTemplate(transactionManager);
+        adminTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        outer.executeWithoutResult(status -> {
+            User mine = userRepository.findById(created.getId()).orElseThrow();
+
+            adminTx.executeWithoutResult(s -> {
+                User target = userRepository.findById(created.getId()).orElseThrow();
+                target.disable();
+                target.changeRole(UserRole.ADMIN);
+            });
+
+            mine.changeOwnPassword("{noop}changed");
+        });
+
+        User after = userRepository.findById(created.getId()).orElseThrow();
+        assertThat(after.isEnabled()).isFalse();
+        assertThat(after.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(after.getPassword()).isEqualTo("{noop}changed");
+    }
+
+    // ---------------- 권한 변경 (PATCH /api/admin/users/{loginId}/role) ----------------
+
+    @Nested
+    class RoleChange {
+
+        private ResultActions changeRole(User actor, String loginId, String body) throws Exception {
+            return mvc.perform(patch("/api/admin/users/{loginId}/role", loginId)
+                    .header(AUTHORIZATION, bearer(actor))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body));
+        }
+
+        private ResultActions changeRole(User actor, User target, UserRole role) throws Exception {
+            return changeRole(actor, target.getLoginId(), "{\"role\":\"" + role.name() + "\"}");
+        }
+
+        private UserRole roleOf(User user) {
+            return userRepository.findById(user.getId()).orElseThrow().getRole();
+        }
+
+        private Cookie loginRefreshCookie(User user) throws Exception {
+            return refreshCookie(login(user, DEFAULT_PASSWORD).andExpect(status().isOk()).andReturn());
+        }
+
+        @Test
+        void promotesUserToAdmin() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            User target = createUser(UserRole.USER);
+            changeRole(admin, target, UserRole.ADMIN).andExpect(status().isOk());
+            assertThat(roleOf(target)).isEqualTo(UserRole.ADMIN);
+        }
+
+        @Test
+        void demotesOtherAdmin() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            User target = createUser(UserRole.ADMIN);
+            changeRole(admin, target, UserRole.USER).andExpect(status().isOk());
+            assertThat(roleOf(target)).isEqualTo(UserRole.USER);
+        }
+
+        @Test
+        void cannotDemoteSelf() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            changeRole(admin, admin, UserRole.USER)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("U003"));
+            assertThat(roleOf(admin)).isEqualTo(UserRole.ADMIN);
+        }
+
+        @Test
+        void sameRoleIsNoOpAndKeepsSessions() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            User target = createUser(UserRole.USER);
+            Cookie cookie = loginRefreshCookie(target);
+            changeRole(admin, target, UserRole.USER).andExpect(status().isOk());
+            refresh(cookie).andExpect(status().isOk());
+        }
+
+        @Test
+        void roleChangeRevokesRefreshTokens() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            User target = createUser(UserRole.USER);
+            Cookie cookie = loginRefreshCookie(target);
+            changeRole(admin, target, UserRole.ADMIN).andExpect(status().isOk());
+            refresh(cookie).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void userCannotChangeRole() throws Exception {
+            User user = createUser(UserRole.USER);
+            User target = createUser(UserRole.USER);
+            changeRole(user, target, UserRole.ADMIN).andExpect(status().isForbidden());
+            assertThat(roleOf(target)).isEqualTo(UserRole.USER);
+        }
+
+        @Test
+        void unknownUserIs404() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            changeRole(admin, "no-such-user-x", "{\"role\":\"ADMIN\"}")
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("C404"));
+        }
+
+        @Test
+        void missingRoleIs400() throws Exception {
+            User admin = createUser(UserRole.ADMIN);
+            User target = createUser(UserRole.USER);
+            changeRole(admin, target.getLoginId(), "{}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("C001"));
+        }
+    }
+
+    // ---------------- 강등 관리자 개인정보 조회 2차 방어 (ActiveAdminGuard) ----------------
+
+    @Nested
+    class ActiveAdminGuardForPersonalData {
+
+        private String demotedAdminToken() {
+            User admin = createUser(UserRole.ADMIN);
+            String token = bearer(admin);
+            jdbcTemplate.update("UPDATE users SET role = 'USER' WHERE id = ?", admin.getId());
+            return token;
+        }
+
+        @Test
+        void demotedAdminCannotListUsers() throws Exception {
+            mvc.perform(get("/api/admin/users").header(AUTHORIZATION, demotedAdminToken()))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void demotedAdminCannotReadAuditLogs() throws Exception {
+            mvc.perform(get("/api/admin/audit-logs").header(AUTHORIZATION, demotedAdminToken()))
+                    .andExpect(status().isForbidden());
+        }
     }
 }
