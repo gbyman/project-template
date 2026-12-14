@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.project.template.ApiIntegrationTestBase;
+import com.project.template.user.UserRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,5 +45,13 @@ class LoginInputIntegrationTest extends ApiIntegrationTestBase {
 
         assertThat(body).doesNotContain(typed);
         assertThat(output.getAll()).doesNotContain(typed);
+    }
+
+    /** bcrypt 는 72바이트까지만 비교한다 - 더 긴 로그인 비밀번호도 500 이 아니라 일반 실패 */
+    @Test
+    void overlongLoginPasswordIsAnOrdinaryFailure() throws Exception {
+        login(createUser(UserRole.USER), "가".repeat(100))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("A003"));
     }
 }

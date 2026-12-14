@@ -1,5 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { IdleTimeoutDialog } from '@/shared/components/IdleTimeoutDialog'
+import { renderWithProviders } from '@/test/render'
 import { IDLE_ACTIVITY_STORAGE_KEY, useIdleTimeout } from './useIdleTimeout'
 
 describe('useIdleTimeout', () => {
@@ -146,5 +149,15 @@ describe('useIdleTimeout', () => {
     })
     expect(result.current.warningOpen).toBe(false)
     expect(onTimeout).not.toHaveBeenCalled()
+  })
+
+  /** Esc 는 "닫기"일 뿐 - 로그아웃시키면 안 된다 (작성 중 내용 손실) */
+  it('IdleTimeoutDialog Esc neither logs out nor extends', async () => {
+    const onExtend = vi.fn()
+    const onLogout = vi.fn()
+    renderWithProviders(<IdleTimeoutDialog open remainingSeconds={42} onExtend={onExtend} onLogout={onLogout} />)
+    await userEvent.keyboard('{Escape}')
+    expect(onLogout).not.toHaveBeenCalled()
+    expect(onExtend).not.toHaveBeenCalled()
   })
 })

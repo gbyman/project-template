@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import com.project.template.ApiIntegrationTestBase;
 import com.project.template.support.AuditRows;
 import com.project.template.user.User;
@@ -20,9 +23,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** 템플릿 핵심 행위의 감사 기록 - 인증 · 관리자 사용자 관리 · 개인정보 조회 · 접근 거부 */
+/** 템플릿 핵심 행위의 감사 기록 - 인증 · 관리자 사용자 관리 · 개인정보 조회 · 접근 거부 · 첨부 다운로드 · 배치 */
 class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
 
     private static final String NEW_PASSWORD = "Chg-9876!x";
@@ -167,7 +171,7 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
         User a = createUser(UserRole.ADMIN);
         User b = createUser(UserRole.ADMIN);
         String bToken = bearer(b);
-        // API 로 강등하면 세션 버전이 올라 예전 토큰은 인증에서 401 (SessionInvalidationIntegrationTest).
+        // API 로 강등하면 세션 버전이 올라 예전 토큰은 인증에서 401 (SecurityIntegrationTest.SessionInvalidation).
         // 여기서는 DB 만 바뀐 경우의 2차 방어(ActiveAdminGuard)가 실패를 기록하는지 본다
         jdbc.update("UPDATE users SET role = 'USER' WHERE id = ?", b.getId());
 
@@ -200,12 +204,15 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
     // ---------------- 접근 거부 ----------------
 
     @Test
-    void userOnAdminUrlIsAccessDenied() throws Exception {
+    void userOnAdminUrlIsAccessDeniedOnce() throws Exception {
         User user = createUser(UserRole.USER);
         mvc.perform(get("/api/admin/users").header(AUTHORIZATION, bearer(user))).andExpect(status().isForbidden());
         assertThat(latest(AuditActions.ACCESS_DENIED, user.getLoginId()))
                 .containsEntry("result", "FAILURE").containsEntry("error_code", "A100")
                 .containsEntry("detail", "GET /api/admin/users").containsEntry("actor_role", "USER");
+        Long rows = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_login_id = ?",
+                Long.class, AuditActions.ACCESS_DENIED, user.getLoginId());
+        assertThat(rows).isEqualTo(1);
     }
 
     @Test
@@ -237,12 +244,73 @@ class AuditTrailIntegrationTest extends ApiIntegrationTestBase {
                 .containsEntry("detail", "DELETE /api/test/items/1");
     }
 
+    // ---------------- 첨부 다운로드 · 배치 ----------------
+
+    private long upload(User user) throws Exception {
+        String body = mvc.perform(multipart("/api/files")
+                        .file(new MockMultipartFile("file", "report.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8)))
+                        .header(AUTHORIZATION, bearer(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.data.id")).longValue();
+    }
+
+    private long runEcho(User admin) throws Exception {
+        String json = mvc.perform(post("/api/admin/batch/test-echo?count=2").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(json, "$.data.executionId")).longValue();
+    }
+
     @Test
-    void urlDenialIsRecordedOnlyOnce() throws Exception {
-        User user = createUser(UserRole.USER);
-        mvc.perform(get("/api/admin/users").header(AUTHORIZATION, bearer(user))).andExpect(status().isForbidden());
-        Long rows = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_login_id = ?",
-                Long.class, AuditActions.ACCESS_DENIED, user.getLoginId());
-        assertThat(rows).isEqualTo(1);
+    void fileDownloadRecorded() throws Exception {
+        User owner = createUser(UserRole.USER);
+        long id = upload(owner);
+        mvc.perform(get("/api/files/{id}", id).header(AUTHORIZATION, bearer(owner))).andExpect(status().isOk());
+        assertThat(latest(AuditActions.FILE_DOWNLOAD, owner.getLoginId()))
+                .containsEntry("target_type", "ATTACHMENT").containsEntry("target_ids", String.valueOf(id))
+                .containsEntry("result", "SUCCESS");
+    }
+
+    @Test
+    void fileDownloadNotFoundRecorded() throws Exception {
+        User owner = createUser(UserRole.USER);
+        User other = createUser(UserRole.USER);
+        long id = upload(owner);
+        mvc.perform(get("/api/files/{id}", id).header(AUTHORIZATION, bearer(other))).andExpect(status().isNotFound());
+        assertThat(latest(AuditActions.FILE_DOWNLOAD, other.getLoginId()))
+                .containsEntry("target_ids", String.valueOf(id))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "C404");
+    }
+
+    @Test
+    void batchRunRecorded() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        runEcho(admin);
+        Map<String, Object> row = latest(AuditActions.BATCH_RUN, admin.getLoginId());
+        assertThat(row).containsEntry("target_type", "BATCH_JOB").containsEntry("target_ids", "test-echo")
+                .containsEntry("result", "SUCCESS");
+        assertThat((String) row.get("detail")).contains("count=2");
+    }
+
+    @Test
+    void batchRecoverOfFinishedExecutionRecordedAsFailure() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        long id = runEcho(admin);
+        mvc.perform(post("/api/admin/batch/executions/{id}/recover", id).header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isConflict());
+        assertThat(latest(AuditActions.BATCH_RECOVER, admin.getLoginId()))
+                .containsEntry("target_type", "BATCH_EXECUTION").containsEntry("target_ids", String.valueOf(id))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "B002");
+    }
+
+    @Test
+    void batchRecoverNotFoundRecorded() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        mvc.perform(post("/api/admin/batch/executions/{id}/recover", Long.MAX_VALUE).header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound());
+        assertThat(latest(AuditActions.BATCH_RECOVER, admin.getLoginId()))
+                .containsEntry("target_ids", String.valueOf(Long.MAX_VALUE))
+                .containsEntry("result", "FAILURE").containsEntry("error_code", "C404");
     }
 }

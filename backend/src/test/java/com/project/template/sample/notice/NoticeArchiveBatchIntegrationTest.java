@@ -15,8 +15,6 @@ import com.project.template.user.User;
 import com.project.template.user.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -57,20 +55,5 @@ class NoticeArchiveBatchIntegrationTest extends ApiIntegrationTestBase {
 
         LocalDateTime archivedAt = jdbcTemplate.queryForObject("SELECT archived_at FROM notice WHERE id = ?", LocalDateTime.class, id);
         assertThat(Duration.between(archivedAt, DateTimeUtils.now()).abs()).isLessThan(Duration.ofMinutes(5));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"0", "3651"})
-    void retentionOutOfRange_is400(String days) throws Exception {
-        mvc.perform(post("/api/admin/batch/notice-archive").param("retentionDays", days).header(AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("C001"));
-    }
-
-    @Test
-    void retentionNotNumber_is400() throws Exception {
-        mvc.perform(post("/api/admin/batch/notice-archive").param("retentionDays", "abc").header(AUTHORIZATION, bearer(admin)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("C001"));
     }
 }

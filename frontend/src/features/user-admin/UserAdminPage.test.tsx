@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/shared/auth/authStore'
 import type { PageResponse } from '@/shared/api/types'
 import { renderWithProviders, testAdmin } from '@/test/render'
-import { ok, server } from '@/test/server'
+import { fail, ok, server } from '@/test/server'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
 import UserAdminPage from './UserAdminPage'
+import { UserCreateDialog } from './UserCreateDialog'
 import type { UserRow } from './types'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -113,5 +115,121 @@ describe('UserAdminPage excel download', () => {
     await waitFor(() => expect(reason).toBe(encodeURIComponent('감사 대응')))
     expect(keyword).toBe('김')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('UserCreateDialog', () => {
+  function renderCreateDialog() {
+    const onOpenChange = vi.fn()
+    const utils = renderWithProviders(<UserCreateDialog open onOpenChange={onOpenChange} />)
+    return { ...utils, onOpenChange }
+  }
+
+  it('validates login id format', async () => {
+    const { user, onOpenChange } = renderCreateDialog()
+    await user.type(screen.getByLabelText(/^아이디/), 'a b')
+    await user.type(screen.getByLabelText(/^이름/), '김')
+    await user.type(screen.getByLabelText(/^초기 비밀번호/), 'short')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+
+    expect(await screen.findByText('아이디는 영문·숫자·._- 3~50자입니다.')).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('posts a password and shows the server validation error', async () => {
+    const reason = '서버 비밀번호 규칙에 맞지 않습니다.'
+    let body: unknown
+    server.use(
+      http.post('/api/admin/users', async ({ request }) => {
+        body = await request.json()
+        return fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'password', reason }])
+      }),
+    )
+    const { user, onOpenChange } = renderCreateDialog()
+    await user.type(screen.getByLabelText(/^아이디/), 'kim01')
+    await user.type(screen.getByLabelText(/^이름/), '김')
+    await user.type(screen.getByLabelText(/^초기 비밀번호/), 'short')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(body).toMatchObject({ password: 'short' })
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('shows a duplicate login id next to the field', async () => {
+    server.use(
+      http.post('/api/admin/users', () =>
+        fail(409, 'U001', '이미 사용 중인 아이디입니다.', [{ field: 'loginId', reason: '이미 사용 중인 아이디입니다.' }]),
+      ),
+    )
+    const { user, onOpenChange } = renderCreateDialog()
+    await user.type(screen.getByLabelText(/^아이디/), 'kim01')
+    await user.type(screen.getByLabelText(/^이름/), '김')
+    await user.type(screen.getByLabelText(/^초기 비밀번호/), 'Welcome1234!')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+
+    expect(await screen.findByText('이미 사용 중인 아이디입니다.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^아이디/)).toHaveAttribute('aria-invalid', 'true')
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('posts the form and closes on success', async () => {
+    let body: unknown
+    server.use(
+      http.post('/api/admin/users', async ({ request }) => {
+        body = await request.json()
+        return ok(5, { status: 201 })
+      }),
+    )
+    const { user, onOpenChange } = renderCreateDialog()
+    await user.type(screen.getByLabelText(/^아이디/), 'kim01')
+    await user.type(screen.getByLabelText(/^이름/), '김철수')
+    await user.type(screen.getByLabelText(/^초기 비밀번호/), 'Welcome1234!')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(body).toEqual({ loginId: 'kim01', name: '김철수', role: 'USER', password: 'Welcome1234!' })
+  })
+})
+
+describe('ResetPasswordDialog', () => {
+  function renderResetDialog() {
+    const onOpenChange = vi.fn()
+    const utils = renderWithProviders(<ResetPasswordDialog loginId="kim12345678" onOpenChange={onOpenChange} />)
+    return { ...utils, onOpenChange }
+  }
+
+  it('shows the server error when the password equals the target login id', async () => {
+    const reason = '비밀번호는 아이디와 같을 수 없습니다.'
+    let body: unknown
+    server.use(
+      http.post('/api/admin/users/kim12345678/reset-password', async ({ request }) => {
+        body = await request.json()
+        return fail(400, 'C001', '입력값이 올바르지 않습니다.', [{ field: 'password', reason }])
+      }),
+    )
+    const { user, onOpenChange } = renderResetDialog()
+    await user.type(screen.getByLabelText(/^새 비밀번호/), 'kim12345678')
+    await user.click(screen.getByRole('button', { name: '초기화' }))
+
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(body).toEqual({ password: 'kim12345678' })
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('posts the new password and closes on success', async () => {
+    let body: unknown
+    server.use(
+      http.post('/api/admin/users/kim12345678/reset-password', async ({ request }) => {
+        body = await request.json()
+        return ok(null)
+      }),
+    )
+    const { user, onOpenChange } = renderResetDialog()
+    await user.type(screen.getByLabelText(/^새 비밀번호/), 'Reset1234!')
+    await user.click(screen.getByRole('button', { name: '초기화' }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(body).toEqual({ password: 'Reset1234!' })
   })
 })

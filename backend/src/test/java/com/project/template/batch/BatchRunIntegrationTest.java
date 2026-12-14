@@ -1,6 +1,7 @@
 package com.project.template.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +76,48 @@ class BatchRunIntegrationTest extends ApiIntegrationTestBase {
         execution.setStartTime(LocalDateTime.now().minusHours(1));
         jobRepository.update(execution);
         return execution;
+    }
+
+    @Test
+    void runsRegisteredJobAndRejectsUnknownJob() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        mvc.perform(post("/api/admin/batch/test-echo").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jobName").value("testEchoJob"))
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+
+        mvc.perform(post("/api/admin/batch/no-such-job").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("C404"));
+    }
+
+    @Test
+    void asyncRun_returns202AndCompletesInBackground() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        mvc.perform(post("/api/admin/batch/test-echo/async").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true));
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbcTemplate.queryForList("""
+                SELECT e.STATUS
+                  FROM BATCH_JOB_EXECUTION e
+                  JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+                  JOIN BATCH_JOB_EXECUTION_PARAMS p ON p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID
+                 WHERE i.JOB_NAME = 'testEchoJob'
+                   AND p.PARAMETER_NAME = 'requestedBy'
+                   AND p.PARAMETER_VALUE = ?
+                """, String.class, admin.getLoginId())).containsExactly("COMPLETED"));
+    }
+
+    @Test
+    void asyncRunValidatesJobAndParamsSynchronously() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
+        mvc.perform(post("/api/admin/batch/test-echo/async").param("count", "0").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("C001"));
+        mvc.perform(post("/api/admin/batch/no-such-job/async").header(AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("C404"));
     }
 
     @Test
