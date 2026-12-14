@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -61,8 +62,8 @@ class BatchHistoryIntegrationTest extends ApiIntegrationTestBase {
         return JsonPath.read(json, "$.data.content[*].id");
     }
 
-    private void setCreateTime(long executionId, String timestamp) {
-        jdbcTemplate.update("UPDATE BATCH_JOB_EXECUTION SET CREATE_TIME = CAST(? AS TIMESTAMP) WHERE JOB_EXECUTION_ID = ?",
+    private void setCreateTime(long executionId, LocalDateTime timestamp) {
+        jdbcTemplate.update("UPDATE BATCH_JOB_EXECUTION SET CREATE_TIME = ? WHERE JOB_EXECUTION_ID = ?",
                 timestamp, executionId);
     }
 
@@ -103,8 +104,8 @@ class BatchHistoryIntegrationTest extends ApiIntegrationTestBase {
     void periodIsFromInclusiveToExclusive() throws Exception {
         long inside = runEcho("1");
         long boundary = runEcho("1");
-        setCreateTime(inside, "2001-02-03 00:00:00");
-        setCreateTime(boundary, "2001-02-04 00:00:00");
+        setCreateTime(inside, LocalDateTime.of(2001, 2, 3, 0, 0));
+        setCreateTime(boundary, LocalDateTime.of(2001, 2, 4, 0, 0));
 
         String json = search("from=2001-02-03&toExclusive=2001-02-04");
         assertThat(ids(json)).containsExactly((int) inside);
@@ -115,8 +116,8 @@ class BatchHistoryIntegrationTest extends ApiIntegrationTestBase {
     void pagesResults() throws Exception {
         long a = runEcho("1");
         long b = runEcho("1");
-        setCreateTime(a, "2001-03-05 10:00:00");
-        setCreateTime(b, "2001-03-05 11:00:00");
+        setCreateTime(a, LocalDateTime.of(2001, 3, 5, 10, 0));
+        setCreateTime(b, LocalDateTime.of(2001, 3, 5, 11, 0));
         String json = search("from=2001-03-05&toExclusive=2001-03-06&page=1&size=1");
         assertThat(ids(json)).containsExactly((int) a);
         assertThat(((Number) JsonPath.read(json, "$.data.totalElements")).longValue()).isEqualTo(2);
