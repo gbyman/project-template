@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -128,13 +133,14 @@ class AttachmentCleanupServiceIntegrationTest extends ApiIntegrationTestBase {
         CountDownLatch resumeCleanup = new CountDownLatch(1);
         AttachmentRepository pausedRepository = mock(AttachmentRepository.class, delegatesTo(attachmentRepository));
         doAnswer(invocation -> {
-            var candidates = attachmentRepository.findByStatusAndCreatedAtBeforeOrderByIdAsc(
-                    invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2));
+            var candidates = attachmentRepository.findCleanupCandidates(
+                    invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2),
+                    invocation.getArgument(3), invocation.getArgument(4));
             assertThat(candidates).extracting(Attachment::getId).contains(confirming.getId(), orphan.getId());
             candidatesSelected.countDown();
             assertThat(resumeCleanup.await(10, TimeUnit.SECONDS)).isTrue();
             return candidates;
-        }).when(pausedRepository).findByStatusAndCreatedAtBeforeOrderByIdAsc(any(), any(), any());
+        }).when(pausedRepository).findCleanupCandidates(anyLong(), any(), any(), any(), any());
         var pausedCleanup = new AttachmentCleanupService(pausedRepository, fileStorage, transactionManager);
 
         try (var executor = Executors.newSingleThreadExecutor()) {
@@ -156,6 +162,39 @@ class AttachmentCleanupServiceIntegrationTest extends ApiIntegrationTestBase {
                         e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.NOT_FOUND));
         attachmentRepository.deleteById(confirming.getId());
         fileStorage.delete(confirming.getStorageKey());
+    }
+
+    @Test
+    void retriesFailedDeletesAndKeepsOtherAttachmentsMoving() throws Exception {
+        User owner = createUser(UserRole.USER);
+        signInAs(owner);
+        Attachment retry = upload("retry.txt");
+        Attachment other = upload("other.txt");
+        jdbc.update("UPDATE attachment SET created_at = ? WHERE id IN (?, ?)",
+                DateTimeUtils.now().minusDays(2), retry.getId(), other.getId());
+
+        FileStorage failingStorage = mock(FileStorage.class, delegatesTo(fileStorage));
+        doThrow(new BusinessException(CommonErrorCode.FILE_IO_ERROR))
+                .when(failingStorage).delete(retry.getStorageKey());
+        var failedCleanup = new AttachmentCleanupService(attachmentRepository, failingStorage, transactionManager);
+
+        assertThat(failedCleanup.cleanupOrphans(Duration.ofDays(1))).isEqualTo(1);
+        verify(failingStorage).delete(retry.getStorageKey());
+        assertThat(statusOf(retry.getId())).isEqualTo(AttachmentStatus.DELETE_PENDING);
+        assertThat(fileStorage.load(retry.getStorageKey()).exists()).isTrue();
+        assertThat(attachmentRepository.findById(other.getId())).isEmpty();
+        assertThatThrownBy(() -> cleanupService.confirm(retry.getId()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.NOT_FOUND));
+        mvc.perform(get("/api/files/" + retry.getId()).header("Authorization", bearer(owner)))
+                .andExpect(status().isNotFound());
+
+        // 이미 삭제 대상으로 확정된 파일은 보관 기간 설정을 늘려도 재시도한다.
+        assertThat(cleanupService.cleanupOrphans(Duration.ofDays(3))).isEqualTo(1);
+        assertThat(attachmentRepository.findById(retry.getId())).isEmpty();
+        assertThatThrownBy(() -> fileStorage.load(retry.getStorageKey()))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.NOT_FOUND));
     }
 
     @Test
