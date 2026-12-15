@@ -46,7 +46,7 @@ prod-config: prod-env-check ## 배포 필수값과 DB 설정 일치 여부 검�
 	@set -o pipefail; $(PROD_COMPOSE) config --format json | python3 scripts/check-prod-db.py && \
 		echo "✔ 배포 설정 OK ($(PROD_ENV))"
 
-prod-up: prod-env-check ## 배포 스택 빌드·기동, 모두 준비될 때까지 대기 (최대 5분). registry 이미지면 PROD_BUILD=
+prod-up: prod-config ## 배포 설정 검사 후 빌드·기동, 모두 준비될 때까지 대기 (최대 5분). registry 이미지면 PROD_BUILD=
 	@$(PROD_COMPOSE) up -d $(PROD_BUILD) --wait --wait-timeout 300 || { \
 		echo "✖ 기동 실패 또는 시간 초과. 컨테이너 상태:" >&2; \
 		$(PROD_COMPOSE) ps -a >&2; \
