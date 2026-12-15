@@ -2,7 +2,7 @@
 # =========================================================
 # Frontend image: Vite build → non-root nginx 정적 서빙 + /api reverse proxy
 #  - 환경별 값은 런타임에 env.js 로 주입 (이미지 1개로 dev/stg/prod 배포)
-#  - 폐쇄망: NODE_IMAGE/NGINX_IMAGE 를 사내 registry 로, npm registry 는 .npmrc 로 사내 Nexus 지정
+#  - 폐쇄망: NODE_IMAGE/NGINX_IMAGE 를 사내 registry 로, npm 설정은 npmrc 빌드 시크릿으로 전달
 # =========================================================
 ARG NODE_IMAGE=node:22-alpine
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.29-alpine
@@ -10,7 +10,9 @@ ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.29-alpine
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 

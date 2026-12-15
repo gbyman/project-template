@@ -30,8 +30,40 @@ tar czf node_modules.tgz node_modules
 npm cache verify && tar czf npm-cache.tgz -C ~/.npm _cacache
 #   반입 후: npm ci --offline --cache <풀어놓은 경로>
 ```
-- Nexus 의 npm proxy 가 있으면 `.npmrc` 에 `registry=https://nexus.고객사/repository/npm-group/`
+- 호스트에서 설치할 때 사내 npm 프록시 주소는 사용자 `.npmrc`에 지정한다.
 - ⚠ 개발 PC(Windows)와 빌드 서버(Linux) 아키텍처가 다르면 native binary 패키지가 달라 방법 A 불가 → 빌드 서버 기준으로 준비
+
+### Docker 빌드에서 사내 npm 레지스트리 사용
+
+빌드 환경에서 접근 가능한 사내 npm 프록시 주소를 저장소 밖의 `.npmrc`에 지정한다. 인증이 필요하면 레지스트리의 호스트와 경로에 한정해 토큰을 같은 파일에 설정한다. 빌드 시크릿은 `npm ci` 단계에만 마운트된다. [Docker 빌드 시크릿](https://docs.docker.com/build/building/secrets/)
+
+```ini
+registry=https://nexus.example.com/repository/npm-group/
+# 인증을 사용하는 경우 아래 줄을 추가하고 토큰 값을 채운다.
+# //nexus.example.com/repository/npm-group/:_authToken=
+```
+
+개발용 Compose는 `.env`의 `COMPOSE_FILE` 목록 끝에 `docker-compose.npm-registry.yml`을 추가한다. PostgreSQL 기본 구성의 예시는 아래와 같다. MySQL·Oracle을 쓰면 이미 선택한 DB용 파일도 목록에 유지한다.
+
+```dotenv
+COMPOSE_FILE=docker-compose.yml:docker-compose.npm-registry.yml
+NPMRC_FILE=/절대/경로/npmrc
+```
+
+```bash
+docker compose --profile app build --no-cache frontend
+make up
+```
+
+운영 Compose는 `.env.prod`에 `NPMRC_FILE`을 지정하고 사내 레지스트리 설정을 적용해 이미지를 빌드한 뒤 배포한다.
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.npm-registry.yml --env-file .env.prod build --no-cache frontend
+docker compose -f docker-compose.prod.yml --env-file .env.prod build backend
+make prod-up PROD_BUILD=
+```
+
+Compose 없이 빌드할 때는 `docker build --secret id=npmrc,src=/절대/경로/npmrc ./frontend`를 사용한다. 레지스트리를 처음 적용하거나 설정을 바꾼 뒤에는 `--no-cache`로 프런트엔드를 빌드해 기존 설치 레이어를 재사용하지 않게 한다. [Docker 빌드 캐시](https://docs.docker.com/build/cache/invalidation/#build-secrets)
 
 ### Docker 이미지
 ```bash

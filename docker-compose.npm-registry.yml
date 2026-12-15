@@ -1,0 +1,10 @@
+# Compose 빌드에만 사내 npm 설정을 전달한다 (docs/AIRGAP.md).
+services:
+  frontend:
+    build:
+      secrets:
+        - npmrc
+
+secrets:
+  npmrc:
+    file: ${NPMRC_FILE:?사내 npm 설정 파일의 경로를 NPMRC_FILE에 지정하세요 (docs/AIRGAP.md)}
