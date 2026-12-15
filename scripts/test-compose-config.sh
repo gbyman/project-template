@@ -246,6 +246,37 @@ check_db_config "rejects a DB_NAME mismatch with a shell override" "서비스·�
 check_db_config "validates the effective DB_VENDOR from the shell" "JDBC 종류" postgresql "" 'jdbc:postgresql://database.example.test/app' DB_VENDOR=oracle
 check_db_config "propagates a Compose interpolation failure" "DB_URL" postgresql "" ""
 
+# Render the real Compose model while intercepting commands that would start containers.
+cat > "$TMP/compose-for-up" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  config) exec docker compose -f docker-compose.prod.yml --env-file "$TEST_PROD_ENV" "$@" ;;
+  up) printf 'compose up: %s\n' "$*" ;;
+  port) printf '127.0.0.1:18080\n' ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x "$TMP/compose-for-up"
+
+OUT="$(env -i PATH="$PATH" HOME="$HOME" TEST_PROD_ENV="$TMP/prod-db.env" \
+  DB_VENDOR=oracle DB_URL=jdbc:oracle:thin:@//database.example.test:1521/FREEPDB1 \
+  make -s prod-up PROD_ENV="$TMP/prod-db.env" PROD_COMPOSE="\"$TMP/compose-for-up\"" 2>&1)"
+STATUS=$?
+if [[ $STATUS -ne 0 && "$OUT" == *"COMPOSE_PROFILES=db에는 DB_VENDOR=postgresql"* && "$OUT" != *"compose up:"* ]]; then
+  pass "prod-up stops before Compose up when DB settings disagree"
+else
+  fail "prod-up stops before Compose up when DB settings disagree" "exit $STATUS, expected the DB profile error without a Compose up call"
+fi
+
+OUT="$(env -i PATH="$PATH" HOME="$HOME" TEST_PROD_ENV="$TMP/prod-db.env" \
+  make -s prod-up PROD_ENV="$TMP/prod-db.env" PROD_COMPOSE="\"$TMP/compose-for-up\"" PROD_BUILD= 2>&1)"
+STATUS=$?
+if [[ $STATUS -eq 0 && "$OUT" == *"배포 설정 OK"*"compose up: up -d --wait --wait-timeout 300"* ]]; then
+  pass "prod-up validates before starting with PROD_BUILD empty"
+else
+  fail "prod-up validates before starting with PROD_BUILD empty" "exit $STATUS, expected successful validation followed by Compose up without a build"
+fi
+
 echo
 echo "passed: $PASSED, failed: $FAILED"
 [[ $FAILED -eq 0 ]]
