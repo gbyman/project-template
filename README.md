@@ -31,9 +31,18 @@ make init GROUP=com.acme PROJECT=portal TITLE="ACME 포털"             # 커밋
 
 ### 1-A) 전체 스택 한 번에 실행 (Docker Compose)
 
+`.env`가 없으면 `cp .env.example .env`로 만든다. PostgreSQL 17이 기본이다. Oracle을 쓰는 프로젝트는 `.env`에 아래 두 값을 지정한다.
+
+```dotenv
+COMPOSE_FILE=docker-compose.yml:docker-compose.oracle.yml
+DB_PORT=1521
+```
+
+Oracle Compose는 `FREEPDB1`에 연결하고 로컬 프로필에서 샘플 계정과 데이터를 등록한다. MySQL 설정과 외부 Oracle 운영 연결은 DB별 안내를 따른다. [프로젝트별 DB 설정](docs/DATABASES.md)
+
 ```bash
 make doctor      # Docker Compose 버전과 데몬 연결 확인
-make up          # postgres + backend + frontend 빌드·기동, 모두 healthy 될 때까지 대기 (최대 5분)
+make up          # 선택한 DB와 백엔드·프런트엔드가 준비될 때까지 대기 (최대 5분)
 make smoke       # nginx 경유 화면 · /healthz · 로그인 · 사용자 조회(DB) 확인
 make down        # 전체 중지
 ```
@@ -49,23 +58,25 @@ make down        # 전체 중지
 make doctor MODE=local      # Docker, Java/JDK, Node.js/npm과 로컬 TCP 포트 확인
 
 # 1) DB
-make db                     # postgres:17 (127.0.0.1:5432, fde/fde)
+make db                     # .env에서 선택한 DB만 기동
 
 # 2) Backend  → http://localhost:8080/swagger-ui.html
-make be                     # local profile: 로컬 계정/데이터 자동 seed
+make be                     # PostgreSQL 기본 설정
+# Oracle을 선택한 경우: SPRING_PROFILES_ACTIVE=local,oracle make be
 
-# IDE 에서 메인 클래스를 직접 실행할 때는 active profile 을 local 로 지정 (기본 프로필 없음 - 없으면 기동 실패)
+# IDE에서는 PostgreSQL이면 local, Oracle이면 local,oracle 프로필을 지정한다.
 
 # 3) Frontend → http://localhost:5173
-cd frontend && npm install && npm run dev   # 최초 설치 후에는 make fe
+npm --prefix frontend ci && make fe   # 별도 터미널에서 실행. 설치 후에는 make fe
 
-# 4) API 타입 생성 (백엔드 실행 중) → frontend/src/shared/api/schema.d.ts
+# 4) API 타입 생성 (별도 터미널에서 실행) → frontend/src/shared/api/schema.d.ts
 make gen-api
 make check-api              # 백엔드 계약과 저장된 타입 비교
 ```
 
 - `make doctor MODE=local`은 Gradle 실행용 Java 17 이상과 백엔드용 JDK 25를 확인한다. Gradle이 이미 내려받은 JDK 25도 사용할 수 있다.
 - 포트 점검은 Compose에 적용된 DB 공개 포트(PostgreSQL 5432, MySQL 3306, Oracle 1521), `SERVER_PORT`(기본 8080), Vite의 5173을 확인한다. 선택한 DB가 같은 Compose 프로젝트에서 해당 포트로 실행 중이면 통과한다.
+- 호스트에서 실행하는 Oracle 백엔드의 기본 주소는 `jdbc:oracle:thin:@//localhost:1521/FREEPDB1`이다. 개발 DB의 포트나 계정을 바꾼 경우 백엔드 실행 환경에 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 전달한다.
 - 점검에 실패하면 해결 방법과 함께 0이 아닌 종료 코드를 반환한다.
 - 운영용 `JWT_SECRET` / `AES_KEY` 는 `make secrets` 로 만든다
 - `make help` 로 전체 명령 목록을 본다
