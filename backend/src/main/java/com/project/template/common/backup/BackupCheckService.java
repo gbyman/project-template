@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 import com.project.template.common.audit.AuditLogQueryService;
+import com.project.template.common.file.AttachmentStatus;
 import com.project.template.common.file.FileStorage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,7 +22,7 @@ public class BackupCheckService {
     private final AuditLogQueryService auditLogs;
 
     public Result verify() {
-        long attachments = scan("SELECT id, storage_key, size_bytes FROM attachment", row -> {
+        long attachments = scanAttachments(row -> {
             long id = row.getLong("id");
             long size = row.getLong("size_bytes");
             try (var stream = fileStorage.load(row.getString("storage_key")).getInputStream()) {
@@ -40,9 +41,11 @@ public class BackupCheckService {
         return new Result(attachments, audit.checked());
     }
 
-    private long scan(String sql, RowCallbackHandler check) {
+    private long scanAttachments(RowCallbackHandler check) {
         return jdbc.query(connection -> {
-            var statement = connection.prepareStatement(sql);
+            // A cleanup may have deleted the file before its pending row was removed.
+            var statement = connection.prepareStatement("SELECT id, storage_key, size_bytes FROM attachment WHERE status <> ?");
+            statement.setString(1, AttachmentStatus.DELETE_PENDING.name());
             statement.setFetchSize(500);
             return statement;
         }, rows -> {

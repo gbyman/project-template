@@ -1,7 +1,11 @@
 package com.project.template.common.file;
 
+import static com.project.template.common.file.AttachmentStatus.DELETE_PENDING;
+import static com.project.template.common.file.AttachmentStatus.TEMP;
+
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -51,7 +55,7 @@ public class AttachmentCleanupService {
         }
     }
 
-    /** 없거나 다른 사람이 올린 첨부가 하나라도 있으면 404 (아무것도 확정하지 않음). 이미 확정된 본인 첨부는 그대로 둔다 */
+    /** 없거나 정리 중이거나 다른 사람이 올린 첨부가 하나라도 있으면 404 (아무것도 확정하지 않음). */
     @Transactional
     public void confirmAll(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -64,39 +68,48 @@ public class AttachmentCleanupService {
         }
         List<Attachment> attachments = attachmentRepository.findByIdInOrderByIdAsc(unique);
         if (attachments.size() != unique.size()
-                || !attachments.stream().allMatch(a -> SecurityUtils.isOwnerOrAdmin(a.getCreatedBy()))) {
+                || !attachments.stream().allMatch(a -> a.getStatus() != DELETE_PENDING
+                        && SecurityUtils.isOwnerOrAdmin(a.getCreatedBy()))) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND);
         }
         attachments.forEach(Attachment::confirm);
     }
 
     /**
-     * {@code retention} 이전에 업로드됐지만 확정되지 않은 TEMP 첨부를 DB 와 저장소에서 삭제한다. @return 삭제 건수
-     * <p>묶음마다 짧은 트랜잭션으로 행을 지우고, 커밋된 뒤에 파일을 지운다 (커밋이 실패하면 행과 파일이 함께 남는다).
+     * 오래된 임시 첨부와 이전 정리에서 남은 첨부를 삭제한다.
+     * <p>삭제 대기 상태를 커밋한 후 파일을 지우고, 성공한 항목만 DB에서 제거한다.
+     * @return 이번 실행에서 파일 삭제를 확인하고 DB 행까지 제거한 건수
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public int cleanupOrphans(Duration retention) {
         LocalDateTime cutoff = DateTimeUtils.now().minus(retention);
         int totalDeleted = 0;
+        long afterId = 0;
         while (true) {
-            CleanupBatch batch = batchTransaction.execute(status -> {
-                List<Attachment> orphans = attachmentRepository.findByStatusAndCreatedAtBeforeOrderByIdAsc(
-                        AttachmentStatus.TEMP, cutoff, PageRequest.of(0, BATCH_SIZE));
-                List<String> deletedKeys = orphans.stream()
-                        .filter(attachment -> attachmentRepository.deleteIfExpired(
-                                attachment.getId(), AttachmentStatus.TEMP, cutoff) == 1)
-                        .map(Attachment::getStorageKey)
-                        .toList();
-                return new CleanupBatch(orphans.size(), deletedKeys);
-            });
-            batch.deletedKeys().forEach(fileStorage::delete);
-            totalDeleted += batch.deletedKeys().size();
-            if (batch.candidateCount() < BATCH_SIZE) {
+            List<Attachment> candidates = attachmentRepository.findCleanupCandidates(
+                    afterId, cutoff, TEMP, DELETE_PENDING, PageRequest.of(0, BATCH_SIZE));
+            List<Attachment> pending = batchTransaction.execute(tx -> candidates.stream()
+                    .filter(a -> a.getStatus() == DELETE_PENDING
+                            || attachmentRepository.markForDeletionIfExpired(a.getId(), cutoff, TEMP, DELETE_PENDING) == 1)
+                    .toList());
+
+            List<Long> deletedIds = new ArrayList<>();
+            for (Attachment attachment : pending) {
+                try {
+                    fileStorage.delete(attachment.getStorageKey());
+                    deletedIds.add(attachment.getId());
+                } catch (RuntimeException e) {
+                    log.warn("첨부파일 삭제 실패. 다음 정리에서 재시도합니다. id={}", attachment.getId(), e);
+                }
+            }
+            if (!deletedIds.isEmpty()) {
+                totalDeleted += batchTransaction.execute(tx -> attachmentRepository.deletePending(deletedIds, DELETE_PENDING));
+            }
+            if (candidates.size() < BATCH_SIZE) {
                 return totalDeleted;
             }
+            // 삭제에 실패한 행도 건너뛰어 이번 실행의 뒤쪽 첨부는 계속 처리한다.
+            afterId = candidates.getLast().getId();
         }
-    }
-
-    private record CleanupBatch(int candidateCount, List<String> deletedKeys) {
     }
 }

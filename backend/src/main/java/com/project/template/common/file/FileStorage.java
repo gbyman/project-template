@@ -15,5 +15,6 @@ public interface FileStorage {
 
     Resource load(String storageKey);
 
+    /** 이미 없는 파일은 성공으로 처리하고, 삭제할 수 없으면 예외를 던진다. */
     void delete(String storageKey);
 }

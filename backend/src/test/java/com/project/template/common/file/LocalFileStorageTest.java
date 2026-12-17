@@ -1,6 +1,7 @@
 package com.project.template.common.file;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,18 @@ class LocalFileStorageTest {
         AppProperties app = mock(AppProperties.class);
         when(app.file()).thenReturn(new AppProperties.File(dir.toString(), extensions, Duration.ofHours(24)));
         return new LocalFileStorage(app);
+    }
+
+    @Test
+    void reportsDeleteFailureAndAcceptsAnAlreadyMissingFile(@TempDir Path dir) throws IOException {
+        LocalFileStorage storage = storage(dir, List.of("txt"));
+        Path nonEmptyDirectory = Files.createDirectory(dir.resolve("occupied"));
+        Files.createFile(nonEmptyDirectory.resolve("child.txt"));
+
+        assertThatThrownBy(() -> storage.delete("occupied"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.FILE_IO_ERROR));
+        assertThatCode(() -> storage.delete("already-missing.txt")).doesNotThrowAnyException();
     }
 
     @Test

@@ -89,7 +89,7 @@ public class LocalFileStorage implements FileStorage {
         try {
             Files.deleteIfExists(resolveSafely(storageKey));
         } catch (IOException e) {
-            log.warn("파일 삭제 실패 key={}", storageKey, e);
+            throw new BusinessException(CommonErrorCode.FILE_IO_ERROR, e);
         }
     }
 

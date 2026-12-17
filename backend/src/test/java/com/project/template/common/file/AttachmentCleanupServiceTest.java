@@ -18,9 +18,8 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 
 class AttachmentCleanupServiceTest {
 
-    /** 행 삭제가 커밋된 뒤에만 파일을 지운다 - 커밋이 실패해 행이 남으면 그 행의 파일도 남아 있어야 한다 */
     @Test
-    void deletesFilesOnlyAfterEachBatchCommits() {
+    void commitsDeletionStatusBeforeDeletingFilesAndRemovesRowsAfterward() {
         List<String> events = new ArrayList<>();
         AttachmentRepository repository = mock(AttachmentRepository.class);
         Attachment orphan = mock(Attachment.class);
@@ -28,9 +27,15 @@ class AttachmentCleanupServiceTest {
         when(orphan.getStorageKey()).thenReturn("k1");
         Attachment confirmed = mock(Attachment.class);
         when(confirmed.getId()).thenReturn(2L);
-        when(repository.findByStatusAndCreatedAtBeforeOrderByIdAsc(eq(AttachmentStatus.TEMP), any(), any(Pageable.class)))
+        when(repository.findCleanupCandidates(eq(0L), any(), eq(AttachmentStatus.TEMP),
+                eq(AttachmentStatus.DELETE_PENDING), any(Pageable.class)))
                 .thenReturn(List.of(orphan, confirmed));
-        when(repository.deleteIfExpired(eq(1L), eq(AttachmentStatus.TEMP), any())).thenAnswer(inv -> {
+        when(repository.markForDeletionIfExpired(eq(1L), any(), eq(AttachmentStatus.TEMP), eq(AttachmentStatus.DELETE_PENDING)))
+                .thenAnswer(invocation -> {
+                    events.add("rows-marked");
+                    return 1;
+                });
+        when(repository.deletePending(List.of(1L), AttachmentStatus.DELETE_PENDING)).thenAnswer(invocation -> {
             events.add("rows-deleted");
             return 1;
         });
@@ -40,7 +45,7 @@ class AttachmentCleanupServiceTest {
         AttachmentCleanupService service = new AttachmentCleanupService(repository, storage, new RecordingTxManager(events));
 
         assertThat(service.cleanupOrphans(Duration.ofHours(24))).isEqualTo(1);
-        assertThat(events).containsExactly("begin", "rows-deleted", "commit", "file-deleted:k1");
+        assertThat(events).containsExactly("begin", "rows-marked", "commit", "file-deleted:k1", "begin", "rows-deleted", "commit");
     }
 
     private static final class RecordingTxManager extends AbstractPlatformTransactionManager {

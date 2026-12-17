@@ -77,7 +77,11 @@ public class FileController {
                     new Attachment(originalName, key, normalizeContentType(file.getContentType()), file.getSize()));
             return ok(new UploadResponse(saved.getId(), originalName, saved.getSizeBytes()));
         } catch (RuntimeException e) {
-            fileStorage.delete(key);   // DB 저장 실패 → 디스크에 주인 없는 파일을 남기지 않는다
+            try {
+                fileStorage.delete(key);
+            } catch (RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
             throw e;
         }
     }
@@ -101,6 +105,7 @@ public class FileController {
     @Transactional(readOnly = true)
     public ResponseEntity<Resource> download(@PathVariable Long id) {
         Attachment attachment = attachmentRepository.findById(id)
+                .filter(a -> a.getStatus() != AttachmentStatus.DELETE_PENDING)
                 .filter(this::canRead)
                 // 권한이 없으면 403 대신 404 → 다른 사람 파일의 존재 여부도 노출하지 않는다
                 .orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));

@@ -17,14 +17,26 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Attachment> findByIdInOrderByIdAsc(Collection<Long> ids);
 
-    List<Attachment> findByStatusAndCreatedAtBeforeOrderByIdAsc(
-            AttachmentStatus status, LocalDateTime cutoff, Pageable pageable);
+    @Query("""
+            select a from Attachment a
+            where a.id > :afterId and (
+                a.status = :pending or (a.status = :temp and a.createdAt < :cutoff)
+            )
+            order by a.id
+            """)
+    List<Attachment> findCleanupCandidates(@Param("afterId") long afterId, @Param("cutoff") LocalDateTime cutoff,
+                                           @Param("temp") AttachmentStatus temp, @Param("pending") AttachmentStatus pending,
+                                           Pageable pageable);
 
     @Modifying
     @Query("""
-            delete from Attachment a
-            where a.id = :id and a.status = :status and a.createdAt < :cutoff
+            update Attachment a set a.status = :pending
+            where a.id = :id and a.status = :temp and a.createdAt < :cutoff
             """)
-    int deleteIfExpired(@Param("id") Long id, @Param("status") AttachmentStatus status,
-                        @Param("cutoff") LocalDateTime cutoff);
+    int markForDeletionIfExpired(@Param("id") Long id, @Param("cutoff") LocalDateTime cutoff,
+                                 @Param("temp") AttachmentStatus temp, @Param("pending") AttachmentStatus pending);
+
+    @Modifying
+    @Query("delete from Attachment a where a.id in :ids and a.status = :pending")
+    int deletePending(@Param("ids") Collection<Long> ids, @Param("pending") AttachmentStatus pending);
 }

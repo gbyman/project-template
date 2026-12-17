@@ -125,7 +125,7 @@ make check-api              # 백엔드 계약과 저장된 타입 비교
 - 세션 무효화: 비밀번호 초기화·사용 중지·역할 변경·본인 비밀번호 변경 시 이미 발급된 access token 을 만료 전에 바로 거부(세션 버전 `sv` claim). 회전된 refresh token 이 유예 뒤에 다시 쓰이면(탈취 의심) 그 사용자의 세션을 모두 폐기
 - 엑셀 다운로드 `ExcelExporter` (SXSSF 스트리밍, 수십만 건), 엑셀 일괄 업로드 `ExcelImporter` (헤더 검증, 행별 오류 모음, Zip Bomb 방어·최대 행 수 제한)
 - 파일 업로드/다운로드 `FileStorage` (로컬 구현, Blob/S3 교체 가능, 확장자 whitelist, 실제 파일 시그니처 검증, path traversal 차단)
-  - 업로드 첨부는 임시(TEMP)로 저장하고 업무 저장 때 확정한다. 확정되지 않고 보관 기간이 지난 첨부는 정기 작업이 정리 (`AttachmentCleanupService`)
+  - 업로드 첨부는 임시(TEMP)로 저장하고 업무 저장 때 확정한다. 보관 기간이 지난 임시 첨부는 정기 작업이 삭제한다. 저장소 삭제에 실패한 첨부는 삭제 대기 상태로 남겨 다음 정리에서 재시도한다 (`AttachmentCleanupService`).
 - 외부 API 연동 `RestClientFactory` (timeout 강제, traceId 전파, 호출 로깅, 일시 오류만 재시도), 클라이언트 IP `ClientIpUtils`
 - 기간 검색 검증 `@ValidDateRange` (시작 < 끝, 최대 일수), JPA `@Version` 동시 수정 충돌은 409
 - 개인정보 컬럼 암호화 `AesGcmCipher` + JPA `EncryptedStringConverter`, `MaskingUtils`, `MaskingSerializers`
